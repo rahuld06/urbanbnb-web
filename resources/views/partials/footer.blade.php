@@ -1,0 +1,51 @@
+@php
+    $groups = \App\Models\Page::footerGroups();
+    $support = \App\Support\Company::support();
+    $columns = [
+        'support' => 'Support',
+        'hosting' => 'Hosting',
+        'company' => 'UrbanBNB',
+    ];
+@endphp
+<footer class="mt-20 bg-[#00520A] text-white/80">
+    <div class="mx-auto max-w-[1280px] px-6 py-12 lg:px-10">
+        <div class="grid gap-10 sm:grid-cols-3">
+            <div>
+                <h2 class="text-sm font-bold uppercase tracking-wider text-white/65">Support</h2>
+                <ul class="mt-4 space-y-3 text-sm">
+                    <li><a href="{{ route('support') }}" class="transition-colors hover:text-white">Help centre</a></li>
+                    <li class="num">
+                        <a href="{{ \App\Support\Company::whatsappLink() }}" target="_blank" rel="noopener"
+                           class="transition-colors hover:text-white">WhatsApp {{ $support['phone'] }}</a>
+                    </li>
+                    <li><a href="mailto:{{ $support['email'] }}" class="transition-colors hover:text-white">{{ $support['email'] }}</a></li>
+                    @foreach ($groups['support'] ?? [] as $page)
+                        <li><a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a></li>
+                    @endforeach
+                </ul>
+            </div>
+
+            @foreach (['hosting', 'company'] as $key)
+                <div>
+                    <h2 class="text-sm font-bold uppercase tracking-wider text-white/65">{{ $columns[$key] }}</h2>
+                    <ul class="mt-4 space-y-3 text-sm">
+                        @if ($key === 'hosting')
+                            <li><a href="{{ route('host.apply.form') }}" class="transition-colors hover:text-white">Become a host</a></li>
+                        @endif
+                        @foreach ($groups[$key] ?? [] as $page)
+                            <li><a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a></li>
+                        @endforeach
+                    </ul>
+                </div>
+            @endforeach
+        </div>
+
+        <div class="mt-12 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/20 pt-6 text-sm text-white/65">
+            <p>© {{ date('Y') }} {{ \App\Support\Company::issuer()['legal_name'] }}</p>
+            @foreach ($groups['legal'] ?? [] as $page)
+                <a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a>
+            @endforeach
+            <p class="num ml-auto">UrbanBNB Protection on every booking, until 24 hours after check-in.</p>
+        </div>
+    </div>
+</footer>

@@ -1,0 +1,148 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Api\App;
+
+use App\Enums\ListingStatus;
+use App\Enums\TicketCategory;
+use App\Http\Controllers\Controller;
+use App\Models\Listing;
+use App\Models\ListingNight;
+use App\Models\Page;
+use App\Models\Review;
+use App\Support\Settings;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/**
+ * Public data the mobile apps need: pick-lists, content pages, a listing's
+ * reviews and which nights are taken. Nothing here requires a sign-in.
+ */
+class MetaController extends Controller
+{
+    public const CATEGORY_LABELS = [
+        'modern_loft' => 'Lofts',
+        'private_villa' => 'Villas',
+        'urban_penthouse' => 'Penthouses',
+        'ryokan_heritage' => 'Heritage',
+        'cabin' => 'Cabins',
+        'beachfront' => 'Beachfront',
+        'workation_ready' => 'Work friendly',
+    ];
+
+    public function index(): JsonResponse
+    {
+        return response()->json([
+            'site_mode' => Settings::isTesting() ? 'testing' : 'live',
+            'currency' => 'INR',
+            'categories' => collect(self::CATEGORY_LABELS)
+                ->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
+            'amenities' => collect(config('listings.amenities'))
+                ->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
+            'cities' => Listing::query()->approved()->distinct()->orderBy('city')->pluck('city')->values(),
+            'min_listing_photos' => (int) Settings::get('min_listing_photos'),
+            'ticket_categories' => collect(TicketCategory::cases())
+                ->map(fn (TicketCategory $c) => ['value' => $c->value, 'label' => $c->label()])->values(),
+            'dispute_reasons' => [
+                ['value' => 'not_as_described', 'label' => 'The place was not as described'],
+                ['value' => 'no_access', 'label' => 'I could not get in'],
+                ['value' => 'safety', 'label' => 'A safety problem'],
+                ['value' => 'cleanliness', 'label' => 'It was not clean'],
+                ['value' => 'other', 'label' => 'Something else'],
+            ],
+            'notification_emails' => collect(\App\Http\Controllers\Web\ProfileController::OPTIONAL_EMAILS)
+                ->map(fn ($label, $key) => ['key' => $key, 'label' => $label])->values(),
+            'support' => [
+                'phone' => config('company.support.phone'),
+                'whatsapp' => config('company.support.whatsapp'),
+                'email' => config('company.support.email'),
+                'hours' => config('company.support.hours'),
+            ],
+            'pages' => Page::query()->published()->orderBy('title')->get(['slug', 'title'])
+                ->map(fn ($p) => ['slug' => $p->slug, 'title' => $p->title])->values(),
+            'web_url' => rtrim((string) config('app.url'), '/'),
+        ]);
+    }
+
+    public function page(Page $page): JsonResponse
+    {
+        abort_unless($page->is_published, 404);
+
+        return response()->json([
+            'slug' => $page->slug,
+            'title' => $page->title,
+            'body_html' => (string) $page->body,
+            'updated_at' => $page->updated_at?->toIso8601String(),
+        ]);
+    }
+
+    public function reviews(Listing $listing): JsonResponse
+    {
+        abort_unless($listing->status === ListingStatus::Approved, 404);
+
+        $page = Review::query()->published()
+            ->where('listing_id', $listing->id)
+            ->with('author:id,name,avatar_path')
+            ->latest()
+            ->cursorPaginate(20);
+
+        return response()->json($page->through(fn (Review $r) => self::presentReview($r)));
+    }
+
+    /** Nights already taken between two dates, so the date picker can grey them out. */
+    public function availability(Request $request, Listing $listing): JsonResponse
+    {
+        abort_unless($listing->status === ListingStatus::Approved, 404);
+        $data = $request->validate([
+            'from' => ['sometimes', 'date_format:Y-m-d'],
+            'to' => ['sometimes', 'date_format:Y-m-d', 'after:from'],
+        ]);
+
+        $from = CarbonImmutable::parse($data['from'] ?? today()->toDateString());
+        $to = CarbonImmutable::parse($data['to'] ?? $from->addMonths(6)->toDateString());
+        if ($from->diffInDays($to) > 400) {
+            $to = $from->addDays(400);
+        }
+
+        return response()->json([
+            'from' => $from->toDateString(),
+            'to' => $to->toDateString(),
+            'min_nights' => (int) ($listing->min_nights ?? 1),
+            'max_nights' => $listing->max_nights ? (int) $listing->max_nights : null,
+            'unavailable' => ListingNight::query()
+                ->where('listing_id', $listing->id)
+                ->whereDate('night', '>=', $from->toDateString())
+                ->whereDate('night', '<=', $to->toDateString())
+                ->orderBy('night')
+                ->pluck('night')
+                ->map(fn ($n) => CarbonImmutable::parse($n)->toDateString())
+                ->values(),
+        ]);
+    }
+
+    public static function presentReview(Review $r, bool $forHost = false): array
+    {
+        return [
+            'id' => $r->id,
+            'rating' => $r->rating,
+            'scores' => array_filter([
+                'cleanliness' => $r->cleanliness,
+                'accuracy' => $r->accuracy,
+                'check_in' => $r->check_in,
+                'communication' => $r->communication,
+                'location' => $r->location,
+                'value' => $r->value,
+            ]),
+            'comment' => $r->comment,
+            'author' => $r->authorLabel(),
+            'author_avatar' => $r->author?->avatarUrl(),
+            'host_reply' => $r->host_reply,
+            'host_replied_at' => $r->host_replied_at?->toIso8601String(),
+            'created_at' => $r->created_at?->toIso8601String(),
+            'private_feedback' => $forHost ? $r->private_feedback : null,
+            'listing_title' => $forHost ? $r->listing?->title : null,
+        ];
+    }
+}

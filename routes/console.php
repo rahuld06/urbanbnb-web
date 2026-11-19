@@ -1,0 +1,50 @@
+<?php
+
+use Illuminate\Support\Facades\Schedule;
+
+/*
+| Requires one cron entry on the server:
+|   * * * * * cd /path/to/current && php artisan schedule:run >> /dev/null 2>&1
+*/
+
+// Hourly check of the things that fail quietly: a stopped queue worker, a backup
+// that has not run, a payout stuck mid-flight. Logs at critical level.
+Schedule::command('health:check --alert')
+    ->hourly()
+    ->withoutOverlapping();
+
+// Nightly backup, before the day's first bookings. Keeps two weeks locally.
+Schedule::command('backup:database')
+    ->dailyAt('02:30')
+    ->withoutOverlapping()
+    ->onFailure(fn () => \Illuminate\Support\Facades\Log::critical('Nightly database backup failed'));
+
+// Runs every 15 minutes; each feed decides from its own interval whether it is due,
+// and failing feeds back off on their own.
+Schedule::command('calendar:sync')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->runInBackground();
+
+// Hourly, because the site promises payout 24 hours after check-in and a daily
+// sweep could make that 48. The command is idempotent.
+Schedule::command('escrow:release-due')
+    ->hourly()
+    ->timezone('UTC')
+    ->withoutOverlapping(30)
+    ->onOneServer()
+    ->emailOutputOnFailure(env('ESCROW_ALERT_EMAIL'));
+
+// Missed-webhook safety net for bank payouts (UTR / failures / reversals).
+Schedule::command('escrow:reconcile-payouts')
+    ->everyFifteenMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+Schedule::command('bookings:expire-stale')
+    ->everyFiveMinutes()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+Schedule::command('sanctum:prune-expired --hours=24')->daily();
+Schedule::command('queue:prune-failed --hours=720')->daily();

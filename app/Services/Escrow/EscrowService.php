@@ -1,0 +1,599 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services\Escrow;
+
+use App\Enums\BookingStatus;
+use App\Enums\EscrowStatus;
+use App\Exceptions\EscrowException;
+use App\Models\Booking;
+use App\Models\EscrowTransaction;
+use App\Models\User;
+use App\Services\Payments\Data\AuthorizationResult;
+use App\Services\Payments\Data\PayoutResult;
+use App\Notifications\BookingConfirmed;
+use App\Notifications\PayoutSent;
+use App\Notifications\RefundIssued;
+use App\Services\Billing\InvoiceService;
+use App\Services\Payments\PaymentManager;
+use App\Support\Settings;
+use Closure;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Throwable;
+
+/**
+ * Gateway-neutral escrow orchestration.
+ *
+ * Default configuration (razorpay + razorpayx), where the escrow account is the
+ * ADMIN account:
+ *
+ *  1. openCheckout()     Razorpay order, capture=manual.
+ *  2. markAuthorized()   Guest paid; money is only authorised on their card/UPI.
+ *  3. capture()          Host approves → captured → Razorpay settles it into the
+ *                        admin bank account. Status: held_in_escrow.
+ *  4. release()          Arrival + 24h → RazorpayX payout of
+ *                        (gross − guest fee − commission) from the admin account
+ *                        to the host's bank. Status: payout_processing.
+ *                        The commission never leaves the admin account.
+ *  5. completePayout()   payout.processed webhook (with UTR) → released_to_host.
+ *     failPayout()       payout.failed / reversed → back to held_in_escrow, retried.
+ *  6. refund() / void()  Money goes back to the guest instead.
+ *
+ * Every mutation runs under a Redis lock + row lock and writes a hash-chained
+ * ledger entry. Gateway failures are recorded and committed BEFORE rethrowing.
+ */
+final class EscrowService
+{
+    public function __construct(
+        private readonly PaymentManager $payments,
+        private readonly EscrowLedger $ledger,
+        private readonly InvoiceService $invoices,
+    ) {}
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 1. Checkout
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /** @return array{escrow: EscrowTransaction, checkout: array<string, mixed>} */
+    public function openCheckout(Booking $booking, PriceQuote $quote): array
+    {
+        $booking->loadMissing('host.hostProfile');
+        $provider = $this->payments->defaultProvider();
+        $driver = $this->payments->defaultPayoutDriver();
+        $profile = $booking->host->hostProfile;
+
+        if ($profile === null || ! $profile->canReceivePayouts($driver)) {
+            throw EscrowException::hostCannotReceivePayouts();
+        }
+
+        $reference = $this->newReference();
+        $session = $this->payments->gateway($provider)->createCheckout($booking, $quote, $reference);
+
+        $escrow = DB::transaction(function () use ($booking, $quote, $reference, $session, $provider, $driver) {
+            $escrow = EscrowTransaction::query()->forceCreate([
+                'reference' => $reference,
+                'booking_id' => $booking->id,
+                'customer_id' => $booking->customer_id,
+                'host_id' => $booking->host_id,
+                'currency' => $quote->currency,
+                'gross_amount_minor' => $quote->totalMinor,
+                'guest_service_fee_minor' => $quote->guestServiceFeeMinor,
+                'commission_rate_bps' => $quote->commissionRateBps,
+                'platform_commission_minor' => $quote->platformCommissionMinor,
+                'host_payout_minor' => $quote->hostPayoutMinor,
+                'gateway' => $provider,
+                'gateway_order_id' => $session->orderId,
+                'payout_driver' => $driver,
+                'status' => EscrowStatus::AwaitingPayment,
+            ]);
+
+            $this->ledger->record($escrow, 'checkout_opened', null, EscrowStatus::AwaitingPayment,
+                $quote->totalMinor, actorType: 'user', gatewayObjectId: $session->orderId);
+
+            return $escrow;
+        });
+
+        return ['escrow' => $escrow, 'checkout' => $session->toArray()];
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 2. Authorised (client verification or webhook, whichever arrives first)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    /** @return bool true if this call performed the transition */
+    public function markAuthorized(EscrowTransaction $escrow, AuthorizationResult $auth): bool
+    {
+        $changed = false;
+
+        $this->mutate($escrow, function (EscrowTransaction $e) use ($auth, &$changed) {
+            if ($e->status !== EscrowStatus::AwaitingPayment) {
+                return $e; // duplicate signal
+            }
+            if ($auth->amountMinor !== $e->gross_amount_minor) {
+                throw new EscrowException('Paid amount does not match the booking total.', 'AMOUNT_MISMATCH');
+            }
+
+            $expires = $auth->expiresAt ?? now()->addDays(2);
+
+            $this->transition($e, EscrowStatus::Authorized, 'authorized', $auth->amountMinor,
+                actorType: 'gateway', gatewayObjectId: $auth->paymentId, apply: [
+                    'gateway_payment_id' => $auth->paymentId,
+                    'payment_method' => $auth->method,
+                    'authorized_at' => now(),
+                    'authorization_expires_at' => $expires,
+                ]);
+
+            $e->booking->forceFill([
+                'status' => BookingStatus::Requested,
+                // Host must answer well before the authorisation lapses.
+                'host_response_due_at' => min(
+                    now()->addHours(Settings::get('host_response_window_hours')),
+                    $expires->copy()->subHours(6),
+                ),
+            ])->save();
+
+            $changed = true;
+
+            return $e;
+        });
+
+        return $changed;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 3. Capture into escrow (host approval / instant book)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public function capture(EscrowTransaction $escrow, ?User $actor = null): EscrowTransaction
+    {
+        $failure = null;
+
+        $result = $this->mutate($escrow, function (EscrowTransaction $e) use ($actor, &$failure) {
+            if ($e->status === EscrowStatus::HeldInEscrow) {
+                return $e;
+            }
+            $this->assertCanMove($e, EscrowStatus::HeldInEscrow);
+
+            try {
+                $paymentId = $this->payments->gateway($e->gateway)->capture($e);
+            } catch (Throwable $ex) {
+                // Typical cause: authorisation expired before the host responded.
+                $this->transition($e, EscrowStatus::Failed, 'capture_failed', actor: $actor, apply: [
+                    'failure_code' => 'CAPTURE_FAILED',
+                    'failure_message' => mb_substr($ex->getMessage(), 0, 1000),
+                ]);
+                $e->booking->nights()->delete();
+                $e->booking->forceFill(['status' => BookingStatus::Expired])->save();
+                $failure = $ex;
+
+                return $e;
+            }
+
+            $booking = $e->booking;
+
+            $this->transition($e, EscrowStatus::HeldInEscrow, 'captured', $e->gross_amount_minor, $actor,
+                gatewayObjectId: $paymentId, apply: [
+                    'gateway_payment_id' => $paymentId,
+                    'held_at' => now(),
+                    // Fallback clock: scheduled arrival + 24h. A QR check-in resets it.
+                    'release_eligible_at' => $booking->scheduled_arrival_at
+                        ?->copy()->addHours(Settings::get('release_delay_hours')),
+                ]);
+
+            $booking->forceFill(['status' => BookingStatus::Confirmed, 'approved_at' => now()])->save();
+
+            // The guest has now been charged, so the tax invoice is due.
+            $this->invoices->bookingInvoice($booking->refresh());
+            $booking->customer->notify(new BookingConfirmed($booking));
+
+            // Open the thread with a line both sides can see, so nobody has to
+            // start a conversation from nothing.
+            $messaging = app(\App\Services\Messaging\MessagingService::class);
+            $messaging->system(
+                $messaging->threadFor($booking),
+                'Booking confirmed for '.$booking->check_in_date->format('j M').' to '
+                    .$booking->check_out_date->format('j M Y').'. You can talk here about arrival times and directions.',
+            );
+
+            // Route: create the on-hold transfer now. Failure here is logged, not fatal;
+            // the payout sweep retries it before release.
+            try {
+                $this->payments->payouts($e->payout_driver)->afterCapture($e);
+            } catch (Throwable $ex) {
+                report($ex);
+            }
+
+            return $e;
+        });
+
+        if ($failure !== null) {
+            throw new EscrowException('Payment could not be captured. The guest must book again.', 'CAPTURE_FAILED', 402, $failure);
+        }
+
+        return $result;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Arrival: restart the 24h dispute window from the verified check-in
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public function recordCheckIn(Booking $booking, string $method, ?User $actor = null): void
+    {
+        $escrow = $booking->escrowTransaction ?? throw new EscrowException('No escrow for booking.');
+
+        $this->mutate($escrow, function (EscrowTransaction $e) use ($booking, $method, $actor) {
+            if ($booking->checked_in_at !== null) {
+                return $e;
+            }
+            $arrivedAt = now();
+            $booking->forceFill([
+                'status' => BookingStatus::CheckedIn,
+                'checked_in_at' => $arrivedAt,
+                'check_in_method' => $method,
+            ])->save();
+
+            $e->forceFill([
+                'release_eligible_at' => $arrivedAt->copy()->addHours(Settings::get('release_delay_hours')),
+            ])->save();
+
+            $this->ledger->record($e, 'guest_checked_in', $e->status, $e->status, actor: $actor,
+                actorType: $actor ? 'user' : 'system', note: "method={$method}");
+
+            return $e;
+        });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 4. Release (scheduled job or admin override)
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public function release(EscrowTransaction $escrow, ?User $admin = null): EscrowTransaction
+    {
+        $failure = null;
+
+        $result = $this->mutate($escrow, function (EscrowTransaction $e) use ($admin, &$failure) {
+            if (in_array($e->status, [EscrowStatus::PayoutProcessing, EscrowStatus::ReleasedToHost], true)) {
+                return $e;
+            }
+            $this->assertCanMove($e, EscrowStatus::PayoutProcessing);
+
+            if ($refusal = $this->releaseRefusal($e, isOverride: $admin !== null)) {
+                if ($refusal->errorCode === 'MANUAL_REVIEW_REQUIRED') {
+                    $e->forceFill(['failure_code' => 'MANUAL_REVIEW_REQUIRED'])->save();
+                    $failure = $refusal;
+
+                    return $e; // commit the flag
+                }
+                throw $refusal;
+            }
+
+            $e->forceFill([
+                'release_attempts' => $e->release_attempts + 1,
+                'last_release_attempt_at' => now(),
+            ])->save();
+
+            $driver = $this->payments->payouts($e->payout_driver);
+
+            try {
+                if ($e->payout_reference === null) {
+                    $driver->afterCapture($e); // Route: ensure the held transfer exists
+                }
+                // Same key for retries of the same attempt; a new attempt (after a
+                // confirmed failure) gets a new key so the gateway creates a fresh payout.
+                $payout = $driver->initiate($e, "payout-{$e->reference}-{$e->payout_attempt}");
+            } catch (Throwable $ex) {
+                $e->forceFill([
+                    'failure_code' => 'PAYOUT_INIT_FAILED',
+                    'failure_message' => mb_substr($ex->getMessage(), 0, 1000),
+                ])->save();
+                $failure = $ex;
+
+                return $e;
+            }
+
+            $from = $e->status;
+            $this->transition($e, EscrowStatus::PayoutProcessing,
+                $admin ? 'payout_initiated_by_admin' : 'payout_initiated',
+                $e->payableToHostMinor(), $admin, gatewayObjectId: $payout->reference,
+                meta: ['commission_minor' => $e->platform_commission_minor, 'mode' => $payout->mode, 'from' => $from->value],
+                apply: [
+                    'payout_reference' => $payout->reference,
+                    'payout_status' => $payout->rawStatus,
+                    'payout_mode' => $payout->mode,
+                    'payout_destination' => $payout->destination,
+                    'payout_destination_label' => $payout->destinationLabel,
+                    'payout_initiated_at' => now(),
+                    'frozen_at' => null,
+                    'failure_code' => null,
+                    'failure_message' => null,
+                ]);
+
+            // Some drivers (Stripe, Route) complete synchronously.
+            $this->applyPayoutResult($e, $payout);
+
+            return $e;
+        });
+
+        if ($failure instanceof EscrowException) {
+            throw $failure;
+        }
+        if ($failure !== null) {
+            throw new EscrowException('Payout could not be started: '.$failure->getMessage(), 'PAYOUT_INIT_FAILED', 502, $failure);
+        }
+
+        return $result;
+    }
+
+    /** Webhook / reconciliation entry point for payout status changes. */
+    public function syncPayout(EscrowTransaction $escrow, PayoutResult $payout): EscrowTransaction
+    {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($payout) {
+            if ($e->payout_reference !== $payout->reference) {
+                // Stale event for an earlier failed attempt: ignore.
+                return $e;
+            }
+            $this->applyPayoutResult($e, $payout);
+
+            return $e;
+        });
+    }
+
+    private function applyPayoutResult(EscrowTransaction $e, PayoutResult $payout): void
+    {
+        $e->forceFill(['payout_status' => $payout->rawStatus])->save();
+
+        if ($payout->isProcessed() && $e->status === EscrowStatus::PayoutProcessing) {
+            $this->transition($e, EscrowStatus::ReleasedToHost, 'released', $e->payableToHostMinor(),
+                actorType: 'gateway', gatewayObjectId: $payout->reference,
+                meta: array_filter(['utr' => $payout->utr, 'mode' => $payout->mode]),
+                apply: [
+                    'payout_utr' => $payout->utr ?? $e->payout_utr,
+                    'payout_mode' => $payout->mode ?? $e->payout_mode,
+                    'released_at' => now(),
+                ]);
+            $e->booking->forceFill(['status' => BookingStatus::Completed, 'completed_at' => now()])->save();
+            $this->invoices->payoutStatement($e->refresh());
+            $e->host->notify(new PayoutSent($e));
+            \App\Support\Audit::record('escrow.released', $e, new: ['amount_minor' => $e->payableToHostMinor()]);
+
+            return;
+        }
+
+        if ($payout->isFailed() && in_array($e->status, [EscrowStatus::PayoutProcessing, EscrowStatus::ReleasedToHost], true)) {
+            $wasReleased = $e->status === EscrowStatus::ReleasedToHost;
+
+            // Money is back in the admin account. Next attempt gets a fresh idempotency key.
+            $this->transition($e, EscrowStatus::HeldInEscrow, $wasReleased ? 'payout_reversed' : 'payout_failed',
+                actorType: 'gateway', gatewayObjectId: $payout->reference, note: $payout->failureReason,
+                apply: [
+                    'payout_attempt' => $e->payout_attempt + 1,
+                    'payout_reference' => null,
+                    'payout_utr' => null,
+                    'released_at' => null,
+                    'failure_code' => $wasReleased ? 'PAYOUT_REVERSED' : 'PAYOUT_FAILED',
+                    'failure_message' => $payout->failureReason,
+                ]);
+
+            if ($wasReleased) {
+                $e->booking->forceFill(['status' => BookingStatus::CheckedIn, 'completed_at' => null])->save();
+                Log::channel('escrow')->critical('escrow.payout_reversed', ['escrow' => $e->reference, 'reason' => $payout->failureReason]);
+            }
+        }
+    }
+
+    private function releaseRefusal(EscrowTransaction $e, bool $isOverride): ?EscrowException
+    {
+        $profile = $e->host->hostProfile;
+
+        // Destination checks apply even to admin overrides.
+        if ($profile === null || ! $this->payments->payouts($e->payout_driver)->isReady($profile)) {
+            return new EscrowException('Host has no verified payout destination.', 'PAYOUT_DESTINATION_MISSING', 409);
+        }
+
+        if ($isOverride) {
+            return null;
+        }
+
+        $cooldown = (int) config('payments.destination_change_cooldown_hours');
+
+        return match (true) {
+            $e->frozen_at !== null,
+            $e->disputes()->whereIn('status', ['open', 'under_review'])->exists()
+                => new EscrowException('Escrow is frozen by a dispute.', 'ESCROW_FROZEN', 409),
+            $e->release_eligible_at === null || $e->release_eligible_at->isFuture()
+                => new EscrowException('Release window has not opened yet.', 'RELEASE_NOT_DUE', 409),
+            $profile->payout_destination_changed_at?->gt(now()->subHours($cooldown)) === true
+                => new EscrowException('Payout details changed recently; payout is paused.', 'PAYOUT_COOLDOWN', 409),
+            $e->host_payout_minor > Settings::get('manual_review_threshold_minor')
+                => new EscrowException('Payout exceeds the automatic threshold.', 'MANUAL_REVIEW_REQUIRED', 409),
+            default => null,
+        };
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // 5. Refund / void
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public function refund(EscrowTransaction $escrow, string $reason, ?User $actor = null): EscrowTransaction
+    {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($reason, $actor) {
+            if ($e->status === EscrowStatus::RefundedToCustomer) {
+                return $e;
+            }
+            $this->assertCanMove($e, EscrowStatus::RefundedToCustomer);
+
+            $refundId = $this->payments->gateway($e->gateway)->refund($e, $e->gross_amount_minor, $reason);
+
+            $this->transition($e, EscrowStatus::RefundedToCustomer, 'refunded', $e->gross_amount_minor, $actor,
+                gatewayObjectId: $refundId, note: $reason, apply: [
+                    'gateway_refund_id' => $refundId,
+                    'refunded_amount_minor' => $e->gross_amount_minor,
+                    'refunded_at' => now(),
+                ]);
+
+            $e->booking->nights()->delete();
+            $this->invoices->creditNote($e->booking, $e->gross_amount_minor, $reason);
+            $e->booking->customer->notify(new RefundIssued($e, $e->gross_amount_minor, $reason));
+            \App\Support\Audit::record('escrow.refunded', $e, new: ['amount_minor' => $e->gross_amount_minor], reason: $reason);
+
+            return $e;
+        });
+    }
+
+    /**
+     * Refund part of a captured payment and reduce what the host is owed by the
+     * same amount. Used when a dispute is settled somewhere in the middle.
+     */
+    public function refundPartial(EscrowTransaction $escrow, int $amountMinor, string $reason, ?User $actor = null): EscrowTransaction
+    {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($amountMinor, $reason, $actor) {
+            if ($amountMinor < 1 || $amountMinor >= $e->payableToHostMinor()) {
+                throw new EscrowException(
+                    'A partial refund must be more than zero and less than the host payout. Refund in full instead.',
+                    'PARTIAL_REFUND_INVALID',
+                );
+            }
+            if (! in_array($e->status, [EscrowStatus::HeldInEscrow, EscrowStatus::Disputed], true)) {
+                throw EscrowException::invalidTransition($e->status->value, 'partial_refund');
+            }
+            if (! $this->payments->payouts($e->payout_driver)->supportsPartialRefund()) {
+                throw new EscrowException(
+                    'This payout driver cannot split a booking. Refund in full, or decide for the host.',
+                    'PARTIAL_REFUND_UNSUPPORTED',
+                    409,
+                );
+            }
+
+            $refundId = $this->payments->gateway($e->gateway)->refund($e, $amountMinor, $reason);
+
+            $e->forceFill([
+                'gateway_refund_id' => $refundId,
+                'refunded_amount_minor' => $e->refunded_amount_minor + $amountMinor,
+                'refunded_at' => now(),
+                'settlement_host_payout_minor' => $e->payableToHostMinor() - $amountMinor,
+                'settlement_note' => mb_substr($reason, 0, 450),
+            ])->save();
+
+            $this->ledger->record($e, 'partial_refund', $e->status, $e->status, $amountMinor, $actor,
+                $actor ? 'user' : 'system', $refundId, $reason,
+                ['host_payout_now' => $e->payableToHostMinor()]);
+
+            $this->invoices->creditNote($e->booking, $amountMinor, $reason);
+            $e->booking->customer->notify(new RefundIssued($e, $amountMinor, $reason));
+            \App\Support\Audit::record('escrow.refunded', $e, new: ['amount_minor' => $amountMinor], reason: $reason);
+
+            return $e;
+        });
+    }
+
+    public function void(EscrowTransaction $escrow, string $reason, ?User $actor = null): EscrowTransaction
+    {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($reason, $actor) {
+            if ($e->status === EscrowStatus::Voided) {
+                return $e;
+            }
+            $this->assertCanMove($e, EscrowStatus::Voided);
+
+            if ($e->status === EscrowStatus::Authorized) {
+                $this->payments->gateway($e->gateway)->void($e);
+            }
+
+            $this->transition($e, EscrowStatus::Voided, 'voided', actor: $actor, note: $reason);
+            $e->booking->nights()->delete();
+
+            return $e;
+        });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Freeze / unfreeze
+    // ─────────────────────────────────────────────────────────────────────────
+
+    public function freeze(EscrowTransaction $escrow, string $reason, ?User $actor = null, string $actorType = 'system'): EscrowTransaction
+    {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($reason, $actor, $actorType) {
+            if ($e->status === EscrowStatus::Disputed) {
+                return $e;
+            }
+            if ($e->status === EscrowStatus::PayoutProcessing) {
+                throw new EscrowException('A bank payout is already in flight and cannot be frozen.', 'PAYOUT_IN_FLIGHT', 409);
+            }
+            $this->assertCanMove($e, EscrowStatus::Disputed);
+
+            $this->transition($e, EscrowStatus::Disputed, 'frozen', actor: $actor, actorType: $actorType,
+                note: $reason, apply: ['frozen_at' => now(), 'frozen_reason' => $reason]);
+
+            return $e;
+        });
+    }
+
+    public function unfreeze(EscrowTransaction $escrow, User $admin, string $note): EscrowTransaction
+    {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($admin, $note) {
+            $this->assertCanMove($e, EscrowStatus::HeldInEscrow);
+            $this->transition($e, EscrowStatus::HeldInEscrow, 'unfrozen', actor: $admin, note: $note,
+                apply: ['frozen_at' => null, 'frozen_reason' => null]);
+
+            return $e;
+        });
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────
+    // Internals
+    // ─────────────────────────────────────────────────────────────────────────
+
+    private function mutate(EscrowTransaction $escrow, Closure $work): EscrowTransaction
+    {
+        return Cache::lock("escrow:{$escrow->id}", 120)->block(15, function () use ($escrow, $work) {
+            return DB::transaction(function () use ($escrow, $work) {
+                $fresh = EscrowTransaction::query()->whereKey($escrow->id)->lockForUpdate()->firstOrFail();
+
+                return $work($fresh);
+            });
+        });
+    }
+
+    private function assertCanMove(EscrowTransaction $e, EscrowStatus $to): void
+    {
+        if (! $e->status->canTransitionTo($to)) {
+            throw EscrowException::invalidTransition($e->status->value, $to->value);
+        }
+    }
+
+    private function transition(
+        EscrowTransaction $e,
+        EscrowStatus $to,
+        string $event,
+        int $amountMinor = 0,
+        ?User $actor = null,
+        string $actorType = 'system',
+        ?string $gatewayObjectId = null,
+        ?string $note = null,
+        array $meta = [],
+        array $apply = [],
+    ): void {
+        $from = $e->status;
+        $this->assertCanMove($e, $to);
+
+        $e->forceFill([...$apply, 'status' => $to])->save();
+
+        $this->ledger->record($e, $event, $from, $to, $amountMinor, $actor,
+            $actor ? 'user' : $actorType, $gatewayObjectId, $note, $meta);
+
+        Log::channel('escrow')->info("escrow.{$event}", [
+            'escrow' => $e->reference, 'from' => $from->value, 'to' => $to->value, 'amount' => $amountMinor,
+        ]);
+    }
+
+    private function newReference(): string
+    {
+        do {
+            $ref = 'ESC-'.random_int(1000, 99999).'-IN';
+        } while (EscrowTransaction::query()->where('reference', $ref)->exists());
+
+        return $ref;
+    }
+}

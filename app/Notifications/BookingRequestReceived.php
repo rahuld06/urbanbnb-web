@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Notifications;
+
+use App\Models\Booking;
+use App\Notifications\Concerns\BuildsUrbanMail;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Notifications\Notification;
+use Illuminate\Queue\InteractsWithQueue;
+
+/**
+ * To the host, the moment a guest has paid. This is the most important email we
+ * send: the request expires on its own, so a host who misses it loses the
+ * booking without ever knowing it existed.
+ */
+final class BookingRequestReceived extends Notification implements ShouldQueue
+{
+    use BuildsUrbanMail, InteractsWithQueue, \Illuminate\Bus\Queueable;
+
+    public function __construct(public readonly Booking $booking) {}
+
+    public function via(object $notifiable): array
+    {
+        return ['mail', 'database'];
+    }
+
+    public function toMail(object $notifiable): MailMessage
+    {
+        $escrow = $this->booking->escrowTransaction;
+        $deadline = $this->booking->host_response_due_at;
+
+        return $this->mail('New booking request: '.$this->booking->listing->title)
+            ->greeting('You have a booking request')
+            ->line(($this->booking->customer->name ?? 'A guest').' has paid for '
+                .$this->booking->nights.' nights at '.$this->booking->listing->title.'.')
+            ->line('**Dates:** '.$this->dates($this->booking))
+            ->line('**Guests:** '.$this->booking->guests_count)
+            ->line('**You receive:** '.$this->inr($escrow?->host_payout_minor ?? 0).' after our commission')
+            ->line($deadline
+                ? '**Answer by '.$deadline->format('j M, g:ia').'.** After that the request expires and the guest is refunded in full.'
+                : 'Please answer within 24 hours.')
+            ->action('Open booking requests', url('/host/requests'));
+    }
+
+    public function toArray(object $notifiable): array
+    {
+        return [
+            'reference' => $this->booking->reference,
+            'title' => 'New booking request',
+            'body' => $this->booking->listing->title.' · '.$this->dates($this->booking),
+        ];
+    }
+}

@@ -1,0 +1,213 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Filament\Resources;
+
+use App\Enums\HostStatus;
+use App\Filament\Resources\HostProfileResource\Pages;
+use App\Filament\Resources\HostProfileResource\RelationManagers;
+use Filament\Infolists\Components\Section;
+use Filament\Infolists\Components\TextEntry;
+use Filament\Infolists\Infolist;
+use App\Models\HostProfile;
+use App\Notifications\HostApplicationReviewed;
+use Filament\Forms\Components\Textarea;
+use Filament\Resources\Resource;
+use Filament\Tables\Actions\Action;
+use Filament\Tables\Columns\IconColumn;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+
+/** "Verification Queue": approving a host unlocks the host.approved middleware. */
+class HostProfileResource extends Resource
+{
+    protected static ?string $model = HostProfile::class;
+
+    protected static ?string $navigationIcon = 'heroicon-o-shield-check';
+
+    protected static ?string $navigationGroup = 'Moderation';
+
+    protected static ?string $navigationLabel = 'Verification Queue';
+
+    public static function getNavigationBadge(): ?string
+    {
+        $n = HostProfile::query()->where('status', HostStatus::PendingReview)->count();
+
+        return $n > 0 ? (string) $n : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+
+    public static function infolist(Infolist $infolist): Infolist
+    {
+        $yesNo = fn (?bool $state) => $state ? 'Verified' : 'Not verified';
+        $tone = fn (?bool $state) => $state ? 'success' : 'danger';
+
+        return $infolist->schema([
+            Section::make('Applicant')->columns(3)->schema([
+                TextEntry::make('display_name')->label('Name guests see'),
+                TextEntry::make('user.name')->label('Legal name'),
+                TextEntry::make('user.email')->copyable(),
+                TextEntry::make('user.phone')->label('Phone')->placeholder('Not provided'),
+                TextEntry::make('created_at')->label('Applied')->since(),
+                TextEntry::make('status')->badge()->formatStateUsing(fn ($state) => str($state->value)->headline()),
+                TextEntry::make('bio')->label('About')->placeholder('Not provided')->columnSpanFull()->prose(),
+            ]),
+
+            Section::make('Identity and tax')->columns(3)->schema([
+                TextEntry::make('user.is_identity_verified')->label('KYC')->formatStateUsing($yesNo)->color($tone),
+                TextEntry::make('user.is_pan_verified')->label('PAN')->formatStateUsing($yesNo)->color($tone),
+                TextEntry::make('user.is_aadhaar_verified')->label('Aadhaar')->formatStateUsing($yesNo)->color($tone),
+                TextEntry::make('gstin')->label('GSTIN')->placeholder('Not provided'),
+                TextEntry::make('is_gstin_verified')->label('GSTIN checked')->formatStateUsing($yesNo)->color($tone),
+                TextEntry::make('is_property_docs_verified')->label('Property documents')->formatStateUsing($yesNo)->color($tone),
+            ]),
+
+            Section::make('Where payouts would go')->columns(3)->schema([
+                TextEntry::make('payout_method')->label('Method')->placeholder('Not added')
+                    ->formatStateUsing(fn (?string $state) => $state === 'vpa' ? 'UPI' : 'Bank transfer'),
+                TextEntry::make('bank_account_holder')->label('Account name')->placeholder('—'),
+                TextEntry::make('bank_ifsc')->label('IFSC')->placeholder('—'),
+                TextEntry::make('bank_account_last4')->label('Account ending')->placeholder('—'),
+                TextEntry::make('bank_registered_name')->label('Name at the bank')->placeholder('Not checked yet')
+                    ->helperText('From the ₹1 penny-drop. Should match the account name.'),
+                TextEntry::make('bank_validated_at')->label('Penny drop passed')->dateTime()->placeholder('Not yet'),
+            ]),
+
+            Section::make('Activity')->columns(3)->schema([
+                TextEntry::make('user.listings_count')->label('Listings')
+                    ->state(fn ($record) => $record->user->listings()->count()),
+                TextEntry::make('trust_score')->label('Trust score')->suffix('%'),
+                TextEntry::make('reviewer.name')->label('Last reviewed by')->placeholder('Nobody yet'),
+                TextEntry::make('rejection_reason')->label('Previous rejection')->placeholder('—')->columnSpanFull(),
+            ]),
+        ]);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table
+            ->modifyQueryUsing(fn ($query) => $query->with('user'))
+            ->recordUrl(fn (HostProfile $record) => Pages\ReviewHostProfile::getUrl([$record]))
+            ->defaultSort('created_at')
+            ->columns([
+                TextColumn::make('display_name')->searchable(),
+                TextColumn::make('user.email')->searchable(),
+                TextColumn::make('status')->badge()->color(fn (HostStatus $state) => match ($state) {
+                    HostStatus::Approved => 'success',
+                    HostStatus::PendingReview => 'warning',
+                    default => 'danger',
+                }),
+                IconColumn::make('user.is_identity_verified')->label('KYC')->boolean(),
+                IconColumn::make('is_property_docs_verified')->label('Deeds/NOC')->boolean(),
+                TextColumn::make('kyc_progress')
+                    ->label('KYC')
+                    ->badge()
+                    ->state(function (HostProfile $record) {
+                        $required = ['government_id', 'pan'];
+                        $approved = $record->verificationDocuments()
+                            ->where('status', 'approved')->pluck('type')
+                            ->map(fn ($t) => is_string($t) ? $t : $t->value);
+                        $done = collect($required)->filter(fn ($t) => $approved->contains($t))->count()
+                            + ($approved->contains('property_ownership') || $approved->contains('noc') ? 1 : 0);
+                        $waiting = $record->verificationDocuments()->where('status', 'pending')->count();
+
+                        return $done.' of 3 verified'.($waiting ? ", {$waiting} waiting" : '');
+                    })
+                    ->color(fn (string $state) => str_starts_with($state, '3 of 3') ? 'success'
+                        : (str_contains($state, 'waiting') ? 'warning' : 'gray')),
+                TextColumn::make('bank_account_last4')->label('Payout account')
+                    ->formatStateUsing(fn ($state, HostProfile $record) => \App\Services\Payments\Payouts\RazorpayXPayoutGateway::label($record))
+                    ->description(fn (HostProfile $record) => $record->bank_registered_name ? 'Bank name: '.$record->bank_registered_name : null)
+                    ->placeholder('Not added'),
+                IconColumn::make('is_bank_mandate_verified')->label('Bank ✓')->boolean(),
+                TextColumn::make('created_at')->since(),
+            ])
+            ->filters([
+                SelectFilter::make('status')
+                    ->options(collect(HostStatus::cases())->mapWithKeys(fn ($c) => [$c->value => str($c->value)->headline()]))
+                    ->default(HostStatus::PendingReview->value),
+            ])
+            ->actions([
+                Action::make('review')->label('Review documents')->icon('heroicon-o-eye')
+                    ->url(fn (HostProfile $record) => Pages\ReviewHostProfile::getUrl([$record])),
+                Action::make('approve')
+                    ->color('success')->icon('heroicon-o-check')
+                    ->requiresConfirmation()
+                    ->visible(fn (HostProfile $record) => auth()->user()->canModerate() && $record->status !== HostStatus::Approved)
+                    ->disabled(fn (HostProfile $record) => ! app(\App\Services\Verification\VerificationService::class)->isComplete($record->user))
+                    ->tooltip(fn (HostProfile $record) => app(\App\Services\Verification\VerificationService::class)->isComplete($record->user)
+                        ? null
+                        : 'Photo ID, PAN and property proof must all be verified first')
+                    ->action(function (HostProfile $record) {
+                        $record->forceFill([
+                            'status' => HostStatus::Approved,
+                            'reviewed_by' => auth()->id(),
+                            'reviewed_at' => now(),
+                            'rejection_reason' => null,
+                        ])->save();
+
+                        $record->user->notify(new HostApplicationReviewed(approved: true));
+                        \App\Support\Audit::record('host.approved', $record->user);
+                    }),
+                Action::make('reject')
+                    ->color('danger')->icon('heroicon-o-x-mark')
+                    ->form([Textarea::make('reason')->required()->maxLength(500)])
+                    ->visible(fn (HostProfile $record) => $record->status === HostStatus::PendingReview)
+                    ->action(function (HostProfile $record, array $data) {
+                        $record->forceFill([
+                            'status' => HostStatus::Rejected,
+                            'reviewed_by' => auth()->id(),
+                            'reviewed_at' => now(),
+                            'rejection_reason' => $data['reason'],
+                        ])->save();
+
+                        $record->user->notify(new HostApplicationReviewed(
+                            approved: false,
+                            reason: $data['reason'],
+                        ));
+                        \App\Support\Audit::record('host.rejected', $record->user, reason: $data['reason']);
+                    }),
+                // Penny drop succeeded but the bank's name didn't match: human decision.
+                Action::make('verifyBank')
+                    ->label('Accept bank name')
+                    ->icon('heroicon-o-building-library')
+                    ->color('info')
+                    ->requiresConfirmation()
+                    ->modalDescription(fn (HostProfile $record) => "Bank says \"{$record->bank_registered_name}\"; host entered \"{$record->bank_account_holder}\". Accept?")
+                    ->visible(fn (HostProfile $record) => $record->bank_registered_name !== null && $record->bank_validated_at === null)
+                    ->action(fn (HostProfile $record) => $record->forceFill([
+                        'bank_validated_at' => now(),
+                        'is_bank_mandate_verified' => true,
+                    ])->save()),
+                Action::make('suspend')
+                    ->color('danger')->icon('heroicon-o-no-symbol')
+                    ->requiresConfirmation()
+                    ->visible(fn (HostProfile $record) => $record->status === HostStatus::Approved)
+                    ->action(fn (HostProfile $record) => $record->forceFill(['status' => HostStatus::Suspended])->save()),
+            ]);
+    }
+
+    public static function getRelations(): array
+    {
+        return [RelationManagers\DocumentsRelationManager::class];
+    }
+
+    public static function canViewAny(): bool
+    {
+        return auth()->user()?->isAdmin() ?? false;
+    }
+
+    public static function getPages(): array
+    {
+        return [
+            'index' => Pages\ListHostProfiles::route('/'),
+            'view' => Pages\ReviewHostProfile::route('/{record}'),
+        ];
+    }
+}
