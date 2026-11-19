@@ -230,7 +230,7 @@ class HostApplicationSeeder extends Seeder
                 'listing_description' => 'A restored haveli suite off Hawa Mahal Road, opening onto a sandstone courtyard. '
                     ."Thick walls keep it cool through the afternoon, and breakfast is served under the arches. \n\n"
                     .'Two bedrooms, a sitting room, and a terrace looking towards Nahargarh.',
-                'category' => 'ryokan_heritage', 'address' => '7 Chandpole Bazaar', 'locality' => 'Old City',
+                'category' => 'heritage_home', 'address' => '7 Chandpole Bazaar', 'locality' => 'Old City',
                 'city' => 'Jaipur', 'state' => 'Rajasthan', 'pin' => '302001', 'lat' => 26.9260, 'lng' => 75.8235,
                 'guests' => 4, 'bedrooms' => 2, 'beds' => 3, 'baths' => 2, 'nightly' => 7200, 'cleaning' => 1500,
                 'amenities' => ['wifi', 'ac', 'kitchen', 'parking', 'geyser'],
@@ -272,7 +272,7 @@ class HostApplicationSeeder extends Seeder
                 'listing_description' => 'A courtyard house on a quiet street in White Town, two minutes from the promenade. '
                     ."Shuttered windows, terracotta floors, and a frangipani tree in the middle. \n\n"
                     .'Bicycles included, and the bakery on the corner opens at six.',
-                'category' => 'urban_penthouse', 'address' => '14 Rue Dumas', 'locality' => 'White Town',
+                'category' => 'city_apartment', 'address' => '14 Rue Dumas', 'locality' => 'White Town',
                 'city' => 'Puducherry', 'state' => 'Puducherry', 'pin' => '605001', 'lat' => 11.9336, 'lng' => 79.8355,
                 'guests' => 4, 'bedrooms' => 2, 'beds' => 2, 'baths' => 2, 'nightly' => 6800, 'cleaning' => 1400,
                 'amenities' => ['wifi', 'ac', 'kitchen', 'workspace', 'lift'],

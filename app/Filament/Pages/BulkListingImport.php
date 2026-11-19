@@ -168,6 +168,11 @@ class BulkListingImport extends Page implements HasForms
 
     private function createListing(array $values, int $hostId, bool $submit): void
     {
+        // Older import sheets still use the retired category names.
+        if (isset($values['category']) && is_string($values['category'])) {
+            $values['category'] = ListingCategory::RENAMED[trim($values['category'])] ?? trim($values['category']);
+        }
+
         $data = Validator::make($values, [
             'title' => ['required', 'string', 'min:10', 'max:160'],
             'description' => ['required', 'string', 'min:40', 'max:5000'],

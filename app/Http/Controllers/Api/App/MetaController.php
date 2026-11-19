@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\App;
 
+use App\Enums\ListingCategory;
 use App\Enums\ListingStatus;
 use App\Enums\TicketCategory;
 use App\Http\Controllers\Controller;
@@ -22,23 +23,13 @@ use Illuminate\Http\Request;
  */
 class MetaController extends Controller
 {
-    public const CATEGORY_LABELS = [
-        'modern_loft' => 'Lofts',
-        'private_villa' => 'Villas',
-        'urban_penthouse' => 'Penthouses',
-        'ryokan_heritage' => 'Heritage',
-        'cabin' => 'Cabins',
-        'beachfront' => 'Beachfront',
-        'workation_ready' => 'Work friendly',
-    ];
-
     public function index(): JsonResponse
     {
         return response()->json([
             'site_mode' => Settings::isTesting() ? 'testing' : 'live',
             'currency' => 'INR',
-            'categories' => collect(self::CATEGORY_LABELS)
-                ->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
+            'categories' => collect(ListingCategory::cases())
+                ->map(fn (ListingCategory $c) => ['value' => $c->value, 'label' => $c->label()])->values(),
             'amenities' => collect(config('listings.amenities'))
                 ->map(fn ($label, $value) => ['value' => $value, 'label' => $label])->values(),
             'cities' => Listing::query()->approved()->distinct()->orderBy('city')->pluck('city')->values(),

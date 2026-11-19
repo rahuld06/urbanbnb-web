@@ -53,7 +53,7 @@ class HomeController extends Controller
                 $q, (float) $filters['lat'], (float) $filters['lng'], (float) ($filters['radius_km'] ?? 50)))
             ->when(ListingSearch::parseBounds($filters['bounds'] ?? null), fn ($q, $b) => $search->within($q, ...$b))
             ->when($filters['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
-            ->when($filters['category'] ?? null, fn ($q, $v) => $q->where('category', $v))
+            ->when(ListingCategory::fromLegacy($filters['category'] ?? null), fn ($q, $c) => $q->where('category', $c->value))
             ->when(true, function ($q) use ($filters) {
                 $total = max(1,
                     ($filters['adults']   ?? ($filters['guests'] ?? 1)) +

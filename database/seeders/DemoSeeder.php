@@ -45,14 +45,14 @@ class DemoSeeder extends Seeder
 
         //  slug, host, title, category, locality, city, state, lat, lng, guests, bd, beds, bath, nightly ₹, cleaning ₹, instant, status
         $rows = [
-            ['skyline-loft', $priya, 'Skyline Loft', 'modern_loft', 'Indiranagar', 'Bengaluru', 'Karnataka', 12.9784, 77.6408, 4, 2, 2, 2, 4800, 1500, false, 'approved'],
+            ['skyline-loft', $priya, 'Skyline Loft', 'city_apartment', 'Indiranagar', 'Bengaluru', 'Karnataka', 12.9784, 77.6408, 4, 2, 2, 2, 4800, 1500, false, 'approved'],
             ['heritage-colonial-villa', $priya, 'Heritage Colonial Villa', 'private_villa', 'Whitefield', 'Bengaluru', 'Karnataka', 12.9698, 77.7500, 8, 4, 5, 4, 14500, 3000, false, 'approved'],
-            ['garden-studio-penthouse', $priya, 'Garden Studio Penthouse', 'urban_penthouse', 'Koramangala', 'Bengaluru', 'Karnataka', 12.9352, 77.6245, 2, 1, 1, 1, 3300, 900, true, 'approved'],
-            ['sea-breeze-beach-house', $arjun, 'Sea Breeze Beach House', 'beachfront', 'Candolim', 'Panaji', 'Goa', 15.5180, 73.7626, 6, 3, 3, 3, 9800, 2200, true, 'approved'],
-            ['old-town-ryokan-suite', $arjun, 'Old Town Ryokan Suite', 'ryokan_heritage', 'Fontainhas', 'Panaji', 'Goa', 15.4989, 73.8278, 2, 1, 1, 1, 6200, 1200, false, 'approved'],
+            ['garden-studio-penthouse', $priya, 'Garden Studio Penthouse', 'city_apartment', 'Koramangala', 'Bengaluru', 'Karnataka', 12.9352, 77.6245, 2, 1, 1, 1, 3300, 900, true, 'approved'],
+            ['sea-breeze-beach-house', $arjun, 'Sea Breeze Beach House', 'riverside', 'Candolim', 'Panaji', 'Goa', 15.5180, 73.7626, 6, 3, 3, 3, 9800, 2200, true, 'approved'],
+            ['old-town-ryokan-suite', $arjun, 'Old Town Ryokan Suite', 'heritage_home', 'Fontainhas', 'Panaji', 'Goa', 15.4989, 73.8278, 2, 1, 1, 1, 6200, 1200, false, 'approved'],
             ['pine-ridge-cabin', $arjun, 'Pine Ridge Cabin', 'cabin', 'Bhowali', 'Nainital', 'Uttarakhand', 29.3900, 79.5000, 4, 2, 2, 2, 5600, 1400, true, 'approved'],
             ['bandra-workation-flat', $priya, 'Bandra Workation Flat', 'workation_ready', 'Bandra West', 'Mumbai', 'Maharashtra', 19.0596, 72.8295, 3, 1, 2, 1, 7400, 1600, true, 'approved'],
-            ['lake-view-heritage-haveli', $arjun, 'Lake View Heritage Haveli', 'ryokan_heritage', 'Gangaur Ghat', 'Udaipur', 'Rajasthan', 24.5800, 73.6833, 5, 3, 3, 3, 11200, 2500, false, 'approved'],
+            ['lake-view-heritage-haveli', $arjun, 'Lake View Heritage Haveli', 'heritage_home', 'Gangaur Ghat', 'Udaipur', 'Rajasthan', 24.5800, 73.6833, 5, 3, 3, 3, 11200, 2500, false, 'approved'],
             ['hilltop-tea-estate-villa', $priya, 'Hilltop Tea Estate Villa', 'private_villa', 'Coonoor', 'Ooty', 'Tamil Nadu', 11.3530, 76.7959, 6, 3, 4, 3, 8900, 2000, false, 'pending_approval'],
             ['riverside-glass-cabin', $arjun, 'Riverside Glass Cabin', 'cabin', 'Rishikesh', 'Dehradun', 'Uttarakhand', 30.0869, 78.2676, 2, 1, 1, 1, 6800, 1500, false, 'pending_approval'],
         ];

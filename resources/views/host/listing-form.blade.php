@@ -56,7 +56,7 @@
                         @foreach ($categories as $category)
                             <option value="{{ $category->value }}"
                                 @selected(old('category', $listing->category?->value) === $category->value)>
-                                {{ ucwords(str_replace('_', ' ', $category->value)) }}
+                                {{ $category->label() }}
                             </option>
                         @endforeach
                     </select>

@@ -167,7 +167,7 @@
             @if ($filters['city'] ?? null)
                 Places in {{ $filters['city'] }}
             @elseif ($filters['category'] ?? null)
-                {{ ucwords(str_replace('_', ' ', $filters['category'])) }}
+                {{ \App\Enums\ListingCategory::fromLegacy($filters['category'])?->label() ?? 'All stays' }}
             @else
                 Stay somewhere worth coming back to
             @endif

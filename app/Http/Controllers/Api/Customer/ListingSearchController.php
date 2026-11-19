@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers\Api\Customer;
 
+use App\Enums\ListingCategory;
 use App\Enums\ListingStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ListingResource;
@@ -44,7 +45,7 @@ class ListingSearchController extends Controller
             ->when($near, fn ($q) => $search->near($q, (float) $f['lat'], (float) $f['lng'], (float) ($f['radius_km'] ?? 50)))
             ->when(ListingSearch::parseBounds($f['bounds'] ?? null), fn ($q, $b) => $search->within($q, ...$b))
             ->when($f['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
-            ->when($f['category'] ?? null, fn ($q, $v) => $q->where('category', $v))
+            ->when(ListingCategory::fromLegacy($f['category'] ?? null), fn ($q, $c) => $q->where('category', $c->value))
             ->when($f['guests'] ?? null, fn ($q, $v) => $q->where('max_guests', '>=', $v))
             ->when($f['max_price_minor'] ?? null, fn ($q, $v) => $q->where('nightly_price_minor', '<=', $v))
             ->when($request->boolean('instant_book'), fn ($q) => $q->where('instant_book', true))
@@ -87,7 +88,7 @@ class ListingSearchController extends Controller
             ->tap(fn ($q) => $search->within($q, ...$bounds))
             ->when($f['q'] ?? null, fn ($q, $v) => $search->text($q, $v))
             ->when($f['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
-            ->when($f['category'] ?? null, fn ($q, $v) => $q->where('category', $v))
+            ->when(ListingCategory::fromLegacy($f['category'] ?? null), fn ($q, $c) => $q->where('category', $c->value))
             ->when($f['guests'] ?? null, fn ($q, $v) => $q->where('max_guests', '>=', $v))
             ->when($f['max_price_minor'] ?? null, fn ($q, $v) => $q->where('nightly_price_minor', '<=', $v))
             ->when(isset($f['check_in']), fn ($q) => $q->availableBetween($f['check_in'], $f['check_out']))

@@ -261,8 +261,7 @@ class ListingModerationResource extends Resource
                 TextInput::make('title')->required()->minLength(10)->maxLength(160)->columnSpanFull(),
                 FormTextarea::make('description')->required()->minLength(40)->maxLength(5000)->rows(5)->columnSpanFull(),
                 Select::make('category')
-                    ->options(fn () => collect(\App\Enums\ListingCategory::cases())
-                        ->mapWithKeys(fn ($case) => [$case->value => str($case->value)->headline()]))
+                    ->options(fn () => \App\Enums\ListingCategory::options())
                     ->required(),
                 Placeholder::make('host_name')
                     ->label('Host')
@@ -328,7 +327,7 @@ class ListingModerationResource extends Resource
             Section::make('The place')->columns(2)->schema([
                 TextEntry::make('title')->weight('bold')->columnSpanFull(),
                 TextEntry::make('description')->columnSpanFull()->prose(),
-                TextEntry::make('category')->formatStateUsing(fn ($state) => str($state->value)->headline()),
+                TextEntry::make('category')->formatStateUsing(fn ($state) => $state->label()),
                 TextEntry::make('max_guests')->label('Sleeps'),
                 TextEntry::make('bedrooms'),
                 TextEntry::make('bathrooms'),
