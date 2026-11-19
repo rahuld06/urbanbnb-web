@@ -41,6 +41,17 @@ final class PayoutSent extends Notification implements ShouldQueue
             ->action('Open host desk', url('/host'));
     }
 
+    public function toAlert(object $notifiable): Alert
+    {
+        return new Alert(
+            key: 'payout_sent',
+            title: 'Payout sent',
+            body: $this->inr($this->escrow->payableToHostMinor()).' is on its way to your bank.',
+            vars: [$this->inr($this->escrow->payableToHostMinor()), $this->escrow->booking->listing->title],
+            url: url('/host'),
+        );
+    }
+
     public function toArray(object $notifiable): array
     {
         return [
