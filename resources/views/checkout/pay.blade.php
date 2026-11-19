@@ -122,6 +122,12 @@
                         <span>₹{{ number_format($booking->nightly_rate_minor / 100) }} × {{ $booking->nights }} nights</span>
                         <span class="num">₹{{ number_format($booking->subtotal_minor / 100, 2) }}</span>
                     </div>
+                    @if ($booking->extra_guest_fee_minor)
+                        <div class="flex justify-between">
+                            <span>Extra guests</span>
+                            <span class="num">₹{{ number_format($booking->extra_guest_fee_minor / 100, 2) }}</span>
+                        </div>
+                    @endif
                     @if ($booking->cleaning_fee_minor)
                         <div class="flex justify-between">
                             <span>Cleaning fee</span>
@@ -132,6 +138,13 @@
                         <span>UrbanBNB service fee</span>
                         <span class="num">₹{{ number_format($booking->guest_service_fee_minor / 100, 2) }}</span>
                     </div>
+                    @if ($booking->security_deposit_minor)
+                        <div class="flex justify-between">
+                            <span>Refundable security deposit</span>
+                            <span class="num">₹{{ number_format($booking->security_deposit_minor / 100, 2) }}</span>
+                        </div>
+                        <p class="text-xs text-muted">Returned after check-out unless the host reports damage.</p>
+                    @endif
                 </div>
 
                 <div class="flex items-baseline justify-between bg-shell px-5 py-4">

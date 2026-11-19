@@ -155,7 +155,13 @@ final class RazorpayGateway implements PaymentGateway
         // No idempotency header on refunds: look for one we already created.
         $existing = $this->api->get("/payments/{$paymentId}/refunds")['items'] ?? [];
         foreach ($existing as $r) {
-            if (($r['notes']['escrow_reference'] ?? null) === $escrow->reference && ($r['status'] ?? '') !== 'failed') {
+            // Same escrow, same amount and same reason: this exact refund already exists.
+            // Matching on the escrow alone would swallow a second, different refund
+            // (a returned deposit and then a cancellation refund, say).
+            if (($r['notes']['escrow_reference'] ?? null) === $escrow->reference
+                && (int) ($r['amount'] ?? -1) === $amountMinor
+                && ($r['notes']['reason'] ?? null) === mb_substr($reason, 0, 250)
+                && ($r['status'] ?? '') !== 'failed') {
                 return $r['id'];
             }
         }

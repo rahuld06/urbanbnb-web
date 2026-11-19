@@ -46,5 +46,18 @@ Schedule::command('bookings:expire-stale')
     ->withoutOverlapping()
     ->onOneServer();
 
+// Returns security deposits once the host's claim window has closed.
+Schedule::command('deposits:run')
+    ->hourly()
+    ->withoutOverlapping()
+    ->onOneServer();
+
+// Once a day, mid-morning in India: nudges for reviews that are still missing.
+Schedule::command('reviews:remind')
+    ->dailyAt('10:00')
+    ->timezone('Asia/Kolkata')
+    ->withoutOverlapping()
+    ->onOneServer();
+
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::command('queue:prune-failed --hours=720')->daily();

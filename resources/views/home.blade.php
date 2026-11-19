@@ -54,6 +54,8 @@
             <div class="grid grid-cols-2 gap-1.5 md:grid-cols-[1.3fr_1fr_1fr_0.8fr_auto] md:items-center md:gap-0 md:divide-x md:divide-line">
                 <label class="col-span-2 block rounded-xl bg-shell/60 px-4 py-2.5 md:col-span-1 md:rounded-full md:bg-transparent md:hover:bg-shell">
                     <span class="label">Where</span>
+                    <input type="search" name="q" value="{{ request('q') }}" maxlength="120" placeholder="Place, area or stay name"
+                           class="w-full border-0 bg-transparent p-0 text-sm text-ink placeholder:text-muted focus:outline-none">
                     <select name="city" class="w-full border-0 bg-transparent p-0 text-sm text-ink focus:outline-none">
                         <option value="">Anywhere in India</option>
                         @foreach ($cities as $city)
@@ -195,15 +197,24 @@
         $scope = ! request()->hasAny(['city', 'category', 'guests', 'adults', 'check_in']) && $totalCities > 1
             ? ' across '.$totalCities.' cities'
             : '';
+        if (request()->filled('lat') && request()->filled('lng')) {
+            $scope .= ', within '.(int) request('radius_km', 50).' km of you';
+        }
     @endphp
     Showing {{ $listings->count() }} of {{ $listings->total() }}
     {{ Str::plural('stay', $listings->total()) }}{{ $scope }}.
-    Prices include our fee. Cancel free before check-in.
+    Cancellation terms and any deposit are shown on each stay.
 </p>
+
+<div class="mt-3">
+    <button type="button" id="map-toggle" class="btn btn-outline text-sm" aria-expanded="false" aria-controls="stay-map">Show map</button>
+    <div id="stay-map" class="mt-3 hidden h-[26rem] overflow-hidden rounded-2xl border border-line" role="region" aria-label="Map of stays"></div>
+    <p id="stay-map-note" class="mt-1 hidden text-xs text-muted">Pins show the general area, not the exact address. Move the map to search that area.</p>
+</div>
 
 <div class="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     @forelse ($listings as $listing)
-        @php($total = $nights ? $listing->nightly_price_minor * $nights + $listing->cleaning_fee_minor : null)
+        @php($total = $nights ? (int) round(($listing->nightly_price_minor * $nights + $listing->cleaning_fee_minor) * (1 + \App\Support\Settings::get('guest_service_fee_bps') / 10000)) : null)
         <a href="{{ route('stays.show', $listing) }}" class="stay-card group block">
             <div class="card-img relative aspect-square">
                 {{-- Swipeable strip of this listing's real photos --}}
@@ -365,6 +376,63 @@
 @endsection
 
 @push('scripts')
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
+<script>
+  // Map view: loads pins for whatever area is on screen, using the same filters as the list.
+  (() => {
+    const btn = document.getElementById('map-toggle');
+    const box = document.getElementById('stay-map');
+    const note = document.getElementById('stay-map-note');
+    if (!btn || !box) return;
+    let map = null, layer = null, timer = null;
+    const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+    const load = async () => {
+      const b = map.getBounds();
+      const p = new URLSearchParams(location.search);
+      ['page', 'bounds'].forEach(k => p.delete(k));
+      p.set('bounds', [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(n => n.toFixed(5)).join(','));
+      // The map endpoint takes the few filters it understands and ignores the rest.
+      const keep = new URLSearchParams();
+      ['bounds','q','city','category','check_in','check_out','guests'].forEach(k => p.get(k) && keep.set(k, p.get(k)));
+      try {
+        const res = await fetch('/api/v1/listings/map?' + keep, {headers: {Accept: 'application/json'}});
+        if (!res.ok) return;
+        const data = await res.json();
+        layer.clearLayers();
+        data.pins.forEach(pin => {
+          L.marker([pin.lat, pin.lng]).addTo(layer).bindPopup(
+            '<a href="/stays/' + encodeURIComponent(pin.id) + '"><strong>' + esc(pin.title) + '</strong></a><br>' +
+            esc(pin.area) + '<br>₹' + Math.round(pin.nightly_price_minor / 100).toLocaleString('en-IN') + ' a night');
+        });
+      } catch (e) { /* the list still works without the map */ }
+    };
+
+    const start = () => {
+      map = L.map(box).setView([25.5, 91.9], 7);   // north-east India
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18,
+        attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
+      layer = L.layerGroup().addTo(map);
+      const lat = parseFloat(new URLSearchParams(location.search).get('lat'));
+      const lng = parseFloat(new URLSearchParams(location.search).get('lng'));
+      if (!isNaN(lat) && !isNaN(lng)) map.setView([lat, lng], 10);
+      map.on('moveend', () => { clearTimeout(timer); timer = setTimeout(load, 300); });
+      load();
+    };
+
+    btn.addEventListener('click', () => {
+      const open = box.classList.toggle('hidden') === false;
+      note.classList.toggle('hidden', !open);
+      btn.textContent = open ? 'Hide map' : 'Show map';
+      btn.setAttribute('aria-expanded', open);
+      if (!open) return;
+      if (map) { map.invalidateSize(); return; }
+      const s = document.createElement('script');
+      s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.crossOrigin = '';
+      s.onload = start; document.head.appendChild(s);
+    });
+  })();
+</script>
 <script>
     // Wishlist hearts
     document.querySelectorAll('.wishlist').forEach((button) => {

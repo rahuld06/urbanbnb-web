@@ -10,7 +10,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 class ListingNight extends Model
 {
     protected $fillable = [
-        'listing_id', 'night', 'booking_id', 'source',
+        'listing_id', 'unit_id', 'night', 'booking_id', 'source',
         // Set when an external calendar claimed this night, so the block can be
         // released again if that event disappears.
         'calendar_feed_id', 'external_uid',

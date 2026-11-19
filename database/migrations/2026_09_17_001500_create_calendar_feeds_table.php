@@ -36,8 +36,10 @@ return new class extends Migration
         });
 
         // enum() has no "add a value" in Laravel's builder, so this is raw SQL.
-        DB::statement("ALTER TABLE listing_nights MODIFY COLUMN source
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE listing_nights MODIFY COLUMN source
             ENUM('booking', 'host_block', 'ical') NOT NULL DEFAULT 'booking'");
+        }
 
         // Each listing publishes its own calendar at an unguessable address.
         Schema::table('listings', function (Blueprint $table) {
@@ -56,8 +58,12 @@ return new class extends Migration
             $table->dropColumn('external_uid');
         });
 
-        DB::statement("ALTER TABLE listing_nights MODIFY COLUMN source
+        if (DB::getDriverName() === 'mysql') {
+
+            DB::statement("ALTER TABLE listing_nights MODIFY COLUMN source
             ENUM('booking', 'host_block') NOT NULL DEFAULT 'booking'");
+
+        }
 
         Schema::table('listings', function (Blueprint $table) {
             $table->dropColumn('ical_token');

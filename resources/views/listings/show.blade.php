@@ -183,6 +183,21 @@
                                    min="{{ now()->addDay()->toDateString() }}" class="num w-full border-0 p-0 text-sm focus:outline-none">
                         </label>
                     </div>
+                    @if ($units->count() > 1)
+                        <label class="block border-b border-line px-3 py-2.5">
+                            <span class="label">Room</span>
+                            <select name="unit_id" required class="w-full border-0 bg-transparent p-0 text-sm focus:outline-none">
+                                <option value="" @selected(! $selectedUnit)>Choose a room</option>
+                                @foreach ($units as $u)
+                                    <option value="{{ $u->id }}" @selected($selectedUnit?->id === $u->id)>
+                                        {{ $u->name }} · up to {{ $u->max_guests }} · ₹{{ number_format($u->priceMinor($listing) / 100) }}/night
+                                    </option>
+                                @endforeach
+                            </select>
+                        </label>
+                    @elseif ($units->count() === 1)
+                        <input type="hidden" name="unit_id" value="{{ $units->first()->id }}">
+                    @endif
                     <label class="block px-3 py-2.5">
                         <span class="label">Guests</span>
                         <input type="number" name="guests" min="1" max="{{ $listing->max_guests }}"
@@ -211,6 +226,9 @@
                         <input type="hidden" name="check_in" value="{{ $dates['check_in'] }}">
                         <input type="hidden" name="check_out" value="{{ $dates['check_out'] }}">
                         <input type="hidden" name="guests" value="{{ max(1, (int) ($dates['guests'] ?? 1)) }}">
+                        @if ($selectedUnit)
+                            <input type="hidden" name="unit_id" value="{{ $selectedUnit->id }}">
+                        @endif
                         <button class="btn btn-primary w-full">Reserve</button>
                     </form>
                 @endif
@@ -229,6 +247,12 @@
                             <span class="num">{{ $adjustment['change'] }} per night</span>
                         </div>
                     @endforeach
+                    @if ($quote->extraGuestFeeMinor > 0)
+                        <div class="flex justify-between">
+                            <span class="underline">{{ $quote->extraGuests }} extra {{ \Illuminate\Support\Str::plural('guest', $quote->extraGuests) }}</span>
+                            <span class="num">₹{{ number_format($quote->extraGuestFeeMinor / 100) }}</span>
+                        </div>
+                    @endif
                     <div class="flex justify-between">
                         <span class="underline">Cleaning fee</span>
                         <span class="num">₹{{ number_format($quote->cleaningFeeMinor / 100) }}</span>
@@ -237,7 +261,16 @@
                         <span class="underline">UrbanBNB Protection fee</span>
                         <span class="num">₹{{ number_format($quote->guestServiceFeeMinor / 100) }}</span>
                     </div>
+                    @if ($quote->securityDepositMinor > 0)
+                        <div class="flex justify-between">
+                            <span class="underline">Refundable security deposit</span>
+                            <span class="num">₹{{ number_format($quote->securityDepositMinor / 100) }}</span>
+                        </div>
+                    @endif
                 </div>
+                @if ($quote->securityDepositMinor > 0)
+                    <p class="mt-2 text-xs text-muted">The deposit is returned after check-out unless the host reports damage.</p>
+                @endif
                 <div class="mt-4 flex justify-between border-t border-line pt-4 font-semibold text-ink">
                     <span>Total</span>
                     <span class="num">₹{{ number_format($quote->totalMinor / 100) }}</span>
@@ -246,6 +279,8 @@
                 <p class="mt-4 text-center text-sm text-muted">Add dates to see the full price</p>
             @endif
         </div>
+
+        @include('listings.partials.policies', ['listing' => $listing])
 
         <ol class="thread mt-6 text-sm">
             <li data-state="done"><p class="font-semibold text-ink">We hold your payment</p></li>

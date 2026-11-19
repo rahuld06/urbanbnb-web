@@ -47,6 +47,7 @@ class BookingController extends Controller
             checkIn: CarbonImmutable::parse($request->validated('check_in')),
             checkOut: CarbonImmutable::parse($request->validated('check_out')),
             guests: (int) $request->validated('guests'),
+            unitId: $request->validated('unit_id') ? (int) $request->validated('unit_id') : null,
         );
 
         return response()->json([

@@ -36,6 +36,8 @@ class Booking extends Model
             'cleaning_fee_minor' => 'integer',
             'guest_service_fee_minor' => 'integer',
             'total_price_minor' => 'integer',
+            'extra_guest_fee_minor' => 'integer',
+            'security_deposit_minor' => 'integer',
             'host_response_due_at' => 'datetime',
             'approved_at' => 'datetime',
             'declined_at' => 'datetime',
@@ -43,6 +45,8 @@ class Booking extends Model
             'scheduled_arrival_at' => 'datetime',
             'checked_in_at' => 'datetime',
             'completed_at' => 'datetime',
+            'last_review_reminder_at' => 'datetime',
+            'last_guest_review_reminder_at' => 'datetime',
         ];
     }
 
@@ -96,6 +100,11 @@ class Booking extends Model
     public function messageThread(): HasOne
     {
         return $this->hasOne(MessageThread::class);
+    }
+
+    public function guestReview(): HasOne
+    {
+        return $this->hasOne(GuestReview::class);
     }
 
     public function review(): HasOne

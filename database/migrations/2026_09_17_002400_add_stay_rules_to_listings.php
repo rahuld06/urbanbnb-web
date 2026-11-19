@@ -32,8 +32,10 @@ return new class extends Migration
 
         // 'manual' covers a reservation the host took directly: a real guest in
         // the room, but no money through the platform.
-        DB::statement("ALTER TABLE listing_nights MODIFY COLUMN source
+        if (DB::getDriverName() === 'mysql') {
+            DB::statement("ALTER TABLE listing_nights MODIFY COLUMN source
             ENUM('booking', 'host_block', 'ical', 'manual', 'preparation') NOT NULL DEFAULT 'booking'");
+        }
     }
 
     public function down(): void
@@ -46,7 +48,11 @@ return new class extends Migration
             $table->dropColumn(['label', 'guest_name']);
         });
 
-        DB::statement("ALTER TABLE listing_nights MODIFY COLUMN source
+        if (DB::getDriverName() === 'mysql') {
+
+            DB::statement("ALTER TABLE listing_nights MODIFY COLUMN source
             ENUM('booking', 'host_block', 'ical') NOT NULL DEFAULT 'booking'");
+
+        }
     }
 };

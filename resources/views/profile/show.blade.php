@@ -128,6 +128,40 @@
         </form>
     </section>
 
+    {{-- Phone alerts --}}
+    <section class="card mt-6 p-6">
+        <h2 class="text-lg font-bold text-ink">Alerts on your phone</h2>
+        <p class="mt-1 text-sm text-muted">
+            Push notifications need the UrbanBNB app. Text and WhatsApp go only to a verified phone number, and only
+            for bookings, refunds and payouts.
+            @if (! $user->is_phone_verified)
+                <span class="font-semibold text-ink">Your phone number is not verified yet, so no texts are sent.</span>
+            @endif
+        </p>
+        <form method="POST" action="{{ route('profile.channels') }}" class="mt-5 space-y-3">
+            @csrf
+            @foreach (['push' => 'Push notifications in the app', 'sms' => 'Text messages (SMS)', 'whatsapp' => 'WhatsApp messages'] as $key => $label)
+                <label class="flex items-center gap-3 rounded-lg border border-line px-3 py-2.5 text-sm">
+                    <input type="checkbox" name="channels[]" value="{{ $key }}" @checked($user->wantsChannel($key))
+                           class="rounded border-line text-brand focus:ring-brand">
+                    {{ $label }}
+                </label>
+            @endforeach
+            <button class="btn btn-outline">Save alerts</button>
+        </form>
+    </section>
+
+    @if ($guestReviews->isNotEmpty())
+        <section class="card mt-6 p-6">
+            <h2 class="text-lg font-bold text-ink">What hosts said about you</h2>
+            <p class="num mt-1 text-sm text-muted">★ {{ number_format((float) $user->guest_rating_avg, 2) }} from {{ $user->guest_rating_count }} {{ \Illuminate\Support\Str::plural('review', $user->guest_rating_count) }}</p>
+            @foreach ($guestReviews as $gr)
+                <p class="mt-3 text-sm"><span class="num font-semibold">★ {{ $gr->rating }}</span> {{ $gr->comment }}
+                    <span class="text-muted">— {{ str($gr->host?->name ?? 'A host')->before(' ') }}</span></p>
+            @endforeach
+        </section>
+    @endif
+
     {{-- Closing the account --}}
     <section class="card mt-6 border-[#E8C4BF] p-6">
         <h2 class="text-lg font-bold text-ink">Close your account</h2>

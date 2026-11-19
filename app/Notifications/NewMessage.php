@@ -7,6 +7,8 @@ namespace App\Notifications;
 use App\Models\Message;
 use App\Models\MessageThread;
 use App\Notifications\Concerns\BuildsUrbanMail;
+use App\Notifications\Concerns\UsesChannels;
+use App\Services\Notify\Alert;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -15,7 +17,7 @@ use Illuminate\Notifications\Notification;
 /** To whoever did not send it. */
 final class NewMessage extends Notification implements ShouldQueue
 {
-    use BuildsUrbanMail, Queueable;
+    use UsesChannels, BuildsUrbanMail, Queueable;
 
     public function __construct(
         public readonly MessageThread $thread,
@@ -24,7 +26,7 @@ final class NewMessage extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        return $this->channelsFor($notifiable, ['mail', 'database'], ['push'], 'messages');
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -38,6 +40,16 @@ final class NewMessage extends Notification implements ShouldQueue
             ->line('> '.str($this->message->body)->limit(300))
             ->action('Reply', route('messages.show', $this->thread))
             ->line('Replies stay on UrbanBNB so there is a record if anything goes wrong.');
+    }
+
+    public function toAlert(object $notifiable): Alert
+    {
+        return new Alert(
+            key: 'new_message',
+            title: ($this->message->sender?->name ?? 'UrbanBNB').' sent you a message',
+            body: (string) str($this->message->body)->limit(100),
+            url: route('messages.show', $this->thread),
+        );
     }
 
     public function toArray(object $notifiable): array

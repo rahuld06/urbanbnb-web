@@ -37,6 +37,13 @@ class EscrowTransaction extends Model
             'host_payout_minor' => 'integer',
             'settlement_host_payout_minor' => 'integer',
             'refunded_amount_minor' => 'integer',
+            'deposit_minor' => 'integer',
+            'deposit_returned_minor' => 'integer',
+            'deposit_claim_minor' => 'integer',
+            'deposit_awarded_minor' => 'integer',
+            'deposit_claimed_at' => 'datetime',
+            'deposit_settled_at' => 'datetime',
+            'deposit_award_paid_at' => 'datetime',
             'release_attempts' => 'integer',
             'authorized_at' => 'datetime',
             'authorization_expires_at' => 'datetime',
@@ -78,6 +85,12 @@ class EscrowTransaction extends Model
     public function payableToHostMinor(): int
     {
         return $this->settlement_host_payout_minor ?? $this->host_payout_minor;
+    }
+
+    /** Deposit money still sitting with the platform, unreturned and unawarded. */
+    public function depositOutstandingMinor(): int
+    {
+        return max(0, $this->deposit_minor - $this->deposit_returned_minor - $this->deposit_awarded_minor);
     }
 
     public function scopePayoutsToReconcile(Builder $query): Builder

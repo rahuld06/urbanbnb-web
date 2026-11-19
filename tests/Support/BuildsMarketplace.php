@@ -1,0 +1,107 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Enums\HostStatus;
+use App\Enums\ListingStatus;
+use App\Enums\UserRole;
+use App\Models\HostProfile;
+use App\Models\Listing;
+use App\Models\ListingUnit;
+use App\Models\User;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
+
+/** Small builders so each test reads as the scenario it checks. */
+trait BuildsMarketplace
+{
+    protected function makeUser(array $attrs = [], UserRole $role = UserRole::Customer): User
+    {
+        $user = User::factory()->create($attrs);
+        $user->forceFill(['role' => $role])->save();
+
+        return $user->refresh();
+    }
+
+    protected function makeHost(): User
+    {
+        $host = $this->makeUser([], UserRole::Host);
+
+        HostProfile::query()->forceCreate([
+            'user_id' => $host->id,
+            'display_name' => 'Test Host',
+            'status' => HostStatus::Approved,
+            'razorpayx_fund_account_id' => 'fa_'.bin2hex(random_bytes(4)),
+            'razorpayx_contact_id' => 'cont_'.bin2hex(random_bytes(4)),
+            'bank_validated_at' => now(),
+            'is_bank_mandate_verified' => true,
+            'payout_method' => 'bank_account',
+        ]);
+
+        return $host;
+    }
+
+    protected function makeListing(User $host, array $attrs = []): Listing
+    {
+        $listing = Listing::query()->forceCreate(array_merge([
+            'host_id' => $host->id,
+            'title' => 'Garden homestay in Shillong',
+            'slug' => 'garden-'.bin2hex(random_bytes(3)),
+            'description' => 'A quiet homestay with a garden and mountain views for testing.',
+            'category' => 'private_villa',
+            'status' => ListingStatus::Approved,
+            'address_line1' => '12 Test Road',
+            'city' => 'Shillong',
+            'state' => 'Meghalaya',
+            'country_code' => 'IN',
+            'latitude' => 25.5788,
+            'longitude' => 91.8933,
+            'max_guests' => 6,
+            'nightly_price_minor' => 400_000,
+            'cleaning_fee_minor' => 100_000,
+            'min_nights' => 1,
+            'max_nights' => 30,
+            'approved_at' => now(),
+        ], $attrs));
+
+        // Pick up the column defaults (currency, times, timezone) exactly as a loaded listing has them.
+        return $listing->refresh();
+    }
+
+    protected function makeUnit(Listing $listing, string $name, array $attrs = []): ListingUnit
+    {
+        return $listing->units()->create(array_merge([
+            'name' => $name, 'max_guests' => 2, 'bedrooms' => 1, 'beds' => 1,
+        ], $attrs));
+    }
+
+    /** Razorpay answers, with a distinct id for every refund so several can be told apart. */
+    protected function fakeRazorpay(): void
+    {
+        $refunds = 0;
+        $orders = 0;
+
+        Http::fake([
+            '*/orders' => function () use (&$orders) {
+                return Http::response(['id' => 'order_test_'.(++$orders)]);
+            },
+            '*/payments/pay_test_1/refunds' => Http::response(['items' => []]),
+            '*/payments/pay_test_1/refund' => function () use (&$refunds) {
+                return Http::response(['id' => 'rfnd_test_'.(++$refunds)]);
+            },
+            '*/payments/pay_test_1/capture' => Http::response(['id' => 'pay_test_1', 'status' => 'captured']),
+            '*/payments/pay_test_1' => Http::response(['id' => 'pay_test_1', 'status' => 'authorized', 'order_id' => 'order_test_1']),
+        ]);
+
+        Notification::fake();
+    }
+
+    /** @return array<int, array> every request body sent to the refund endpoint, in order */
+    protected function refundCalls(): array
+    {
+        return Http::recorded(fn ($request) => str_ends_with($request->url(), '/refund'))
+            ->map(fn ($pair) => $pair[0]->data())->values()->all();
+    }
+}

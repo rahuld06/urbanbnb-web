@@ -34,10 +34,16 @@ use Illuminate\Support\Facades\Cache;
  */
 final class PricingEngine
 {
-    /** @return array{nightly_minor: int, applied: list<array{label: string, change: string}>} */
-    public function nightlyFor(Listing $listing, CarbonImmutable $checkIn, CarbonImmutable $checkOut): array
+    /** Call after a rule is created, changed or deleted so the next quote sees it. */
+    public static function forget(Listing|int $listing): void
     {
-        $base = $listing->nightly_price_minor;
+        Cache::forget('pricing.rules.'.($listing instanceof Listing ? $listing->id : $listing));
+    }
+
+    /** @return array{nightly_minor: int, applied: list<array{label: string, change: string}>} */
+    public function nightlyFor(Listing $listing, CarbonImmutable $checkIn, CarbonImmutable $checkOut, ?int $baseOverride = null): array
+    {
+        $base = $baseOverride ?? $listing->nightly_price_minor;
 
         if (! Settings::get('pricing_engine_enabled')) {
             return ['nightly_minor' => $base, 'applied' => []];
@@ -84,7 +90,7 @@ final class PricingEngine
             "pricing.rules.{$listing->id}",
             now()->addMinute(),
             fn () => PricingRule::query()
-                ->live()
+                ->where('is_active', true)
                 ->orderBy('priority')
                 ->get()
                 ->filter(fn (PricingRule $rule) => $rule->appliesTo($listing))
@@ -100,12 +106,22 @@ final class PricingEngine
         int $nights,
         int $leadDays,
     ): bool {
+        // Season rules compare their dates with the nights being stayed. Every
+        // other kind compares them with today (a promotion window).
+        if ($rule->rule_type === 'season') {
+            return ($rule->effective_from === null || $rule->effective_from->lt($checkOut))
+                && ($rule->effective_until === null || $rule->effective_until->gte($checkIn));
+        }
+
+        $today = CarbonImmutable::today();
+        if (($rule->effective_from !== null && $rule->effective_from->gt($today))
+            || ($rule->effective_until !== null && $rule->effective_until->lt($today))) {
+            return false;
+        }
+
         return match ($rule->rule_type) {
             // Applies when any night of the stay falls on a Friday or Saturday.
             'weekend' => $this->touchesWeekend($checkIn, $checkOut),
-
-            // The dates on the rule itself are the season.
-            'season' => true,
 
             'occupancy' => $this->cityOccupancy($listing->city)
                 >= (int) ($rule->conditions['threshold'] ?? 80),

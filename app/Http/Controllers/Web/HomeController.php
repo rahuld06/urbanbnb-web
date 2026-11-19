@@ -7,13 +7,14 @@ namespace App\Http\Controllers\Web;
 use App\Enums\ListingCategory;
 use App\Http\Controllers\Controller;
 use App\Models\Listing;
+use App\Services\Search\ListingSearch;
 use Illuminate\Validation\Rule;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\Request;
 
 class HomeController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ListingSearch $search): View
     {
         $filters = $request->validate([
             'city' => ['nullable', 'string', 'max:100'],
@@ -23,8 +24,11 @@ class HomeController extends Controller
             'children' => ['nullable', 'integer', 'min:0', 'max:30'],
             'infants'  => ['nullable', 'integer', 'min:0', 'max:10'],
             'pets'     => ['nullable', 'integer', 'min:0', 'max:10'],
-            'lat'      => ['nullable', 'numeric'],
-            'lng'      => ['nullable', 'numeric'],
+            'q'        => ['nullable', 'string', 'max:120'],
+            'lat'      => ['nullable', 'numeric', 'between:-90,90', 'required_with:lng'],
+            'lng'      => ['nullable', 'numeric', 'between:-180,180', 'required_with:lat'],
+            'radius_km' => ['nullable', 'numeric', 'min:1', 'max:500'],
+            'bounds'   => ['nullable', 'string', 'max:80'],
             'check_in' => ['nullable', 'date_format:Y-m-d', 'required_with:check_out'],
             'check_out' => ['nullable', 'date_format:Y-m-d', 'after:check_in'],
 
@@ -38,12 +42,16 @@ class HomeController extends Controller
             'amenities.*' => ['string', Rule::in(array_keys(config('listings.amenities')))],
             'instant_book' => ['nullable', 'boolean'],
             'rating_min' => ['nullable', 'numeric', 'min:1', 'max:5'],
-            'sort' => ['nullable', Rule::in(['recommended', 'price_low', 'price_high', 'rating', 'newest'])],
+            'sort' => ['nullable', Rule::in(['recommended', 'price_low', 'price_high', 'rating', 'newest', 'distance'])],
         ]);
 
         $listings = Listing::query()
             ->approved()
             ->with(['photos', 'host.hostProfile'])
+            ->when($filters['q'] ?? null, fn ($q, $v) => $search->text($q, $v))
+            ->when(isset($filters['lat'], $filters['lng']), fn ($q) => $search->near(
+                $q, (float) $filters['lat'], (float) $filters['lng'], (float) ($filters['radius_km'] ?? 50)))
+            ->when(ListingSearch::parseBounds($filters['bounds'] ?? null), fn ($q, $b) => $search->within($q, ...$b))
             ->when($filters['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
             ->when($filters['category'] ?? null, fn ($q, $v) => $q->where('category', $v))
             ->when(true, function ($q) use ($filters) {
@@ -72,11 +80,12 @@ class HomeController extends Controller
                 ($filters['check_in'] ?? null) && ($filters['check_out'] ?? null),
                 fn ($q) => $q->availableBetween($filters['check_in'], $filters['check_out'])
             )
-            ->when(true, fn ($q) => match ($filters['sort'] ?? 'recommended') {
+            ->when(true, fn ($q) => match ($filters['sort'] ?? (isset($filters['lat'], $filters['lng']) ? 'distance' : 'recommended')) {
                 'price_low' => $q->orderBy('nightly_price_minor'),
                 'price_high' => $q->orderByDesc('nightly_price_minor'),
                 'rating' => $q->orderByDesc('rating_count')->orderByDesc('rating_avg'),
                 'newest' => $q->orderByDesc('approved_at'),
+                'distance' => isset($filters['lat'], $filters['lng']) ? $q->orderBy('distance_km') : $q->orderByDesc('rating_count'),
                 // Rated places first, then the rest by newest, so a new listing
                 // with no reviews is not buried forever.
                 default => $q->orderByDesc('rating_count')->orderByDesc('rating_avg')->orderByDesc('approved_at'),

@@ -44,6 +44,16 @@ class StoreListingRequest extends FormRequest
             'min_nights' => ['sometimes', 'integer', 'min:1', 'max:365'],
             'max_nights' => ['sometimes', 'integer', 'gte:min_nights', 'max:365'],
             'instant_book' => ['sometimes', 'boolean'],
+
+            'house_rules' => ['nullable', 'string', 'max:2000'],
+            'pets_allowed' => ['sometimes', 'boolean'],
+            'smoking_allowed' => ['sometimes', 'boolean'],
+            'parties_allowed' => ['sometimes', 'boolean'],
+            'quiet_hours_start' => ['nullable', 'date_format:H:i'],
+            'quiet_hours_end' => ['nullable', 'date_format:H:i', 'required_with:quiet_hours_start'],
+            'base_guests' => ['nullable', 'integer', 'min:1', 'lte:max_guests'],
+            'extra_guest_fee_minor' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
+            'cancellation_policy' => ['sometimes', Rule::in(array_keys(config('cancellation.policies')))],
         ];
     }
 }

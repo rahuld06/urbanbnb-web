@@ -6,6 +6,8 @@ namespace App\Notifications;
 
 use App\Models\EscrowTransaction;
 use App\Notifications\Concerns\BuildsUrbanMail;
+use App\Notifications\Concerns\UsesChannels;
+use App\Services\Notify\Alert;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,7 +16,7 @@ use Illuminate\Notifications\Notification;
 /** To the guest whenever money goes back, in full or in part. */
 final class RefundIssued extends Notification implements ShouldQueue
 {
-    use BuildsUrbanMail, Queueable;
+    use UsesChannels, BuildsUrbanMail, Queueable;
 
     public function __construct(
         public readonly EscrowTransaction $escrow,
@@ -24,7 +26,7 @@ final class RefundIssued extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        return $this->channelsFor($notifiable, ['mail', 'database'], ['push', 'sms', 'whatsapp']);
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -40,6 +42,17 @@ final class RefundIssued extends Notification implements ShouldQueue
             ->line('It goes back to the card or account you paid from, usually within five to seven working days. '
                 .'Your credit note is on the trips page.')
             ->action('View your trips', url('/trips'));
+    }
+
+    public function toAlert(object $notifiable): Alert
+    {
+        return new Alert(
+            key: 'refund_issued',
+            title: 'Refund issued',
+            body: $this->inr($this->amountMinor).' is on its way back to you.',
+            vars: [$this->inr($this->amountMinor), $this->escrow->booking->reference],
+            url: route('trips'),
+        );
     }
 
     public function toArray(object $notifiable): array

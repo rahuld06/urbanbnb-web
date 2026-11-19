@@ -93,11 +93,18 @@
     <div style="overflow-x:auto"><table class="num">
         <tr><td>₹{{ number_format($booking->nightly_rate_minor / 100) }} × {{ $booking->nights }} nights</td>
             <td class="r">₹{{ number_format($booking->subtotal_minor / 100, 2) }}</td></tr>
+        @if ($booking->extra_guest_fee_minor)
+            <tr><td>Extra guests</td><td class="r">₹{{ number_format($booking->extra_guest_fee_minor / 100, 2) }}</td></tr>
+        @endif
         @if ($booking->cleaning_fee_minor)
             <tr><td>Cleaning fee</td><td class="r">₹{{ number_format($booking->cleaning_fee_minor / 100, 2) }}</td></tr>
         @endif
         <tr><td>UrbanBNB service fee</td>
             <td class="r">₹{{ number_format($booking->guest_service_fee_minor / 100, 2) }}</td></tr>
+        @if ($booking->security_deposit_minor)
+            <tr><td>Refundable security deposit</td>
+                <td class="r">₹{{ number_format($booking->security_deposit_minor / 100, 2) }}</td></tr>
+        @endif
         <tr><td style="font-weight:800">Total paid</td>
             <td class="r" style="font-weight:800">₹{{ number_format($booking->total_price_minor / 100, 2) }}</td></tr>
     </table></div>

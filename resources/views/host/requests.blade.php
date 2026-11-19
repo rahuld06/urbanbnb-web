@@ -15,6 +15,7 @@
                         @if ($booking->customer->is_identity_verified)
                             <span class="ml-2 rounded-full bg-brand-wash px-2 py-0.5 text-xs font-semibold text-brand-on">ID verified</span>
                         @endif
+                        @include('host.partials.guest-rating', ['guest' => $booking->customer])
                     </h2>
                     <p class="mt-1 text-sm text-muted">{{ $booking->listing->title }}</p>
                     <p class="num mt-3">
@@ -69,7 +70,7 @@
         <article class="card p-5 sm:p-6">
             <div class="flex flex-wrap items-center gap-5">
                 <div class="min-w-[14rem] flex-1">
-                    <p class="font-display font-bold text-ink">{{ $booking->customer->name }}</p>
+                    <p class="font-display font-bold text-ink">{{ $booking->customer->name }}@include('host.partials.guest-rating', ['guest' => $booking->customer])</p>
                     <p class="num mt-1 text-sm text-muted">
                         {{ $booking->listing->title }}, arrives {{ $booking->check_in_date->format('j M Y') }}
                     </p>
@@ -86,5 +87,42 @@
             <p class="text-muted">No confirmed arrivals yet.</p>
         </div>
     @endforelse
+
+    @if ($deposits->isNotEmpty())
+        <h2 class="mt-10 text-lg font-bold text-ink">Security deposits</h2>
+        <p class="mt-1 text-sm text-muted">
+            The deposit goes back to the guest {{ config('cancellation.deposit_claim_window_hours') }} hours after check-out
+            unless you report damage before then.
+        </p>
+        @foreach ($deposits as $booking)
+            @php($e = $booking->escrowTransaction)
+            <article class="card mt-4 p-5">
+                <p class="font-display font-bold text-ink">{{ $booking->customer->name }} · {{ $booking->listing->title }}</p>
+                <p class="num mt-1 text-sm text-muted">
+                    {{ $booking->check_in_date->format('j M') }} to {{ $booking->check_out_date->format('j M Y') }}
+                    · deposit ₹{{ number_format($e->deposit_minor / 100) }}
+                </p>
+                @if ($e->deposit_status === 'claimed')
+                    <p class="mt-3 rounded-lg bg-shell px-4 py-3 text-sm text-ink">
+                        You claimed ₹{{ number_format($e->deposit_claim_minor / 100) }}. Our team is reviewing it.
+                    </p>
+                @elseif ($depositService->canClaim($booking, auth()->user()))
+                    <details class="mt-3">
+                        <summary class="cursor-pointer text-sm font-semibold text-brand-on underline">Report damage</summary>
+                        <form method="POST" action="{{ route('host.bookings.deposit-claim', $booking) }}" class="mt-3 grid gap-3 sm:grid-cols-4">
+                            @csrf
+                            <input name="amount" type="number" min="1" max="{{ $e->deposit_minor / 100 }}" step="1" required
+                                   class="field num" placeholder="Amount (₹)">
+                            <textarea name="reason" required minlength="20" maxlength="1000" rows="2"
+                                      class="field sm:col-span-3" placeholder="What was damaged, and what it costs to fix"></textarea>
+                            <button class="btn btn-primary sm:col-span-4">Send claim</button>
+                        </form>
+                    </details>
+                @else
+                    <p class="mt-3 text-sm text-muted">The claim window has closed. The deposit is being returned to the guest.</p>
+                @endif
+            </article>
+        @endforeach
+    @endif
 </div>
 @endsection

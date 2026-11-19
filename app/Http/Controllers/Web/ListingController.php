@@ -47,19 +47,33 @@ class ListingController extends Controller
             'check_in' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:today'],
             'check_out' => ['nullable', 'date_format:Y-m-d', 'after:check_in'],
             'guests' => ['nullable', 'integer', 'min:1'],
+            'unit_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $quote = null;
         $available = null;
+        $units = $listing->units()->active()->get();
+        $selectedUnit = $units->firstWhere('id', (int) ($dates['unit_id'] ?? 0)) ?? ($units->count() === 1 ? $units->first() : null);
 
-        if (($dates['check_in'] ?? null) && ($dates['check_out'] ?? null)) {
+        if (($dates['check_in'] ?? null) && ($dates['check_out'] ?? null) && ($units->isEmpty() || $selectedUnit !== null)) {
             $quote = $pricing->quote(
                 $listing,
                 CarbonImmutable::parse($dates['check_in']),
                 CarbonImmutable::parse($dates['check_out']),
+                (int) ($dates['guests'] ?? 1),
+                $selectedUnit,
             );
             $available = Listing::query()->whereKey($listing->id)
                 ->availableBetween($dates['check_in'], $dates['check_out'])->exists();
+
+            // For a room, the property being free is not enough; this room has to be.
+            if ($available && $selectedUnit !== null) {
+                $available = ! \App\Models\ListingNight::query()
+                    ->where('listing_id', $listing->id)
+                    ->whereIn('unit_id', [0, $selectedUnit->id])
+                    ->where('night', '>=', $dates['check_in'])
+                    ->where('night', '<', $dates['check_out'])->exists();
+            }
         }
 
         return view('listings.show', [
@@ -70,6 +84,8 @@ class ListingController extends Controller
                 ? auth()->user()->wishlists()->pluck('listing_id')->all()
                 : [],
             'quote' => $quote,
+            'units' => $units,
+            'selectedUnit' => $selectedUnit,
             'available' => $available,
             'dates' => $dates,
         ]);

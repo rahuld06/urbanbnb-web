@@ -29,6 +29,8 @@ class ProfileController extends Controller
         return view('profile.show', [
             'user' => $request->user(),
             'optionalEmails' => self::OPTIONAL_EMAILS,
+            'guestReviews' => \App\Models\GuestReview::query()->published()->where('guest_id', $request->user()->id)
+                ->with('host')->latest()->limit(10)->get(),
         ]);
     }
 
@@ -104,6 +106,20 @@ class ProfileController extends Controller
         ])->save();
 
         return back()->with('status', 'Email preferences saved.');
+    }
+
+    /** Push, SMS and WhatsApp. Separate from the email list, which rewrites its own column in full. */
+    public function channels(Request $request): RedirectResponse
+    {
+        $request->validate(['channels' => ['nullable', 'array'], 'channels.*' => [Rule::in(['push', 'sms', 'whatsapp'])]]);
+        $chosen = $request->input('channels', []);
+
+        $request->user()->forceFill([
+            'channel_preferences' => collect(['push', 'sms', 'whatsapp'])
+                ->mapWithKeys(fn (string $c) => [$c => in_array($c, $chosen, true)])->all(),
+        ])->save();
+
+        return back()->with('status', 'Alert preferences saved.');
     }
 
     /**

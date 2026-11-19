@@ -141,6 +141,7 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/account/password', [ProfileController::class, 'password'])
         ->middleware('throttle:6,1')->name('profile.password');
     Route::post('/account/notifications', [ProfileController::class, 'notifications'])->name('profile.notifications');
+    Route::post('/account/channels', [ProfileController::class, 'channels'])->name('profile.channels');
     Route::post('/account/deactivate', [ProfileController::class, 'deactivate'])
         ->middleware('throttle:3,10')->name('profile.deactivate');
 
@@ -177,6 +178,9 @@ Route::middleware(['auth', 'active'])->group(function () {
 
         Route::get('/analytics', [HostAnalyticsController::class, 'index'])->name('analytics');
         Route::get('/reviews', [HostReviewController::class, 'index'])->name('reviews');
+        Route::get('/guest-reviews', [HostGuestReviewController::class, 'index'])->name('guest-reviews');
+        Route::post('/bookings/{booking}/guest-review', [HostGuestReviewController::class, 'store'])
+            ->middleware('throttle:20,1')->name('guest-reviews.store');
         Route::post('/reviews/{review}/reply', [HostReviewController::class, 'reply'])->name('reviews.reply');
 
         // The host's own calendar: blocking and opening dates
@@ -203,6 +207,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/requests/{booking}/approve', [HostRequestController::class, 'approve'])->name('requests.approve');
             Route::post('/requests/{booking}/decline', [HostRequestController::class, 'decline'])->name('requests.decline');
             Route::post('/bookings/{booking}/check-in', [HostRequestController::class, 'checkIn'])->name('bookings.check-in');
+            Route::post('/bookings/{booking}/deposit-claim', [HostRequestController::class, 'claimDeposit'])->name('bookings.deposit-claim');
 
             Route::get('/listings', [HostListingController::class, 'index'])->name('listings');
             Route::get('/listings/create', [HostListingController::class, 'create'])->name('listings.create');
@@ -212,6 +217,17 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/listings/{listing}/photos', [HostListingController::class, 'uploadPhoto'])->name('listings.photos');
             Route::delete('/listings/{listing}/photos/{photo}', [HostListingController::class, 'destroyPhoto'])->name('listings.photos.destroy');
             Route::post('/listings/{listing}/submit', [HostListingController::class, 'submit'])->name('listings.submit');
+
+            // Rooms inside a property
+            Route::post('/listings/{listing}/units', [HostUnitController::class, 'store'])->name('listings.units.store');
+            Route::put('/listings/{listing}/units/{unit}', [HostUnitController::class, 'update'])->name('listings.units.update');
+            Route::delete('/listings/{listing}/units/{unit}', [HostUnitController::class, 'destroy'])->name('listings.units.destroy');
+
+            // The host's own pricing rules
+            Route::get('/listings/{listing}/pricing', [HostPricingController::class, 'index'])->name('pricing');
+            Route::post('/listings/{listing}/pricing', [HostPricingController::class, 'store'])->name('pricing.store');
+            Route::post('/listings/{listing}/pricing/{rule}/toggle', [HostPricingController::class, 'toggle'])->name('pricing.toggle');
+            Route::delete('/listings/{listing}/pricing/{rule}', [HostPricingController::class, 'destroy'])->name('pricing.destroy');
         });
     });
 });

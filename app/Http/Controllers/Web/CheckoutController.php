@@ -39,6 +39,7 @@ class CheckoutController extends Controller
             'check_in' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'check_out' => ['required', 'date_format:Y-m-d', 'after:check_in'],
             'guests' => ['required', 'integer', 'min:1', 'max:50'],
+            'unit_id' => ['nullable', 'integer', 'min:1'],
         ]);
 
         try {
@@ -48,6 +49,7 @@ class CheckoutController extends Controller
                 checkIn: CarbonImmutable::parse($data['check_in']),
                 checkOut: CarbonImmutable::parse($data['check_out']),
                 guests: (int) $data['guests'],
+                unitId: ! empty($data['unit_id']) ? (int) $data['unit_id'] : null,
             );
         } catch (EscrowException $e) {
             return back()->with('error', $e->getMessage());

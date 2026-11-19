@@ -11,6 +11,9 @@ use App\Models\Booking;
 use App\Models\EscrowTransaction;
 use App\Models\Listing;
 use App\Models\ListingNight;
+use App\Models\ListingUnit;
+use App\Services\Cancellation\CancellationPolicy;
+use App\Services\Deposits\DepositService;
 use App\Models\User;
 use App\Notifications\BookingDeclined;
 use App\Notifications\BookingRequestReceived;
@@ -29,6 +32,7 @@ final class BookingService
     public function __construct(
         private readonly PricingService $pricing,
         private readonly EscrowService $escrow,
+        private readonly DepositService $deposits,
     ) {}
 
     /**
@@ -37,17 +41,41 @@ final class BookingService
      *
      * @return array{booking: Booking, checkout: array<string, mixed>}
      */
-    public function createRequest(User $customer, Listing $listing, CarbonImmutable $checkIn, CarbonImmutable $checkOut, int $guests): array
-    {
-        $this->assertBookable($customer, $listing, $checkIn, $checkOut, $guests);
-        $quote = $this->pricing->quote($listing, $checkIn, $checkOut);
+    public function createRequest(
+        User $customer,
+        Listing $listing,
+        CarbonImmutable $checkIn,
+        CarbonImmutable $checkOut,
+        int $guests,
+        ?int $unitId = null,
+    ): array {
+        $unit = $this->resolveUnit($listing, $unitId);
+        $this->assertBookable($customer, $listing, $checkIn, $checkOut, $guests, $unit);
+        $quote = $this->pricing->quote($listing, $checkIn, $checkOut, $guests, $unit);
+        $unitKey = $unit?->id ?? 0;
 
         try {
-            $booking = DB::transaction(function () use ($customer, $listing, $checkIn, $checkOut, $guests, $quote) {
+            $booking = DB::transaction(function () use ($customer, $listing, $checkIn, $checkOut, $guests, $quote, $unit, $unitKey) {
+                // A room is also blocked by anything placed on the whole property
+                // (a host block, an iCal event). The unique key cannot see that,
+                // so look for it under a lock before inserting.
+                if ($unit !== null) {
+                    $wholeBlocked = ListingNight::query()
+                        ->where('listing_id', $listing->id)->where('unit_id', 0)
+                        ->where('night', '>=', $checkIn->toDateString())
+                        ->where('night', '<', $checkOut->toDateString())
+                        ->lockForUpdate()->exists();
+
+                    if ($wholeBlocked) {
+                        throw EscrowException::datesUnavailable();
+                    }
+                }
+
                 $booking = Booking::query()->forceCreate([
                     'reference' => 'UB-'.Str::upper(Str::random(8)),
                     'customer_id' => $customer->id,
                     'listing_id' => $listing->id,
+                    'unit_id' => $unit?->id,
                     'host_id' => $listing->host_id,
                     'check_in_date' => $checkIn->toDateString(),
                     'check_out_date' => $checkOut->toDateString(),
@@ -57,6 +85,9 @@ final class BookingService
                     'nightly_rate_minor' => $quote->nightlyRateMinor,
                     'subtotal_minor' => $quote->subtotalMinor,
                     'cleaning_fee_minor' => $quote->cleaningFeeMinor,
+                    'extra_guest_fee_minor' => $quote->extraGuestFeeMinor,
+                    'security_deposit_minor' => $quote->securityDepositMinor,
+                    'cancellation_policy' => $listing->cancellation_policy ?? config('cancellation.default'),
                     'guest_service_fee_minor' => $quote->guestServiceFeeMinor,
                     'total_price_minor' => $quote->totalMinor,
                     'status' => BookingStatus::PendingPayment,
@@ -73,6 +104,7 @@ final class BookingService
                     collect(CarbonPeriod::create($checkIn, $checkOut->subDay()))
                         ->map(fn ($night) => [
                             'listing_id' => $listing->id,
+                            'unit_id' => $unitKey,
                             'night' => $night->toDateString(),
                             'booking_id' => $booking->id,
                             'source' => 'booking',
@@ -92,6 +124,7 @@ final class BookingService
                         try {
                             ListingNight::query()->insert([
                                 'listing_id' => $listing->id,
+                                'unit_id' => $unitKey,
                                 'night' => $checkOut->addDays($offset - 1)->toDateString(),
                                 'booking_id' => $booking->id,
                                 'source' => 'preparation',
@@ -170,14 +203,22 @@ final class BookingService
         return $booking;
     }
 
-    /** Guest cancellation. Design promise: 100% refundable before verified check-in. */
+    /**
+     * Guest cancellation.
+     *
+     * Before the host has accepted, nothing has been captured, so it is simply
+     * voided. After that the listing's cancellation tier decides how much of the
+     * stay comes back. A security deposit always comes back in full, and a
+     * listing on the original 'platform' policy still refunds everything.
+     */
     public function cancelByCustomer(Booking $booking, User $customer, ?string $reason): Booking
     {
         $escrow = $booking->escrowTransaction;
+        $refundMinor = null;
 
         match ($booking->status) {
             BookingStatus::PendingPayment, BookingStatus::Requested => $this->escrow->void($escrow, 'guest_cancelled', $customer),
-            BookingStatus::Confirmed => $this->escrow->refund($escrow, 'guest_cancelled_before_arrival', $customer),
+            BookingStatus::Confirmed => $refundMinor = $this->refundConfirmed($booking, $escrow, $customer),
             default => throw new EscrowException('This booking can no longer be cancelled. Open a dispute instead.', 'NOT_CANCELLABLE', 409),
         };
 
@@ -186,9 +227,78 @@ final class BookingService
             'cancelled_at' => now(),
             'cancelled_by' => $customer->id,
             'cancellation_reason' => $reason,
+            'cancellation_refund_minor' => $refundMinor,
         ])->save();
 
         return $booking;
+    }
+
+    /** What the guest would get back if they cancelled right now. For the confirmation dialog. */
+    public function cancellationPreview(Booking $booking): array
+    {
+        $escrow = $booking->escrowTransaction;
+        $stay = $escrow->gross_amount_minor - $escrow->deposit_minor - $escrow->guest_service_fee_minor;
+
+        $calc = CancellationPolicy::refund(
+            (string) $booking->cancellation_policy,
+            $booking->scheduled_arrival_at,
+            now(),
+            $stay,
+            $escrow->deposit_minor,
+        );
+
+        $full = $calc['bps'] >= 10_000;
+
+        return [
+            'bps' => $calc['bps'],
+            'refund_minor' => $full
+                ? $escrow->gross_amount_minor
+                : $calc['stay_refund_minor'] + $calc['deposit_refund_minor'],
+        ];
+    }
+
+    /** @return int total paid back to the guest, in paise */
+    private function refundConfirmed(Booking $booking, EscrowTransaction $escrow, User $customer): int
+    {
+        $preview = $this->cancellationPreview($booking);
+
+        // Full refund, or a driver that cannot split a payment: pay everything back.
+        if ($preview['bps'] >= 10_000
+            || ($preview['bps'] < 10_000 && ! $this->canSplit($escrow))) {
+            $this->escrow->refund($escrow, 'guest_cancelled_before_arrival', $customer);
+
+            return $escrow->gross_amount_minor;
+        }
+
+        $stay = $escrow->gross_amount_minor - $escrow->deposit_minor - $escrow->guest_service_fee_minor;
+        $calc = CancellationPolicy::refund((string) $booking->cancellation_policy,
+            $booking->scheduled_arrival_at, now(), $stay, $escrow->deposit_minor);
+
+        // The host always keeps at least ₹1 of a partial refund; a full one is the other branch.
+        $stayRefund = min($calc['stay_refund_minor'], max(0, $escrow->payableToHostMinor() - 100));
+        $paid = 0;
+
+        if ($stayRefund > 0) {
+            $this->escrow->refundPartial($escrow, $stayRefund, 'guest_cancelled_partial', $customer);
+            $paid += $stayRefund;
+        }
+
+        // The guest never arrives, so the host's 24-hour countdown has to start now.
+        $this->escrow->scheduleRelease($escrow, now()->addHours(24), 'Guest cancelled; the host keeps the non-refundable part.');
+        $booking->nights()->delete();
+
+        if ($escrow->deposit_minor > 0) {
+            $this->deposits->returnHeld($escrow->refresh(), $customer, 'security_deposit_returned_on_cancel');
+            $paid += $escrow->deposit_minor;
+        }
+
+        return $paid;
+    }
+
+    private function canSplit(EscrowTransaction $escrow): bool
+    {
+        return app(\App\Services\Payments\PaymentManager::class)
+            ->payouts($escrow->payout_driver)->supportsPartialRefund();
     }
 
     /** Called when the host scans the guest's QR code. */
@@ -218,7 +328,7 @@ final class BookingService
         return $code;
     }
 
-    private function assertBookable(User $customer, Listing $listing, CarbonImmutable $in, CarbonImmutable $out, int $guests): void
+    private function assertBookable(User $customer, Listing $listing, CarbonImmutable $in, CarbonImmutable $out, int $guests, ?ListingUnit $unit = null): void
     {
         $nights = (int) $in->diffInDays($out);
 
@@ -226,7 +336,8 @@ final class BookingService
             $listing->status !== ListingStatus::Approved => 'This listing is not available.',
             $listing->host_id === $customer->id => 'You cannot book your own listing.',
             $in->lt(CarbonImmutable::today($listing->timezone)) => 'Check-in cannot be in the past.',
-            $guests < 1 || $guests > $listing->max_guests => "This stay allows up to {$listing->max_guests} guests.",
+            $guests < 1 || $guests > ($unit?->max_guests ?? $listing->max_guests)
+                => 'This '.($unit ? 'room' : 'stay').' allows up to '.($unit?->max_guests ?? $listing->max_guests).' guests.',
             $nights < $listing->min_nights => "Minimum stay is {$listing->min_nights} nights.",
             $nights > $listing->max_nights => "Maximum stay is {$listing->max_nights} nights.",
 
@@ -241,6 +352,31 @@ final class BookingService
         if ($error !== null) {
             throw new EscrowException($error, 'BOOKING_INVALID', 422);
         }
+    }
+
+    /**
+     * A listing with rooms is booked by room, and a room must belong to it.
+     * Throws rather than guess: silently picking a room would charge the wrong price.
+     */
+    private function resolveUnit(Listing $listing, ?int $unitId): ?ListingUnit
+    {
+        $hasUnits = $listing->hasUnits();
+
+        if ($unitId === null) {
+            if ($hasUnits) {
+                throw new EscrowException('Choose a room to book.', 'UNIT_REQUIRED', 422);
+            }
+
+            return null;
+        }
+
+        $unit = $listing->units()->active()->whereKey($unitId)->first();
+
+        if ($unit === null) {
+            throw new EscrowException('That room is not available at this place.', 'UNIT_INVALID', 422);
+        }
+
+        return $unit;
     }
 
     /** @param list<int>|null $days ISO weekday numbers, 1 = Monday */

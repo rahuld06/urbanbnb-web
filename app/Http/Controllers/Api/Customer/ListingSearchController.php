@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\ListingResource;
 use App\Models\Listing;
 use App\Services\Escrow\PricingService;
+use App\Services\Search\ListingSearch;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -16,7 +17,7 @@ use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 class ListingSearchController extends Controller
 {
-    public function index(Request $request): AnonymousResourceCollection
+    public function index(Request $request, ListingSearch $search): AnonymousResourceCollection
     {
         $f = $request->validate([
             'city' => ['sometimes', 'string', 'max:100'],
@@ -26,21 +27,87 @@ class ListingSearchController extends Controller
             'check_in' => ['sometimes', 'date_format:Y-m-d', 'required_with:check_out'],
             'check_out' => ['sometimes', 'date_format:Y-m-d', 'after:check_in'],
             'instant_book' => ['sometimes', 'boolean'],
+            'q' => ['sometimes', 'string', 'max:120'],
+            'lat' => ['sometimes', 'numeric', 'between:-90,90', 'required_with:lng'],
+            'lng' => ['sometimes', 'numeric', 'between:-180,180', 'required_with:lat'],
+            'radius_km' => ['sometimes', 'numeric', 'min:1', 'max:500'],
+            'bounds' => ['sometimes', 'string', 'max:80'],
+            'sort' => ['sometimes', 'in:recommended,distance,price_low,price_high,rating'],
         ]);
+
+        $near = isset($f['lat'], $f['lng']);
 
         $listings = Listing::query()
             ->approved()
             ->with(['photos', 'host.hostProfile'])
+            ->when($f['q'] ?? null, fn ($q, $v) => $search->text($q, $v))
+            ->when($near, fn ($q) => $search->near($q, (float) $f['lat'], (float) $f['lng'], (float) ($f['radius_km'] ?? 50)))
+            ->when(ListingSearch::parseBounds($f['bounds'] ?? null), fn ($q, $b) => $search->within($q, ...$b))
             ->when($f['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
             ->when($f['category'] ?? null, fn ($q, $v) => $q->where('category', $v))
             ->when($f['guests'] ?? null, fn ($q, $v) => $q->where('max_guests', '>=', $v))
             ->when($f['max_price_minor'] ?? null, fn ($q, $v) => $q->where('nightly_price_minor', '<=', $v))
             ->when($request->boolean('instant_book'), fn ($q) => $q->where('instant_book', true))
             ->when(isset($f['check_in']), fn ($q) => $q->availableBetween($f['check_in'], $f['check_out']))
-            ->orderByDesc('rating_avg')
+            ->when(true, fn ($q) => match ($f['sort'] ?? ($near ? 'distance' : 'recommended')) {
+                'distance' => $near ? $q->orderBy('distance_km')->orderBy('id') : $q->orderByDesc('rating_avg')->orderBy('id'),
+                'price_low' => $q->orderBy('nightly_price_minor')->orderBy('id'),
+                'price_high' => $q->orderByDesc('nightly_price_minor')->orderBy('id'),
+                'rating' => $q->orderByDesc('rating_avg')->orderBy('id'),
+                default => $q->orderByDesc('rating_avg')->orderBy('id'),
+            })
             ->cursorPaginate(20);
 
         return ListingResource::collection($listings);
+    }
+
+    /**
+     * Pins for a map view: light rows, coarse coordinates (the same ~1 km
+     * rounding the listing page uses before a booking), capped so one request
+     * cannot pull the whole catalogue.
+     */
+    public function map(Request $request, ListingSearch $search): JsonResponse
+    {
+        $f = $request->validate([
+            'bounds' => ['required', 'string', 'max:80'],
+            'q' => ['sometimes', 'string', 'max:120'],
+            'city' => ['sometimes', 'string', 'max:100'],
+            'category' => ['sometimes', 'string'],
+            'guests' => ['sometimes', 'integer', 'min:1'],
+            'max_price_minor' => ['sometimes', 'integer', 'min:0'],
+            'check_in' => ['sometimes', 'date_format:Y-m-d', 'required_with:check_out'],
+            'check_out' => ['sometimes', 'date_format:Y-m-d', 'after:check_in'],
+        ]);
+
+        $bounds = ListingSearch::parseBounds($f['bounds']);
+        abort_if($bounds === null, 422, 'bounds must be south,west,north,east and cover a sensible area.');
+
+        $pins = Listing::query()->approved()
+            ->with('photos')
+            ->tap(fn ($q) => $search->within($q, ...$bounds))
+            ->when($f['q'] ?? null, fn ($q, $v) => $search->text($q, $v))
+            ->when($f['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
+            ->when($f['category'] ?? null, fn ($q, $v) => $q->where('category', $v))
+            ->when($f['guests'] ?? null, fn ($q, $v) => $q->where('max_guests', '>=', $v))
+            ->when($f['max_price_minor'] ?? null, fn ($q, $v) => $q->where('nightly_price_minor', '<=', $v))
+            ->when(isset($f['check_in']), fn ($q) => $q->availableBetween($f['check_in'], $f['check_out']))
+            ->orderByDesc('rating_count')
+            ->limit(200)
+            ->get()
+            ->map(fn (Listing $l) => [
+                'id' => $l->public_id,
+                'slug' => $l->slug,
+                'title' => $l->title,
+                'area' => $l->area,
+                'lat' => $l->approximateCoordinates()[0],
+                'lng' => $l->approximateCoordinates()[1],
+                'nightly_price_minor' => $l->nightly_price_minor,
+                'rating_avg' => (float) $l->rating_avg,
+                'rating_count' => $l->rating_count,
+                'photo' => $l->photos->first() ? \Illuminate\Support\Facades\Storage::disk('public')->url($l->photos->first()->path) : null,
+            ]);
+
+        return response()->json(['count' => $pins->count(), 'pins' => $pins->values()]);
     }
 
     public function show(Listing $listing): ListingResource
@@ -56,14 +123,18 @@ class ListingSearchController extends Controller
         $data = $request->validate([
             'check_in' => ['required', 'date_format:Y-m-d'],
             'check_out' => ['required', 'date_format:Y-m-d', 'after:check_in'],
+            'guests' => ['sometimes', 'integer', 'min:1', 'max:50'],
+            'unit_id' => ['sometimes', 'integer', 'min:1'],
         ]);
+        $unit = isset($data['unit_id']) ? $listing->units()->active()->whereKey($data['unit_id'])->firstOrFail() : null;
+        abort_if($unit === null && $listing->hasUnits(), 422, 'Choose a room to get a price.');
 
         $available = Listing::query()->whereKey($listing->id)
             ->availableBetween($data['check_in'], $data['check_out'])->exists();
 
         return response()->json([
             'available' => $available,
-            ...$pricing->quote($listing, CarbonImmutable::parse($data['check_in']), CarbonImmutable::parse($data['check_out']))->toGuestArray(),
+            ...$pricing->quote($listing, CarbonImmutable::parse($data['check_in']), CarbonImmutable::parse($data['check_out']), (int) ($data['guests'] ?? 1), $unit)->toGuestArray(),
         ]);
     }
 }

@@ -44,7 +44,7 @@ final class CalendarService
             throw new \RuntimeException('That address did not return a calendar file.');
         }
 
-        $events = $this->parser->parse($body);
+        $events = $this->parser->parse($body, (string) ($feed->listing?->timezone ?? 'Asia/Kolkata'));
         $wanted = $this->nightsFromEvents($events);
 
         return DB::transaction(function () use ($feed, $wanted, $events) {

@@ -6,6 +6,8 @@ namespace App\Notifications;
 
 use App\Models\Booking;
 use App\Notifications\Concerns\BuildsUrbanMail;
+use App\Notifications\Concerns\UsesChannels;
+use App\Services\Notify\Alert;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,13 +16,13 @@ use Illuminate\Notifications\Notification;
 /** To the guest, once the host has accepted and the money is captured. */
 final class BookingConfirmed extends Notification implements ShouldQueue
 {
-    use BuildsUrbanMail, Queueable;
+    use UsesChannels, BuildsUrbanMail, Queueable;
 
     public function __construct(public readonly Booking $booking) {}
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        return $this->channelsFor($notifiable, ['mail', 'database'], ['push', 'sms', 'whatsapp']);
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -36,6 +38,17 @@ final class BookingConfirmed extends Notification implements ShouldQueue
                 .'so if anything is wrong when you arrive, tell us within that window.')
             ->line('Your check-in code is on your trips page. Show it to the host on arrival.')
             ->action('View your trip', url('/trips'));
+    }
+
+    public function toAlert(object $notifiable): Alert
+    {
+        return new Alert(
+            key: 'booking_confirmed',
+            title: 'Booking confirmed',
+            body: $this->booking->listing->title.', '.$this->dates($this->booking).'. Reference '.$this->booking->reference.'.',
+            vars: [$this->booking->listing->title, $this->dates($this->booking), $this->booking->reference],
+            url: route('trips'),
+        );
     }
 
     public function toArray(object $notifiable): array

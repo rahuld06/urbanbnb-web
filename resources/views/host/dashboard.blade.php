@@ -17,6 +17,7 @@
         <a href="{{ route('host.listings') }}" class="btn btn-outline">Your places</a>
         <a href="{{ route('host.analytics') }}" class="btn btn-outline">Your numbers</a>
         <a href="{{ route('host.reviews') }}" class="btn btn-outline">Reviews</a>
+        <a href="{{ route('host.guest-reviews') }}" class="btn btn-outline">Review guests</a>
         <a href="{{ route('host.calendar.all') }}" class="btn btn-outline">Calendars</a>
         <a href="{{ route('host.calendar') }}" class="btn btn-outline">Calendar sync</a>
         <a href="{{ route('host.verification') }}" class="btn btn-outline">Verification</a>

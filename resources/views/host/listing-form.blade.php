@@ -33,6 +33,7 @@
     {{-- Step 1: the details --}}
     <form method="POST" action="{{ $isNew ? route('host.listings.store') : route('host.listings.update', $listing) }}"
           class="mt-6 space-y-6">
+        <input type="hidden" name="_form" value="1">
         @csrf
         @unless ($isNew) @method('PUT') @endunless
 
@@ -216,6 +217,46 @@
             </label>
         </section>
 
+        <section class="card p-6">
+            <h2 class="text-lg font-bold text-ink">House rules and extra guests</h2>
+            <p class="mt-1 text-sm text-muted">Guests see these before they pay. The security deposit above is charged with the booking and returned after check-out unless you report damage.</p>
+            <div class="mt-4 grid gap-4 sm:grid-cols-3">
+                <label class="block">
+                    <span class="label mb-1">Guests the price covers</span>
+                    <input name="base_guests" type="number" min="1" value="{{ old('base_guests', $listing->base_guests) }}" class="field num" placeholder="Leave empty for none">
+                </label>
+                <label class="block">
+                    <span class="label mb-1">Each extra guest, per night (₹)</span>
+                    <input name="extra_guest_fee" type="number" min="0" step="1"
+                           value="{{ old('extra_guest_fee', ($listing->extra_guest_fee_minor ?? 0) / 100) }}" class="field num">
+                </label>
+                <label class="block">
+                    <span class="label mb-1">Cancellation policy</span>
+                    <select name="cancellation_policy" class="field">
+                        @foreach (config('cancellation.policies') as $key => $policy)
+                            <option value="{{ $key }}" @selected(old('cancellation_policy', $listing->cancellation_policy ?? 'platform') === $key)>{{ $policy['label'] }}: {{ $policy['summary'] }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label class="block">
+                    <span class="label mb-1">Quiet hours from</span>
+                    <input name="quiet_hours_start" type="time" value="{{ old('quiet_hours_start', substr((string) $listing->quiet_hours_start, 0, 5)) }}" class="field num">
+                </label>
+                <label class="block">
+                    <span class="label mb-1">Quiet hours until</span>
+                    <input name="quiet_hours_end" type="time" value="{{ old('quiet_hours_end', substr((string) $listing->quiet_hours_end, 0, 5)) }}" class="field num">
+                </label>
+            </div>
+            <div class="mt-4 flex flex-wrap gap-6 text-sm">
+                <label class="flex items-center gap-2"><input type="checkbox" name="smoking_allowed" value="1" @checked(old('smoking_allowed', $listing->smoking_allowed)) class="rounded border-line text-brand focus:ring-brand"> Smoking allowed</label>
+                <label class="flex items-center gap-2"><input type="checkbox" name="parties_allowed" value="1" @checked(old('parties_allowed', $listing->parties_allowed)) class="rounded border-line text-brand focus:ring-brand"> Parties and events allowed</label>
+            </div>
+            <label class="mt-4 block">
+                <span class="label mb-1">Anything else guests should know</span>
+                <textarea name="house_rules" rows="4" maxlength="2000" class="field" placeholder="Shoes off inside, gate closes at 10 pm, bonfire only in the marked spot">{{ old('house_rules', $listing->house_rules) }}</textarea>
+            </label>
+        </section>
+
         <div class="flex flex-wrap gap-3">
             <button class="btn btn-primary">{{ $isNew ? 'Save and continue to photos' : 'Save changes' }}</button>
             @unless ($isNew)
@@ -223,6 +264,11 @@
             @endunless
         </div>
     </form>
+
+    @unless ($isNew)
+        @include('host.partials.units', ['listing' => $listing])
+        <p class="mt-4 text-sm"><a class="font-semibold text-brand-on underline" href="{{ route('host.pricing', $listing) }}">Set seasonal and weekend prices for this place</a></p>
+    @endunless
 
     @unless ($isNew)
         {{-- Step 2: photos --}}

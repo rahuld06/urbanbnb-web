@@ -105,8 +105,16 @@
                            class="btn btn-outline w-full justify-center text-sm sm:w-auto">{{ $invoice->type->label() }}</a>
                     @endforeach
                     @if (in_array($trip->status->value, ['pending_payment', 'requested', 'confirmed'], true))
+                        @php
+                            $refundNote = 'Cancel this booking? You get the full amount back.';
+                            if ($trip->status->value === 'confirmed' && $trip->escrowTransaction) {
+                                $preview = app(\App\Services\BookingService::class)->cancellationPreview($trip);
+                                $refundNote = 'Cancel this booking? You would get ₹'.number_format($preview['refund_minor'] / 100, 2)
+                                    .' back'.($preview['bps'] < 10000 ? ' under this place\'s cancellation policy.' : '.');
+                            }
+                        @endphp
                         <form method="POST" action="{{ route('trips.cancel', $trip) }}"
-                              onsubmit="return confirm('Cancel this booking? You get the full amount back.')">@csrf
+                              onsubmit="return confirm({{ \Illuminate\Support\Js::from($refundNote) }})">@csrf
                             <button class="btn btn-danger w-full">Cancel booking</button>
                         </form>
                     @endif

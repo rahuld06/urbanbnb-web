@@ -9,13 +9,17 @@ use App\Exceptions\EscrowException;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
 use App\Services\BookingService;
+use App\Services\Deposits\DepositService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 class HostRequestController extends Controller
 {
-    public function __construct(private readonly BookingService $bookings) {}
+    public function __construct(
+        private readonly BookingService $bookings,
+        private readonly DepositService $deposits,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -30,6 +34,14 @@ class HostRequestController extends Controller
                 ->with(['listing', 'customer', 'escrowTransaction'])
                 ->orderBy('check_in_date')
                 ->get(),
+            // Stays that have started and still hold a deposit the host could claim against.
+            'deposits' => $request->user()->hostedBookings()
+                ->whereHas('escrowTransaction', fn ($q) => $q->whereIn('deposit_status', ['held', 'claimed']))
+                ->where('check_in_date', '<=', now()->toDateString())
+                ->with(['listing', 'customer', 'escrowTransaction'])
+                ->orderByDesc('check_out_date')
+                ->get(),
+            'depositService' => $this->deposits,
         ]);
     }
 
@@ -76,5 +88,25 @@ class HostRequestController extends Controller
         }
 
         return back()->with('status', 'Guest checked in. Payout unlocks 24 hours from now.');
+    }
+
+    /** The host reports damage against the deposit. An admin decides. */
+    public function claimDeposit(Request $request, Booking $booking): RedirectResponse
+    {
+        abort_unless($booking->host_id === $request->user()->id, 403);
+
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'min:1', 'max:1000000'],
+            'reason' => ['required', 'string', 'min:20', 'max:1000'],
+        ]);
+
+        try {
+            $this->deposits->claim($booking->loadMissing('escrowTransaction', 'listing'), $request->user(),
+                (int) round($data['amount'] * 100), $data['reason']);
+        } catch (EscrowException $e) {
+            return back()->with('error', $e->getMessage());
+        }
+
+        return back()->with('status', 'Claim sent. The deposit is held while our team reviews it, and we will contact you both.');
     }
 }

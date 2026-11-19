@@ -45,7 +45,7 @@ final class InvoiceService
             recipient: $booking->customer,
             booking: $booking,
             escrow: $escrow,
-            subtotal: $booking->subtotal_minor + $booking->cleaning_fee_minor,
+            subtotal: $booking->subtotal_minor + $booking->extra_guest_fee_minor + $booking->cleaning_fee_minor,
             fee: $booking->guest_service_fee_minor,
             feeTax: $feeTax,
             total: $booking->total_price_minor,
@@ -57,9 +57,14 @@ final class InvoiceService
                     $booking->nightly_rate_minor,
                     $booking->subtotal_minor,
                 ),
+                ...($booking->extra_guest_fee_minor > 0 ? [$this->line('Extra guest charge', 1,
+                    $booking->extra_guest_fee_minor, $booking->extra_guest_fee_minor)] : []),
                 $this->line('Cleaning fee', 1, $booking->cleaning_fee_minor, $booking->cleaning_fee_minor),
                 $this->line('Marketplace and escrow fee (inclusive of GST where applicable)', 1,
                     $booking->guest_service_fee_minor, $booking->guest_service_fee_minor),
+                ...($booking->security_deposit_minor > 0 ? [$this->line(
+                    'Refundable security deposit (held, not a charge; returned after check-out unless a claim is upheld)',
+                    1, $booking->security_deposit_minor, $booking->security_deposit_minor)] : []),
             ],
             notes: 'Paid in advance and held in escrow. Released to the host 24 hours after verified check-in.',
         );

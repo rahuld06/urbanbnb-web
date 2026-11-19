@@ -6,6 +6,8 @@ namespace App\Notifications;
 
 use App\Models\EscrowTransaction;
 use App\Notifications\Concerns\BuildsUrbanMail;
+use App\Notifications\Concerns\UsesChannels;
+use App\Services\Notify\Alert;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,13 +16,13 @@ use Illuminate\Notifications\Notification;
 /** To the host when money actually leaves for their bank. */
 final class PayoutSent extends Notification implements ShouldQueue
 {
-    use BuildsUrbanMail, Queueable;
+    use UsesChannels, BuildsUrbanMail, Queueable;
 
     public function __construct(public readonly EscrowTransaction $escrow) {}
 
     public function via(object $notifiable): array
     {
-        return ['mail', 'database'];
+        return $this->channelsFor($notifiable, ['mail', 'database'], ['push', 'sms', 'whatsapp']);
     }
 
     public function toMail(object $notifiable): MailMessage

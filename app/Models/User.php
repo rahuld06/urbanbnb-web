@@ -25,7 +25,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     protected $fillable = [
         'name', 'email', 'phone', 'password', 'avatar_path',
         'date_of_birth', 'country', 'preferred_language',
-        'emergency_contact_name', 'emergency_contact_phone', 'notification_preferences',
+        'emergency_contact_name', 'emergency_contact_phone', 'notification_preferences', 'channel_preferences',
     ];
 
     protected $hidden = ['password', 'remember_token', 'kyc_provider_reference'];
@@ -35,6 +35,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return [
             'date_of_birth' => 'date',
             'notification_preferences' => 'array',
+            'channel_preferences' => 'array',
             'deactivated_at' => 'datetime',
             'role' => UserRole::class,
             'admin_role' => AdminRole::class,
@@ -138,6 +139,20 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     public function wants(string $key): bool
     {
         return (bool) ($this->notification_preferences[$key] ?? true);
+    }
+
+    public function deviceTokens(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(DeviceToken::class);
+    }
+
+    /**
+     * Does this person take alerts on this channel (push, sms, whatsapp)?
+     * Falls back to the site default until they have chosen.
+     */
+    public function wantsChannel(string $channel): bool
+    {
+        return (bool) ($this->channel_preferences[$channel] ?? config("notify.defaults.{$channel}", false));
     }
 
     public function avatarUrl(): ?string

@@ -26,8 +26,10 @@ class Listing extends Model
         'country_code', 'postal_code', 'latitude', 'longitude', 'timezone',
         'max_guests', 'bedrooms', 'beds', 'bathrooms', 'amenities',
         'currency', 'nightly_price_minor', 'cleaning_fee_minor', 'security_deposit_minor',
-        'check_in_time', 'check_out_time', 'min_nights', 'max_nights', 'custom_amenities', 'pets_allowed', 'booking_policy', 'custom_amenities', 'pets_allowed', 'booking_policy', 'instant_book',
+        'check_in_time', 'check_out_time', 'min_nights', 'max_nights', 'custom_amenities', 'pets_allowed', 'booking_policy', 'instant_book',
         'arrival_days', 'departure_days', 'preparation_days',
+        'house_rules', 'smoking_allowed', 'parties_allowed', 'quiet_hours_start', 'quiet_hours_end',
+        'base_guests', 'extra_guest_fee_minor', 'cancellation_policy',
     ];
 
     /** HasUlids fills public_id only; the primary key stays auto-increment. */
@@ -51,6 +53,10 @@ class Listing extends Model
             'amenities' => 'array',
             'custom_amenities' => 'array',
             'pets_allowed'     => 'boolean',
+            'smoking_allowed' => 'boolean',
+            'parties_allowed' => 'boolean',
+            'base_guests' => 'integer',
+            'extra_guest_fee_minor' => 'integer',
             'latitude' => 'decimal:7',
             'longitude' => 'decimal:7',
             'bathrooms' => 'decimal:1',
@@ -110,6 +116,17 @@ class Listing extends Model
         return $this->hasMany(Booking::class);
     }
 
+    public function units(): HasMany
+    {
+        return $this->hasMany(ListingUnit::class)->orderBy('position')->orderBy('id');
+    }
+
+    /** True when guests book a room rather than the whole place. */
+    public function hasUnits(): bool
+    {
+        return $this->units()->active()->exists();
+    }
+
     public function nights(): HasMany
     {
         return $this->hasMany(ListingNight::class);
@@ -152,12 +169,44 @@ class Listing extends Model
         return $query->where('status', ListingStatus::Approved);
     }
 
-    /** Listings with no occupied night in [checkIn, checkOut). */
+    /**
+     * Listings that can take a stay in [checkIn, checkOut).
+     *
+     * A whole-property listing is free when no night of the stay is taken. A
+     * listing with rooms is free when no night is blocked for the whole
+     * property (unit_id 0) AND at least one active room is free for every night.
+     */
     public function scopeAvailableBetween(Builder $query, string $checkIn, string $checkOut): Builder
     {
-        return $query->whereDoesntHave('nights', fn (Builder $q) => $q
-            ->where('night', '>=', $checkIn)
-            ->where('night', '<', $checkOut));
+        $taken = fn (Builder $q) => $q->where('night', '>=', $checkIn)->where('night', '<', $checkOut);
+
+        return $query
+            ->whereDoesntHave('nights', fn (Builder $q) => $q->where('unit_id', 0)->where(fn ($w) => $taken($w)))
+            ->where(function (Builder $q) use ($checkIn, $checkOut) {
+                // No rooms at all: the property-wide check above is enough.
+                $q->whereDoesntHave('units', fn (Builder $u) => $u->where('is_active', true))
+                    // Or some room has none of its nights taken.
+                    ->orWhereHas('units', fn (Builder $u) => $u->where('is_active', true)
+                        ->whereNotExists(fn ($n) => $n->selectRaw('1')->from('listing_nights')
+                            ->whereColumn('listing_nights.unit_id', 'listing_units.id')
+                            ->where('night', '>=', $checkIn)->where('night', '<', $checkOut)));
+            });
+    }
+
+    /** House rules as short lines for the listing page. @return list<string> */
+    public function houseRuleLines(): array
+    {
+        $lines = [
+            $this->smoking_allowed ? 'Smoking is allowed' : 'No smoking',
+            $this->parties_allowed ? 'Events and parties are allowed' : 'No parties or events',
+            $this->pets_allowed ? 'Pets are welcome' : 'No pets',
+        ];
+
+        if ($this->quiet_hours_start && $this->quiet_hours_end) {
+            $lines[] = 'Quiet hours '.substr((string) $this->quiet_hours_start, 0, 5).' to '.substr((string) $this->quiet_hours_end, 0, 5);
+        }
+
+        return $lines;
     }
 
     public function requiresIlp(): bool

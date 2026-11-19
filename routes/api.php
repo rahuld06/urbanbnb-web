@@ -15,6 +15,8 @@ use App\Http\Controllers\Api\Host\ListingController as HostListingController;
 use App\Http\Controllers\Api\Host\VerificationController;
 use App\Http\Controllers\Api\Webhooks\RazorpayWebhookController;
 use App\Http\Controllers\Api\App\AccountController;
+use App\Http\Controllers\Api\App\DeviceController;
+use App\Http\Controllers\Api\App\HostGuestReviewController;
 use App\Http\Controllers\Api\App\GuestController;
 use App\Http\Controllers\Api\App\HostToolsController;
 use App\Http\Controllers\Api\App\MessageController;
@@ -50,6 +52,8 @@ Route::prefix('v1')->name('api.')->group(function () {
 
     Route::middleware('throttle:public')->group(function () {
         Route::get('listings', [ListingSearchController::class, 'index'])->name('listings.index');
+        // Declared before {listing} so "map" is not read as a listing id.
+        Route::get('listings/map', [ListingSearchController::class, 'map'])->name('listings.map');
         Route::get('listings/{listing}', [ListingSearchController::class, 'show'])->name('listings.show');
         Route::get('listings/{listing}/quote', [ListingSearchController::class, 'quote'])->name('listings.quote');
         Route::get('listings/{listing}/reviews', [MetaController::class, 'reviews'])->name('listings.reviews');
@@ -75,6 +79,12 @@ Route::prefix('v1')->name('api.')->group(function () {
         Route::post('account/notifications', [AccountController::class, 'notifications'])->name('account.notifications');
         Route::post('account/verify-email', [AccountController::class, 'sendVerification'])->middleware('throttle:4,10')->name('account.verify-email');
         Route::post('account/deactivate', [AccountController::class, 'deactivate'])->middleware('throttle:3,10')->name('account.deactivate');
+        // Push registration and alert switches (both apps)
+        Route::post('devices', [DeviceController::class, 'store'])->middleware('throttle:20,1')->name('devices.store');
+        Route::delete('devices', [DeviceController::class, 'destroy'])->name('devices.destroy');
+        Route::get('account/channels', [DeviceController::class, 'channels'])->name('account.channels');
+        Route::patch('account/channels', [DeviceController::class, 'updateChannels'])->name('account.channels.update');
+
         Route::get('notifications', [AccountController::class, 'notificationsFeed'])->name('notifications.index');
         Route::post('notifications/read', [AccountController::class, 'markNotificationsRead'])->name('notifications.read');
 
@@ -131,6 +141,11 @@ Route::prefix('v1')->name('api.')->group(function () {
                 Route::delete('verification/{document}', [VerificationController::class, 'destroy'])->name('verification.destroy');
 
                 Route::get('dashboard', [HostToolsController::class, 'dashboard'])->name('dashboard');
+                Route::get('guest-reviews/pending', [HostGuestReviewController::class, 'pending'])->name('guest-reviews.pending');
+                Route::post('bookings/{booking}/guest-review', [HostGuestReviewController::class, 'store'])
+                    ->middleware('throttle:20,1')->name('bookings.guest-review');
+                Route::post('bookings/{booking}/deposit-claim', [HostGuestReviewController::class, 'claimDeposit'])
+                    ->middleware('throttle:10,1')->name('bookings.deposit-claim');
                 Route::get('payouts/bank-account', [BankAccountController::class, 'show'])->name('payouts.bank-account.show');
                 Route::post('payouts/bank-account', [BankAccountController::class, 'store'])
                     ->middleware('throttle:auth')->name('payouts.bank-account.store');

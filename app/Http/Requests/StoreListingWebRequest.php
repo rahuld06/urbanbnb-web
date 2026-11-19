@@ -24,7 +24,18 @@ class StoreListingWebRequest extends FormRequest
             'nightly_price_minor' => $toMinor($this->input('nightly_price')),
             'cleaning_fee_minor' => $toMinor($this->input('cleaning_fee')) ?? 0,
             'security_deposit_minor' => $toMinor($this->input('security_deposit')) ?? 0,
+            'extra_guest_fee_minor' => $toMinor($this->input('extra_guest_fee')) ?? 0,
         ], fn ($v) => $v !== null));
+
+        // Unticked checkboxes are simply absent from a form post; that must read as "no".
+        if ($this->isMethod('post') || $this->has('_form')) {
+            $this->merge([
+                'pets_allowed' => $this->boolean('pets_allowed'),
+                'smoking_allowed' => $this->boolean('smoking_allowed'),
+                'parties_allowed' => $this->boolean('parties_allowed'),
+                'base_guests' => $this->filled('base_guests') ? (int) $this->input('base_guests') : null,
+            ]);
+        }
     }
 
     public function rules(): array
@@ -52,12 +63,19 @@ class StoreListingWebRequest extends FormRequest
             'beds' => ['sometimes', 'integer', 'min:1', 'max:100'],
             'bathrooms' => ['sometimes', 'numeric', 'min:0.5', 'max:50'],
             'amenities' => ['sometimes', 'array', 'max:60'],
-            'custom_amenities' => \$this->input('custom_amenities', []),
-            'pets_allowed'     => \$this->boolean('pets_allowed'),
             'amenities.*' => ['string', Rule::in(array_keys(config('listings.amenities')))],
             'custom_amenities'   => ['nullable', 'array'],
             'custom_amenities.*' => ['string', 'max:80'],
             'pets_allowed'        => ['boolean'],
+
+            'house_rules' => ['nullable', 'string', 'max:2000'],
+            'smoking_allowed' => ['boolean'],
+            'parties_allowed' => ['boolean'],
+            'quiet_hours_start' => ['nullable', 'date_format:H:i'],
+            'quiet_hours_end' => ['nullable', 'date_format:H:i', 'required_with:quiet_hours_start'],
+            'base_guests' => ['nullable', 'integer', 'min:1', 'lte:max_guests'],
+            'extra_guest_fee_minor' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
+            'cancellation_policy' => ['sometimes', Rule::in(array_keys(config('cancellation.policies')))],
 
             // Converted from rupees above
             'nightly_price_minor' => [$required, 'integer', 'min:10000', 'max:100000000'],
@@ -86,7 +104,7 @@ class StoreListingWebRequest extends FormRequest
     public function listingData(): array
     {
         return collect($this->validated())
-            ->except(['nightly_price', 'cleaning_fee', 'security_deposit'])
+            ->except(['nightly_price', 'cleaning_fee', 'security_deposit', 'extra_guest_fee', '_form'])
             ->all();
     }
 }

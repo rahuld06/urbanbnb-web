@@ -81,6 +81,8 @@ final class EscrowService
                 'currency' => $quote->currency,
                 'gross_amount_minor' => $quote->totalMinor,
                 'guest_service_fee_minor' => $quote->guestServiceFeeMinor,
+                'deposit_minor' => $quote->securityDepositMinor,
+                'deposit_status' => $quote->securityDepositMinor > 0 ? 'held' : 'none',
                 'commission_rate_bps' => $quote->commissionRateBps,
                 'platform_commission_minor' => $quote->platformCommissionMinor,
                 'host_payout_minor' => $quote->hostPayoutMinor,
@@ -425,19 +427,24 @@ final class EscrowService
             }
             $this->assertCanMove($e, EscrowStatus::RefundedToCustomer);
 
-            $refundId = $this->payments->gateway($e->gateway)->refund($e, $e->gross_amount_minor, $reason);
+            // Anything already paid back (a returned deposit, a partial refund) is not refunded twice.
+            $remaining = $e->gross_amount_minor - $e->refunded_amount_minor;
+            $refundId = $this->payments->gateway($e->gateway)->refund($e, $remaining, $reason);
 
-            $this->transition($e, EscrowStatus::RefundedToCustomer, 'refunded', $e->gross_amount_minor, $actor,
+            $this->transition($e, EscrowStatus::RefundedToCustomer, 'refunded', $remaining, $actor,
                 gatewayObjectId: $refundId, note: $reason, apply: [
                     'gateway_refund_id' => $refundId,
                     'refunded_amount_minor' => $e->gross_amount_minor,
                     'refunded_at' => now(),
+                    'deposit_status' => $e->deposit_minor > 0 ? 'returned' : 'none',
+                    'deposit_returned_minor' => $e->deposit_minor,
+                    'deposit_settled_at' => $e->deposit_minor > 0 ? now() : null,
                 ]);
 
             $e->booking->nights()->delete();
-            $this->invoices->creditNote($e->booking, $e->gross_amount_minor, $reason);
-            $e->booking->customer->notify(new RefundIssued($e, $e->gross_amount_minor, $reason));
-            \App\Support\Audit::record('escrow.refunded', $e, new: ['amount_minor' => $e->gross_amount_minor], reason: $reason);
+            $this->invoices->creditNote($e->booking, $remaining, $reason);
+            $e->booking->customer->notify(new RefundIssued($e, $remaining, $reason));
+            \App\Support\Audit::record('escrow.refunded', $e, new: ['amount_minor' => $remaining], reason: $reason);
 
             return $e;
         });
@@ -544,6 +551,72 @@ final class EscrowService
     // ─────────────────────────────────────────────────────────────────────────
     // Internals
     // ─────────────────────────────────────────────────────────────────────────
+
+    /**
+     * Moves the payout date, used when a cancellation keeps part of the stay
+     * for the host: the guest never arrives, so nothing else would ever start
+     * the 24-hour countdown.
+     */
+    public function scheduleRelease(EscrowTransaction $escrow, \DateTimeInterface $at, string $note): EscrowTransaction
+    {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($at, $note) {
+            if ($e->status !== EscrowStatus::HeldInEscrow) {
+                return $e;
+            }
+
+            $e->forceFill(['release_eligible_at' => $at])->save();
+            $this->ledger->record($e, 'release_scheduled', $e->status, $e->status, $e->payableToHostMinor(),
+                note: $note, meta: ['release_at' => $at->format(DATE_ATOM)]);
+
+            return $e;
+        });
+    }
+
+    /**
+     * Pays back part of the money without closing the escrow. Only for the
+     * deposit and for cancellation refunds that never touch the host's share.
+     * Returns the gateway refund id.
+     */
+    public function refundAside(EscrowTransaction $escrow, int $amountMinor, string $event, string $note, ?User $actor = null): EscrowTransaction
+    {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($amountMinor, $event, $note, $actor) {
+            if ($amountMinor < 1) {
+                return $e;
+            }
+            if ($e->refunded_amount_minor + $amountMinor > $e->gross_amount_minor) {
+                throw new EscrowException('That would refund more than was paid.', 'REFUND_EXCEEDS_PAID', 422);
+            }
+            if (! in_array($e->status, [EscrowStatus::HeldInEscrow, EscrowStatus::Disputed,
+                EscrowStatus::PayoutProcessing, EscrowStatus::ReleasedToHost], true)) {
+                throw EscrowException::invalidTransition($e->status->value, $event);
+            }
+
+            $refundId = $this->payments->gateway($e->gateway)->refund($e, $amountMinor, $note);
+
+            $e->forceFill([
+                'refunded_amount_minor' => $e->refunded_amount_minor + $amountMinor,
+                'refunded_at' => now(),
+                'gateway_refund_id' => $refundId,
+            ])->save();
+
+            $this->ledger->record($e, $event, $e->status, $e->status, $amountMinor, $actor,
+                $actor ? 'user' : 'system', $refundId, $note);
+
+            return $e;
+        });
+    }
+
+    /** Records a deposit decision on the escrow row and in the ledger, in one step. */
+    public function recordDeposit(EscrowTransaction $escrow, array $changes, string $event, int $amountMinor, ?string $note, ?User $actor = null): EscrowTransaction
+    {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($changes, $event, $amountMinor, $note, $actor) {
+            $e->forceFill($changes)->save();
+            $this->ledger->record($e, $event, $e->status, $e->status, $amountMinor, $actor,
+                $actor ? 'user' : 'system', null, $note);
+
+            return $e;
+        });
+    }
 
     private function mutate(EscrowTransaction $escrow, Closure $work): EscrowTransaction
     {
