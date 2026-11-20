@@ -12,28 +12,97 @@ use App\Models\Listing;
 use App\Services\Escrow\PricingService;
 use App\Services\Search\ListingSearch;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
+use Illuminate\Validation\Rule;
 
 class ListingSearchController extends Controller
 {
-    public function index(Request $request, ListingSearch $search): AnonymousResourceCollection
+    /**
+     * The filters both the list and the map understand. They mirror the
+     * website's search bar and filter panel (HomeController), so a guest gets
+     * the same results in the app as on urbanbnb.in, signed in or not.
+     *
+     * @return array<string, mixed>
+     */
+    private function filterRules(): array
     {
-        $f = $request->validate([
-            'city' => ['sometimes', 'string', 'max:100'],
-            'category' => ['sometimes', 'string'],
-            'guests' => ['sometimes', 'integer', 'min:1'],
-            'max_price_minor' => ['sometimes', 'integer', 'min:0'],
+        return [
+            'q' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'city' => ['sometimes', 'nullable', 'string', 'max:100'],
+            'category' => ['sometimes', 'nullable', 'string'],
+            'guests' => ['sometimes', 'integer', 'min:1', 'max:50'],
+            'adults' => ['sometimes', 'integer', 'min:0', 'max:30'],
+            'children' => ['sometimes', 'integer', 'min:0', 'max:30'],
+            'infants' => ['sometimes', 'integer', 'min:0', 'max:10'],
+            'pets' => ['sometimes', 'integer', 'min:0', 'max:10'],
             'check_in' => ['sometimes', 'date_format:Y-m-d', 'required_with:check_out'],
             'check_out' => ['sometimes', 'date_format:Y-m-d', 'after:check_in'],
+            // Rupees, as on the website; max_price_minor (paise) is kept for older app builds.
+            'price_min' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
+            'price_max' => ['sometimes', 'integer', 'min:0', 'max:1000000'],
+            'max_price_minor' => ['sometimes', 'integer', 'min:0'],
+            'bedrooms' => ['sometimes', 'integer', 'min:1', 'max:20'],
+            'beds' => ['sometimes', 'integer', 'min:1', 'max:30'],
+            'bathrooms' => ['sometimes', 'numeric', 'min:1', 'max:20'],
+            'amenities' => ['sometimes', 'array', 'max:20'],
+            'amenities.*' => ['string', Rule::in(array_keys(config('listings.amenities', [])))],
             'instant_book' => ['sometimes', 'boolean'],
-            'q' => ['sometimes', 'string', 'max:120'],
+            'rating_min' => ['sometimes', 'numeric', 'min:1', 'max:5'],
+        ];
+    }
+
+    /** @param array<string, mixed> $f */
+    private function applyFilters(Builder $query, array $f, ListingSearch $search): Builder
+    {
+        $people = isset($f['adults']) || isset($f['children'])
+            ? ($f['adults'] ?? 0) + ($f['children'] ?? 0)
+            : ($f['guests'] ?? 0);
+
+        // amenities may arrive as amenities[]=wifi&amenities[]=parking or as "wifi,parking".
+        return $query
+            ->when($f['q'] ?? null, fn ($q, $v) => $search->text($q, $v))
+            ->when($f['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
+            ->when(ListingCategory::fromLegacy($f['category'] ?? null), fn ($q, $c) => $q->where('category', $c->value))
+            ->when($people > 0, fn ($q) => $q->where('max_guests', '>=', $people))
+            ->when(($f['pets'] ?? 0) > 0, fn ($q) => $q->where('pets_allowed', true))
+            ->when($f['price_min'] ?? null, fn ($q, $v) => $q->where('nightly_price_minor', '>=', $v * 100))
+            ->when($f['price_max'] ?? null, fn ($q, $v) => $q->where('nightly_price_minor', '<=', $v * 100))
+            ->when($f['max_price_minor'] ?? null, fn ($q, $v) => $q->where('nightly_price_minor', '<=', $v))
+            ->when($f['bedrooms'] ?? null, fn ($q, $v) => $q->where('bedrooms', '>=', $v))
+            ->when($f['beds'] ?? null, fn ($q, $v) => $q->where('beds', '>=', $v))
+            ->when($f['bathrooms'] ?? null, fn ($q, $v) => $q->where('bathrooms', '>=', $v))
+            ->when($f['instant_book'] ?? false, fn ($q) => $q->where('instant_book', true))
+            ->when($f['rating_min'] ?? null, fn ($q, $v) => $q->where('rating_avg', '>=', $v)->where('rating_count', '>', 0))
+            ->when($f['amenities'] ?? null, function ($q, $amenities) {
+                foreach ($amenities as $amenity) {
+                    $q->whereJsonContains('amenities', $amenity);
+                }
+            })
+            ->when(isset($f['check_in'], $f['check_out']), fn ($q) => $q->availableBetween($f['check_in'], $f['check_out']));
+    }
+
+    /** Accepts amenities as a list or a comma-separated string. */
+    private function normaliseAmenities(Request $request): void
+    {
+        $a = $request->query('amenities');
+        if (is_string($a)) {
+            $request->merge(['amenities' => array_values(array_filter(array_map('trim', explode(',', $a))))]);
+        }
+    }
+
+    public function index(Request $request, ListingSearch $search): AnonymousResourceCollection
+    {
+        $this->normaliseAmenities($request);
+        $f = $request->validate([
+            ...$this->filterRules(),
             'lat' => ['sometimes', 'numeric', 'between:-90,90', 'required_with:lng'],
             'lng' => ['sometimes', 'numeric', 'between:-180,180', 'required_with:lat'],
             'radius_km' => ['sometimes', 'numeric', 'min:1', 'max:500'],
             'bounds' => ['sometimes', 'string', 'max:80'],
-            'sort' => ['sometimes', 'in:recommended,distance,price_low,price_high,rating'],
+            'sort' => ['sometimes', 'in:recommended,distance,price_low,price_high,rating,newest'],
         ]);
 
         $near = isset($f['lat'], $f['lng']);
@@ -41,20 +110,15 @@ class ListingSearchController extends Controller
         $listings = Listing::query()
             ->approved()
             ->with(['photos', 'host.hostProfile'])
-            ->when($f['q'] ?? null, fn ($q, $v) => $search->text($q, $v))
             ->when($near, fn ($q) => $search->near($q, (float) $f['lat'], (float) $f['lng'], (float) ($f['radius_km'] ?? 50)))
             ->when(ListingSearch::parseBounds($f['bounds'] ?? null), fn ($q, $b) => $search->within($q, ...$b))
-            ->when($f['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
-            ->when(ListingCategory::fromLegacy($f['category'] ?? null), fn ($q, $c) => $q->where('category', $c->value))
-            ->when($f['guests'] ?? null, fn ($q, $v) => $q->where('max_guests', '>=', $v))
-            ->when($f['max_price_minor'] ?? null, fn ($q, $v) => $q->where('nightly_price_minor', '<=', $v))
-            ->when($request->boolean('instant_book'), fn ($q) => $q->where('instant_book', true))
-            ->when(isset($f['check_in']), fn ($q) => $q->availableBetween($f['check_in'], $f['check_out']))
+            ->tap(fn ($q) => $this->applyFilters($q, $f, $search))
             ->when(true, fn ($q) => match ($f['sort'] ?? ($near ? 'distance' : 'recommended')) {
                 'distance' => $near ? $q->orderBy('distance_km')->orderBy('id') : $q->orderByDesc('rating_avg')->orderBy('id'),
                 'price_low' => $q->orderBy('nightly_price_minor')->orderBy('id'),
                 'price_high' => $q->orderByDesc('nightly_price_minor')->orderBy('id'),
                 'rating' => $q->orderByDesc('rating_avg')->orderBy('id'),
+                'newest' => $q->orderByDesc('id'),
                 default => $q->orderByDesc('rating_avg')->orderBy('id'),
             })
             ->cursorPaginate(20);
@@ -69,15 +133,10 @@ class ListingSearchController extends Controller
      */
     public function map(Request $request, ListingSearch $search): JsonResponse
     {
+        $this->normaliseAmenities($request);
         $f = $request->validate([
             'bounds' => ['required', 'string', 'max:80'],
-            'q' => ['sometimes', 'string', 'max:120'],
-            'city' => ['sometimes', 'string', 'max:100'],
-            'category' => ['sometimes', 'string'],
-            'guests' => ['sometimes', 'integer', 'min:1'],
-            'max_price_minor' => ['sometimes', 'integer', 'min:0'],
-            'check_in' => ['sometimes', 'date_format:Y-m-d', 'required_with:check_out'],
-            'check_out' => ['sometimes', 'date_format:Y-m-d', 'after:check_in'],
+            ...$this->filterRules(),
         ]);
 
         $bounds = ListingSearch::parseBounds($f['bounds']);
@@ -86,12 +145,7 @@ class ListingSearchController extends Controller
         $pins = Listing::query()->approved()
             ->with('photos')
             ->tap(fn ($q) => $search->within($q, ...$bounds))
-            ->when($f['q'] ?? null, fn ($q, $v) => $search->text($q, $v))
-            ->when($f['city'] ?? null, fn ($q, $v) => $q->where('city', $v))
-            ->when(ListingCategory::fromLegacy($f['category'] ?? null), fn ($q, $c) => $q->where('category', $c->value))
-            ->when($f['guests'] ?? null, fn ($q, $v) => $q->where('max_guests', '>=', $v))
-            ->when($f['max_price_minor'] ?? null, fn ($q, $v) => $q->where('nightly_price_minor', '<=', $v))
-            ->when(isset($f['check_in']), fn ($q) => $q->availableBetween($f['check_in'], $f['check_out']))
+            ->tap(fn ($q) => $this->applyFilters($q, $f, $search))
             ->orderByDesc('rating_count')
             ->limit(200)
             ->get()
