@@ -7,6 +7,7 @@ namespace App\Filament\Pages;
 use App\Support\Settings;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
@@ -50,6 +51,11 @@ class FeeSettings extends Page implements HasForms
             'manual_review_threshold_rupees' => $current['manual_review_threshold_minor'] / 100,
             'min_listing_photos' => $current['min_listing_photos'],
             'fee_gst_percent' => ((int) $current['fee_gst_bps']) / 100,
+            'pricing_engine_enabled' => (bool) $current['pricing_engine_enabled'],
+            'pricing_global_min_rupees' => ((int) $current['pricing_global_min_minor']) / 100,
+            'pricing_global_max_rupees' => ((int) $current['pricing_global_max_minor']) / 100,
+            'pricing_min_percent_of_base' => (int) $current['pricing_min_percent_of_base'],
+            'pricing_max_percent_of_base' => (int) $current['pricing_max_percent_of_base'],
         ]);
     }
 
@@ -95,6 +101,31 @@ class FeeSettings extends Page implements HasForms
                             ->helperText('Applied to the guest service fee and host commission on new invoices. Confirm the rate with your accountant.')
                             ->numeric()->suffix('%')->required()->minValue(0)->maxValue(30)->step(0.01),
                     ]),
+
+                Section::make('Host pricing rules')
+                    ->description('Hosts can set season, weekend and length-of-stay prices on the website. '
+                        .'While this is off their rules are saved but every stay is priced at the nightly price.')
+                    ->columns(2)
+                    ->schema([
+                        Toggle::make('pricing_engine_enabled')
+                            ->label('Apply hosts\' pricing rules to new quotes')
+                            ->helperText('Bookings already made keep their price.')
+                            ->columnSpanFull(),
+                        TextInput::make('pricing_global_min_rupees')
+                            ->label('Never below')
+                            ->helperText('Lowest nightly price any rule may produce. 0 = no floor.')
+                            ->numeric()->prefix('₹')->required()->minValue(0),
+                        TextInput::make('pricing_global_max_rupees')
+                            ->label('Never above')
+                            ->helperText('Highest nightly price any rule may produce. 0 = no ceiling.')
+                            ->numeric()->prefix('₹')->required()->minValue(0),
+                        TextInput::make('pricing_min_percent_of_base')
+                            ->label('Lowest, as % of the host\'s nightly price')
+                            ->numeric()->suffix('%')->required()->minValue(1)->maxValue(100),
+                        TextInput::make('pricing_max_percent_of_base')
+                            ->label('Highest, as % of the host\'s nightly price')
+                            ->numeric()->suffix('%')->required()->minValue(100)->maxValue(1000),
+                    ]),
             ]);
     }
 
@@ -110,6 +141,17 @@ class FeeSettings extends Page implements HasForms
         Settings::set('manual_review_threshold_minor', (int) round(((float) $data['manual_review_threshold_rupees']) * 100), $adminId);
         Settings::set('min_listing_photos', (int) $data['min_listing_photos'], $adminId);
         Settings::set('fee_gst_bps', (int) round(((float) $data['fee_gst_percent']) * 100), $adminId);
+
+        $wasOn = (bool) Settings::get('pricing_engine_enabled');
+        Settings::set('pricing_engine_enabled', $data['pricing_engine_enabled'] ? 1 : 0, $adminId);
+        Settings::set('pricing_global_min_minor', (int) round(((float) $data['pricing_global_min_rupees']) * 100), $adminId);
+        Settings::set('pricing_global_max_minor', (int) round(((float) $data['pricing_global_max_rupees']) * 100), $adminId);
+        Settings::set('pricing_min_percent_of_base', (int) $data['pricing_min_percent_of_base'], $adminId);
+        Settings::set('pricing_max_percent_of_base', (int) $data['pricing_max_percent_of_base'], $adminId);
+        if ($wasOn !== (bool) $data['pricing_engine_enabled']) {
+            \App\Support\Audit::record($data['pricing_engine_enabled'] ? 'pricing.enabled' : 'pricing.disabled',
+                label: 'Host pricing rules');
+        }
 
         Notification::make()->title('Saved. New bookings use these rates.')->success()->send();
     }

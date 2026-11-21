@@ -77,6 +77,30 @@
                     </a>
                 </div>
             @endif
+
+            {{-- What the guest agreed to, and what cancelling would pay back now --}}
+            <div class="rounded-lg bg-white p-4 ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+                <p class="font-semibold">Terms of this booking</p>
+                <dl class="mt-2 space-y-2 text-gray-600 dark:text-gray-300">
+                    <div><dt class="text-xs text-gray-500">Booked</dt><dd>{{ $terms['room'] ?? 'Whole place' }}</dd></div>
+                    <div><dt class="text-xs text-gray-500">Cancellation policy</dt><dd>{{ $terms['policy'] ?? '—' }}</dd></div>
+                    @if (! empty($terms['refund_now']))
+                        <div><dt class="text-xs text-gray-500">If the guest cancelled now</dt>
+                            <dd class="font-medium">{{ $terms['refund_now'] }} back</dd></div>
+                    @endif
+                    @if (! empty($terms['refunded']))
+                        <div><dt class="text-xs text-gray-500">Cancellation</dt><dd>{{ $terms['refunded'] }}</dd></div>
+                    @endif
+                    @if (! empty($terms['extra_guests']))
+                        <div><dt class="text-xs text-gray-500">Extra guests</dt><dd>{{ $terms['extra_guests'] }}</dd></div>
+                    @endif
+                    @if (! empty($terms['deposit']))
+                        <div><dt class="text-xs text-gray-500">Security deposit</dt><dd>{{ $terms['deposit'] }}</dd>
+                            <a href="{{ \App\Filament\Resources\SecurityDepositResource::getUrl() }}?tableSearch={{ $record->escrowTransaction?->reference }}"
+                               class="text-xs text-primary-600 underline dark:text-primary-400">Open in deposits</a></div>
+                    @endif
+                </dl>
+            </div>
         </aside>
     </div>
 </x-filament-panels::page>

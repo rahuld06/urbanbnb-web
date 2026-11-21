@@ -146,6 +146,12 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return $this->hasMany(DeviceToken::class);
     }
 
+    /** Google and phone sign-ins linked to this account (via Firebase). */
+    public function socialAccounts(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(SocialAccount::class);
+    }
+
     /**
      * Does this person take alerts on this channel (push, sms, whatsapp)?
      * Falls back to the site default until they have chosen.

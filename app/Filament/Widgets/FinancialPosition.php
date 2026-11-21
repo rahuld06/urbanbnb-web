@@ -29,7 +29,7 @@ class FinancialPosition extends StatsOverviewWidget
 
     protected function getColumns(): int
     {
-        return 5;
+        return 4;
     }
 
     public static function canView(): bool
@@ -43,6 +43,24 @@ class FinancialPosition extends StatsOverviewWidget
         $held = (int) EscrowTransaction::query()
             ->whereIn('status', [EscrowStatus::HeldInEscrow, EscrowStatus::Disputed])
             ->sum('gross_amount_minor');
+
+        // Security deposits outlive the stay: after the host is paid, the deposit
+        // is still guest money until it is returned or awarded. gross_amount above
+        // already covers deposits on bookings still held, so only add the rest.
+        $depositsAfterPayout = (int) EscrowTransaction::query()
+            ->whereNotIn('status', [EscrowStatus::HeldInEscrow, EscrowStatus::Disputed])
+            ->whereIn('deposit_status', ['held', 'claimed'])
+            ->selectRaw('COALESCE(SUM(deposit_minor - deposit_returned_minor - deposit_awarded_minor), 0) AS total')
+            ->value('total');
+        $held += $depositsAfterPayout;
+
+        $awardsOwed = EscrowTransaction::query()
+            ->where('deposit_awarded_minor', '>', 0)
+            ->whereNull('deposit_award_paid_at')
+            ->selectRaw('COUNT(*) n, COALESCE(SUM(deposit_awarded_minor),0) total')
+            ->first();
+
+        $openClaims = EscrowTransaction::query()->where('deposit_status', 'claimed')->count();
 
         $dueNow = EscrowTransaction::query()
             ->where('status', EscrowStatus::HeldInEscrow)
@@ -74,8 +92,17 @@ class FinancialPosition extends StatsOverviewWidget
 
         return [
             Stat::make('Protection balance', '₹'.number_format($held / 100))
-                ->description('guest money we are holding')
+                ->description($depositsAfterPayout > 0
+                    ? 'guest money we are holding, incl. ₹'.number_format($depositsAfterPayout / 100).' in deposits'
+                    : 'guest money we are holding')
                 ->color('warning'),
+
+            Stat::make('Deposit awards owed', '₹'.number_format((int) $awardsOwed->total / 100))
+                ->description($openClaims > 0
+                    ? $openClaims.' claim(s) to decide · '.$awardsOwed->n.' award(s) to pay'
+                    : $awardsOwed->n.' award(s) to pay hosts by hand')
+                ->color(($awardsOwed->n > 0 || $openClaims > 0) ? 'warning' : 'success')
+                ->url(\App\Filament\Resources\SecurityDepositResource::getUrl()),
 
             Stat::make('Payouts due now', '₹'.number_format((int) $dueNow->total / 100))
                 ->description($dueNow->n.' past their hold period')

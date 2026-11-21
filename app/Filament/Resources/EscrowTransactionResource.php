@@ -140,6 +140,18 @@ class EscrowTransactionResource extends Resource
                 TextEntry::make('payout_mode')->label('Rail')->placeholder('—'),
                 TextEntry::make('frozen_reason')->placeholder('—')->columnSpanFull(),
             ]),
+            Section::make('Security deposit')->columns(4)
+                ->visible(fn (EscrowTransaction $record) => $record->deposit_minor > 0)
+                ->schema([
+                    TextEntry::make('deposit_minor')->label('Deposit paid')
+                        ->formatStateUsing(fn ($state, $record) => self::money((int) $state, $record->currency)),
+                    TextEntry::make('deposit_status')->label('Status')->badge()
+                        ->formatStateUsing(fn ($state) => SecurityDepositResource::statusLabel($state)),
+                    TextEntry::make('deposit_returned_minor')->label('Returned to guest')
+                        ->formatStateUsing(fn ($state, $record) => self::money((int) $state, $record->currency)),
+                    TextEntry::make('deposit_awarded_minor')->label('Awarded to host')
+                        ->formatStateUsing(fn ($state, $record) => self::money((int) $state, $record->currency)),
+                ]),
             Section::make('Custody progression (hash-chained)')->schema([
                 RepeatableEntry::make('events')->schema([
                     TextEntry::make('event')->badge(),

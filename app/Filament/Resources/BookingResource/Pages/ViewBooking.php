@@ -24,9 +24,65 @@ class ViewBooking extends Page
                 'listing', 'customer', 'host', 'escrowTransaction.events',
                 'invoices', 'review', 'disputes', 'messageThread.messages',
             ])
-            ->findOrFail($record);
+            // Links are built from the route key (the "UB-…" reference); older
+            // links used the numeric id. Accept both instead of a 404.
+            ->where(fn ($query) => $query->where('reference', (string) $record)
+                ->when(ctype_digit((string) $record), fn ($q) => $q->orWhere('id', (int) $record)))
+            ->firstOrFail();
 
         $this->events = $this->buildTimeline($this->record);
+        $this->terms = $this->buildTerms($this->record);
+    }
+
+    /** @var array<string, string|null> what the guest agreed to, in words support can read out */
+    public array $terms = [];
+
+    /**
+     * The terms this booking was made under, plus what a cancellation would
+     * pay back right now. Uses BookingService::cancellationPreview, the same
+     * calculation the guest sees, so support and guest always agree.
+     *
+     * @return array<string, string|null>
+     */
+    private function buildTerms(Booking $booking): array
+    {
+        $inr = fn (int $minor) => '₹'.number_format($minor / 100, 2);
+        $policy = (string) ($booking->cancellation_policy ?: 'platform');
+        $escrow = $booking->escrowTransaction;
+
+        $terms = [
+            'room' => $booking->unit_id
+                ? (\App\Models\ListingUnit::query()->find($booking->unit_id)?->name ?? 'Room #'.$booking->unit_id)
+                : 'Whole place',
+            'policy' => (config("cancellation.policies.{$policy}.label") ?? $policy)
+                .' — '.(config("cancellation.policies.{$policy}.summary") ?? ''),
+            'extra_guests' => ($booking->extra_guest_fee_minor ?? 0) > 0
+                ? $inr((int) $booking->extra_guest_fee_minor).' extra-guest charge included'
+                : null,
+            'deposit' => null,
+            'refund_now' => null,
+            'refunded' => $booking->cancellation_refund_minor !== null
+                ? $inr((int) $booking->cancellation_refund_minor).' refunded on cancellation'
+                : null,
+        ];
+
+        if ($escrow && $escrow->deposit_minor > 0) {
+            $terms['deposit'] = $inr($escrow->deposit_minor).' — '
+                .\App\Filament\Resources\SecurityDepositResource::statusLabel($escrow->deposit_status)
+                .($escrow->deposit_claim_minor ? ', host claimed '.$inr($escrow->deposit_claim_minor) : '');
+        }
+
+        $cancellable = in_array($booking->status, [\App\Enums\BookingStatus::Requested, \App\Enums\BookingStatus::Confirmed], true);
+        if ($cancellable && $escrow && $booking->scheduled_arrival_at) {
+            try {
+                $preview = app(\App\Services\BookingService::class)->cancellationPreview($booking);
+                $terms['refund_now'] = $inr((int) $preview['refund_minor']).' ('.intdiv((int) $preview['bps'], 100).'% of the stay)';
+            } catch (\Throwable $e) {
+                report($e);
+            }
+        }
+
+        return $terms;
     }
 
     public function getTitle(): string
@@ -62,8 +118,9 @@ class ViewBooking extends Page
         $add($booking->cancelled_at ?? null, 'Cancelled', $booking->cancellation_reason);
 
         foreach ($booking->escrowTransaction?->events ?? [] as $event) {
-            $add($event->created_at, 'Payment: '.str($event->type)->replace('_', ' ')->headline(),
-                $event->notes ?? null, 'money');
+            // escrow_events stores the step as `event` and the free text as `note`.
+            $add($event->created_at, 'Payment: '.str($event->event)->replace('_', ' ')->headline(),
+                $event->note, 'money');
         }
 
         foreach ($booking->invoices as $invoice) {

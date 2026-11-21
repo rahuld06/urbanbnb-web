@@ -304,6 +304,26 @@ class ListingModerationResource extends Resource
                         ->helperText('Off: the host has 24 hours to accept each request.'),
                     TextInput::make('min_nights')->numeric()->minValue(1)->maxValue(365),
                     TextInput::make('max_nights')->numeric()->minValue(1)->maxValue(365),
+                    TextInput::make('base_guests')->label('Guests included in the price')
+                        ->helperText('Empty = no extra-guest charge.')
+                        ->numeric()->minValue(1)->maxValue(50),
+                    $rupees(TextInput::make('extra_guest_fee_minor')->label('Per extra guest, per night')),
+                    Select::make('cancellation_policy')->label('Cancellation policy')
+                        ->options(fn () => collect(config('cancellation.policies'))->map(fn ($p) => $p['label']))
+                        ->helperText('Applies to new bookings only.')
+                        ->required(),
+                ]),
+
+            FormSection::make('House rules')
+                ->description('What guests agree to when they book.')
+                ->columns(3)
+                ->schema([
+                    Toggle::make('pets_allowed')->label('Pets allowed'),
+                    Toggle::make('smoking_allowed')->label('Smoking allowed'),
+                    Toggle::make('parties_allowed')->label('Parties or events allowed'),
+                    TimePicker::make('quiet_hours_start')->label('Quiet hours from')->seconds(false),
+                    TimePicker::make('quiet_hours_end')->label('Quiet hours until')->seconds(false),
+                    FormTextarea::make('house_rules')->label('Other rules')->rows(4)->maxLength(2000)->columnSpanFull(),
                 ]),
         ]);
     }
@@ -355,7 +375,45 @@ class ListingModerationResource extends Resource
                 TextEntry::make('check_out_time')->label('Check-out'),
                 TextEntry::make('instant_book')->label('Instant book')
                     ->formatStateUsing(fn (bool $state) => $state ? 'Yes' : 'No, host approves each request'),
+                TextEntry::make('extra_guest_fee_minor')->label('Extra guests')
+                    ->formatStateUsing(fn ($state, Listing $record) => ($record->base_guests && $state > 0)
+                        ? $inr($state).' per guest per night above '.$record->base_guests
+                        : 'No extra-guest charge'),
+                TextEntry::make('cancellation_policy')->label('Cancellation')
+                    ->formatStateUsing(fn ($state) => config("cancellation.policies.{$state}.label") ?? $state)
+                    ->helperText(fn (Listing $record) => config("cancellation.policies.{$record->cancellation_policy}.summary")),
+                TextEntry::make('min_nights')->label('Stay length')
+                    ->formatStateUsing(fn ($state, Listing $record) => 'Min '.($record->min_nights ?? 1)
+                        .($record->max_nights ? ', max '.$record->max_nights : '').' nights'),
             ]),
+
+            Section::make('House rules guests agree to')->columns(4)->schema([
+                TextEntry::make('pets_allowed')->label('Pets')->formatStateUsing(fn ($state) => $state ? 'Allowed' : 'Not allowed'),
+                TextEntry::make('smoking_allowed')->label('Smoking')->formatStateUsing(fn ($state) => $state ? 'Allowed' : 'Not allowed'),
+                TextEntry::make('parties_allowed')->label('Parties')->formatStateUsing(fn ($state) => $state ? 'Allowed' : 'Not allowed'),
+                TextEntry::make('quiet_hours_start')->label('Quiet hours')
+                    ->formatStateUsing(fn ($state, Listing $record) => $record->quiet_hours_start && $record->quiet_hours_end
+                        ? substr((string) $record->quiet_hours_start, 0, 5).'–'.substr((string) $record->quiet_hours_end, 0, 5)
+                        : '—')
+                    ->placeholder('—'),
+                TextEntry::make('house_rules')->label('Other rules')->placeholder('None written')->columnSpanFull(),
+            ]),
+
+            Section::make('Rooms booked separately')
+                ->description('If any are active, guests choose a room instead of booking the whole place.')
+                ->visible(fn (Listing $record) => $record->units()->exists())
+                ->schema([
+                    \Filament\Infolists\Components\RepeatableEntry::make('units')->label('')->columns(5)->schema([
+                        TextEntry::make('name')->weight('bold'),
+                        TextEntry::make('max_guests')->label('Sleeps'),
+                        TextEntry::make('bedrooms')->label('Bedrooms'),
+                        TextEntry::make('nightly_price_minor')->label('Per night')
+                            ->formatStateUsing(fn ($state) => $state ? $inr((int) $state) : 'Listing price'),
+                        TextEntry::make('is_active')->label('Bookable')->badge()
+                            ->formatStateUsing(fn ($state) => $state ? 'Yes' : 'Hidden')
+                            ->color(fn ($state) => $state ? 'success' : 'gray'),
+                    ]),
+                ]),
 
             Section::make('Host')->columns(3)->schema([
                 TextEntry::make('host.name')->label('Name'),
@@ -409,7 +467,7 @@ class ListingModerationResource extends Resource
 
     public static function getRelations(): array
     {
-        return [RelationManagers\PhotosRelationManager::class];
+        return [RelationManagers\PhotosRelationManager::class, RelationManagers\UnitsRelationManager::class];
     }
 
     public static function getPages(): array
