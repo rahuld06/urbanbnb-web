@@ -59,6 +59,37 @@ class HostProfileResource extends Resource
                 TextEntry::make('bio')->label('About')->placeholder('Not provided')->columnSpanFull()->prose(),
             ]),
 
+            // Filled when the host used the multi-step onboarding form.
+            Section::make('Onboarding application')->columns(3)
+                ->visible(fn ($record) => $record->agreement_accepted_at !== null)
+                ->schema([
+                    TextEntry::make('host_relationship')->label('Relationship to the property')
+                        ->formatStateUsing(fn (?string $state) => \App\Http\Requests\HostOnboardingRequest::RELATIONSHIPS[$state] ?? $state),
+                    TextEntry::make('residence_city')->label('Lives in')
+                        ->formatStateUsing(fn ($state, $record) => trim($state.', '.$record->residence_state, ', ')),
+                    TextEntry::make('property_type')->label('Property type')
+                        ->state(fn ($record) => \App\Http\Requests\HostOnboardingRequest::PROPERTY_TYPES[$record->onboarding['property_type'] ?? ''][0] ?? '—'),
+                    TextEntry::make('first_listing')->label('Property listed')
+                        ->state(fn ($record) => $record->user->listings()->oldest()->first()?->title ?? '—')
+                        ->url(fn ($record) => ($l = $record->user->listings()->oldest()->first())
+                            ? ListingModerationResource::getUrl('view', ['record' => $l]) : null)
+                        ->color('primary'),
+                    TextEntry::make('location_note')->label('Map location')
+                        ->state(fn ($record) => ($record->onboarding['location_approximate'] ?? false)
+                            ? 'Approximate — check and correct the pin' : 'From the host')
+                        ->color(fn ($record) => ($record->onboarding['location_approximate'] ?? false) ? 'warning' : null),
+                    TextEntry::make('maps_link')->label('Google Maps link')
+                        ->state(fn ($record) => $record->onboarding['maps_url'] ?? null)
+                        ->url(fn ($record) => $record->onboarding['maps_url'] ?? null)->openUrlInNewTab()
+                        ->placeholder('Not given'),
+                    TextEntry::make('bank_name')->label('Bank name (as typed)')
+                        ->state(fn ($record) => $record->onboarding['bank_name'] ?? null)->placeholder('—'),
+                    TextEntry::make('agreement_name')->label('Signed as')
+                        ->helperText(fn ($record) => 'Terms version '.$record->agreement_version),
+                    TextEntry::make('agreement_accepted_at')->label('Signed on')->dateTime('j M Y, H:i')
+                        ->helperText(fn ($record) => 'From IP '.$record->agreement_ip),
+                ]),
+
             Section::make('Identity and tax')->columns(3)->schema([
                 TextEntry::make('user.is_identity_verified')->label('KYC')->formatStateUsing($yesNo)->color($tone),
                 TextEntry::make('user.is_pan_verified')->label('PAN')->formatStateUsing($yesNo)->color($tone),

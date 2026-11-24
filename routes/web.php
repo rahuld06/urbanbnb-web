@@ -167,8 +167,12 @@ Route::middleware(['auth', 'active'])->group(function () {
         ->middleware('throttle:10,1')->name('reviews.store');
     Route::post('/trips/{booking}/cancel', [TripController::class, 'cancel'])->name('trips.cancel');
     Route::post('/trips/{booking}/check-in-code', [TripController::class, 'checkInCode'])->name('trips.check-in-code');
-    Route::get('/become-a-host', [HostDashboardController::class, 'showApply'])->name('host.apply.form');
-    Route::post('/become-a-host', [HostDashboardController::class, 'apply'])->name('host.apply');
+    // Six-step host onboarding (profile, property, listing, KYC, payouts, agreement).
+    Route::get('/become-a-host', [\App\Http\Controllers\Web\Host\HostOnboardingController::class, 'show'])->name('host.apply.form');
+    Route::post('/become-a-host', [\App\Http\Controllers\Web\Host\HostOnboardingController::class, 'store'])
+        ->middleware('throttle:6,10')->name('host.apply');
+    Route::get('/become-a-host/thank-you', [\App\Http\Controllers\Web\Host\HostOnboardingController::class, 'thanks'])
+        ->name('host.onboarding.thanks');
 
     // ── Host side ────────────────────────────────────────────────────────
     Route::prefix('host')->name('host.')->group(function () {

@@ -35,25 +35,9 @@ class PayoutAccountController extends Controller
             'vpa'            => ['required_if:method,vpa', 'nullable', 'regex:/^[\w.\-]{2,256}@[a-zA-Z]{2,64}$/'],
         ]);
 
-        if (!config('payments.razorpayx.key_id')) {
-            $profile = $request->user()->hostProfile()->firstOrFail();
-            $profile->forceFill([
-                'payout_method'                 => $data['method'],
-                'bank_account_holder'           => $data['account_holder'],
-                'bank_ifsc'                     => $data['method'] === 'bank_account' ? strtoupper($data['ifsc']) : null,
-                'bank_account_last4'            => $data['method'] === 'bank_account' ? substr($data['account_number'], -4) : null,
-                'vpa_masked'                    => $data['method'] === 'vpa' ? $data['vpa'] : null,
-                'payout_destination_changed_at' => now(),
-            ])->save();
-            return back()->with('status', 'Payout details saved. Admin will verify before payouts are enabled.');
-        }
+        $result = app(\App\Services\Host\PayoutAccountSetup::class)
+            ->save($request->user()->hostProfile()->firstOrFail(), $data);
 
-        try {
-            PayoutBeneficiaryService::make()->register($request->user()->hostProfile()->firstOrFail(), $data);
-        } catch (RazorpayException $e) {
-            return back()->with('error', 'Payout account rejected: ' . $e->getMessage());
-        }
-
-        return back()->with('status', 'Saved. We are verifying it with a Rs.1 test credit.');
+        return back()->with($result['ok'] ? 'status' : 'error', $result['message']);
     }
 }

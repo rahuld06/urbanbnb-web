@@ -21,5 +21,7 @@ return [
         'lift' => 'Lift',
         'pets_allowed' => 'Pets allowed',
         'security' => '24x7 security',
+        'breakfast' => 'Breakfast included',
+        'scenic_view' => 'Mountain or scenic view',
     ],
 ];

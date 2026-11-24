@@ -32,6 +32,8 @@ class HostProfile extends Model
             'bank_validated_at' => 'datetime',
             'payout_destination_changed_at' => 'datetime',
             'razorpay_route_active' => 'boolean',
+            'agreement_accepted_at' => 'datetime',
+            'onboarding' => 'array',
         ];
     }
 
