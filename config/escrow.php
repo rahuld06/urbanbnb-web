@@ -26,4 +26,25 @@ return [
     'queue' => env('ESCROW_QUEUE', 'escrow'),
 
     'admin_alert_email' => env('ESCROW_ALERT_EMAIL'),
+
+    /*
+    | GST added on top of the guest's price. OFF until the company's accountant
+    | confirms the rates and that UrbanBnB, as an e-commerce operator, collects
+    | GST on accommodation (CGST Act s.9(5)). While off, nothing changes: the
+    | guest fee is treated as GST-inclusive, as before.
+    |
+    |   fee GST   company.invoice.fee_gst_bps (18%) on the guest service fee
+    |   room GST  by the per-night value of the stay:
+    |               up to exempt_upto        → 0
+    |               up to mid_upto           → mid_bps   (5%)
+    |               above                    → high_bps  (18%)
+    | Every value can be changed in the admin panel (Fees and timings).
+    */
+    'gst' => [
+        'enabled' => (int) env('GST_ON_TOP_ENABLED', 0),
+        'room_exempt_upto_minor' => (int) env('GST_ROOM_EXEMPT_UPTO_MINOR', 100_000),   // ₹1,000 a night
+        'room_mid_upto_minor' => (int) env('GST_ROOM_MID_UPTO_MINOR', 750_000),         // ₹7,500 a night
+        'room_mid_bps' => (int) env('GST_ROOM_MID_BPS', 500),
+        'room_high_bps' => (int) env('GST_ROOM_HIGH_BPS', 1800),
+    ],
 ];

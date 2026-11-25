@@ -101,6 +101,13 @@
         @endif
         <tr><td>UrbanBNB service fee</td>
             <td class="r">₹{{ number_format($booking->guest_service_fee_minor / 100, 2) }}</td></tr>
+        @if ($booking->fee_gst_minor)
+            <tr><td>GST on service fee</td><td class="r">₹{{ number_format($booking->fee_gst_minor / 100, 2) }}</td></tr>
+        @endif
+        @if ($booking->room_gst_minor)
+            <tr><td>GST on stay ({{ rtrim(rtrim(number_format($booking->room_gst_bps / 100, 2), '0'), '.') }}%)</td>
+                <td class="r">₹{{ number_format($booking->room_gst_minor / 100, 2) }}</td></tr>
+        @endif
         @if ($booking->security_deposit_minor)
             <tr><td>Refundable security deposit</td>
                 <td class="r">₹{{ number_format($booking->security_deposit_minor / 100, 2) }}</td></tr>

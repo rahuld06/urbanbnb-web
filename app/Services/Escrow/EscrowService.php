@@ -83,6 +83,8 @@ final class EscrowService
                 'guest_service_fee_minor' => $quote->guestServiceFeeMinor,
                 'deposit_minor' => $quote->securityDepositMinor,
                 'deposit_status' => $quote->securityDepositMinor > 0 ? 'held' : 'none',
+                'tax_minor' => $quote->taxMinor(),
+                'room_gst_minor' => $quote->roomGstMinor,
                 'commission_rate_bps' => $quote->commissionRateBps,
                 'platform_commission_minor' => $quote->platformCommissionMinor,
                 'host_payout_minor' => $quote->hostPayoutMinor,
@@ -436,6 +438,7 @@ final class EscrowService
                     'gateway_refund_id' => $refundId,
                     'refunded_amount_minor' => $e->gross_amount_minor,
                     'refunded_at' => now(),
+                    'tax_refunded_minor' => $e->tax_minor,     // everything back: no GST is owed on it
                     'deposit_status' => $e->deposit_minor > 0 ? 'returned' : 'none',
                     'deposit_returned_minor' => $e->deposit_minor,
                     'deposit_settled_at' => $e->deposit_minor > 0 ? now() : null,
@@ -454,10 +457,19 @@ final class EscrowService
      * Refund part of a captured payment and reduce what the host is owed by the
      * same amount. Used when a dispute is settled somewhere in the middle.
      */
-    public function refundPartial(EscrowTransaction $escrow, int $amountMinor, string $reason, ?User $actor = null): EscrowTransaction
+    /**
+     * @param int $taxPortionMinor part of $amountMinor that is GST being handed back (from the
+     *                             GST collected, not from the host). The host's payout only drops
+     *                             by $amountMinor − $taxPortionMinor.
+     */
+    public function refundPartial(EscrowTransaction $escrow, int $amountMinor, string $reason, ?User $actor = null, int $taxPortionMinor = 0): EscrowTransaction
     {
-        return $this->mutate($escrow, function (EscrowTransaction $e) use ($amountMinor, $reason, $actor) {
-            if ($amountMinor < 1 || $amountMinor >= $e->payableToHostMinor()) {
+        return $this->mutate($escrow, function (EscrowTransaction $e) use ($amountMinor, $reason, $actor, $taxPortionMinor) {
+            $fromHost = $amountMinor - $taxPortionMinor;
+            if ($taxPortionMinor < 0 || $taxPortionMinor > $e->tax_minor - $e->tax_refunded_minor) {
+                throw new EscrowException('That would hand back more GST than was collected.', 'PARTIAL_REFUND_INVALID');
+            }
+            if ($fromHost < 1 || $fromHost >= $e->payableToHostMinor()) {
                 throw new EscrowException(
                     'A partial refund must be more than zero and less than the host payout. Refund in full instead.',
                     'PARTIAL_REFUND_INVALID',
@@ -480,7 +492,8 @@ final class EscrowService
                 'gateway_refund_id' => $refundId,
                 'refunded_amount_minor' => $e->refunded_amount_minor + $amountMinor,
                 'refunded_at' => now(),
-                'settlement_host_payout_minor' => $e->payableToHostMinor() - $amountMinor,
+                'settlement_host_payout_minor' => $e->payableToHostMinor() - $fromHost,
+                'tax_refunded_minor' => $e->tax_refunded_minor + $taxPortionMinor,
                 'settlement_note' => mb_substr($reason, 0, 450),
             ])->save();
 

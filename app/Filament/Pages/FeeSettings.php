@@ -51,6 +51,11 @@ class FeeSettings extends Page implements HasForms
             'manual_review_threshold_rupees' => $current['manual_review_threshold_minor'] / 100,
             'min_listing_photos' => $current['min_listing_photos'],
             'fee_gst_percent' => ((int) $current['fee_gst_bps']) / 100,
+            'gst_on_top_enabled' => (bool) $current['gst_on_top_enabled'],
+            'gst_room_exempt_upto_rupees' => ((int) $current['gst_room_exempt_upto_minor']) / 100,
+            'gst_room_mid_upto_rupees' => ((int) $current['gst_room_mid_upto_minor']) / 100,
+            'gst_room_mid_percent' => ((int) $current['gst_room_mid_bps']) / 100,
+            'gst_room_high_percent' => ((int) $current['gst_room_high_bps']) / 100,
             'pricing_engine_enabled' => (bool) $current['pricing_engine_enabled'],
             'pricing_global_min_rupees' => ((int) $current['pricing_global_min_minor']) / 100,
             'pricing_global_max_rupees' => ((int) $current['pricing_global_max_minor']) / 100,
@@ -102,6 +107,30 @@ class FeeSettings extends Page implements HasForms
                             ->numeric()->suffix('%')->required()->minValue(0)->maxValue(30)->step(0.01),
                     ]),
 
+                Section::make('GST on top of the guest price')
+                    ->description('Off: the guest service fee is GST-inclusive, as before. On: GST on our fee and GST on the stay '
+                        .'(collected by UrbanBnB as the e-commerce operator, s.9(5)) are added to what the guest pays. '
+                        .'The host still receives the room price minus commission. Confirm rates with your accountant before turning on.')
+                    ->columns(2)
+                    ->schema([
+                        Toggle::make('gst_on_top_enabled')
+                            ->label('Add GST on top for new bookings')
+                            ->helperText('GST on our fee uses the "GST on our fees" rate above. Bookings already made are not changed.')
+                            ->columnSpanFull(),
+                        TextInput::make('gst_room_exempt_upto_rupees')
+                            ->label('No room GST up to (per night)')
+                            ->numeric()->prefix('₹')->required()->minValue(0),
+                        TextInput::make('gst_room_mid_upto_rupees')
+                            ->label('Lower rate up to (per night)')
+                            ->numeric()->prefix('₹')->required()->minValue(0)->gte('gst_room_exempt_upto_rupees'),
+                        TextInput::make('gst_room_mid_percent')
+                            ->label('Lower room GST rate')
+                            ->numeric()->suffix('%')->required()->minValue(0)->maxValue(28)->step(0.01),
+                        TextInput::make('gst_room_high_percent')
+                            ->label('Higher room GST rate (above that)')
+                            ->numeric()->suffix('%')->required()->minValue(0)->maxValue(28)->step(0.01),
+                    ]),
+
                 Section::make('Host pricing rules')
                     ->description('Hosts can set season, weekend and length-of-stay prices on the website. '
                         .'While this is off their rules are saved but every stay is priced at the nightly price.')
@@ -141,6 +170,17 @@ class FeeSettings extends Page implements HasForms
         Settings::set('manual_review_threshold_minor', (int) round(((float) $data['manual_review_threshold_rupees']) * 100), $adminId);
         Settings::set('min_listing_photos', (int) $data['min_listing_photos'], $adminId);
         Settings::set('fee_gst_bps', (int) round(((float) $data['fee_gst_percent']) * 100), $adminId);
+
+        $gstWasOn = (bool) Settings::get('gst_on_top_enabled');
+        Settings::set('gst_on_top_enabled', $data['gst_on_top_enabled'] ? 1 : 0, $adminId);
+        Settings::set('gst_room_exempt_upto_minor', (int) round(((float) $data['gst_room_exempt_upto_rupees']) * 100), $adminId);
+        Settings::set('gst_room_mid_upto_minor', (int) round(((float) $data['gst_room_mid_upto_rupees']) * 100), $adminId);
+        Settings::set('gst_room_mid_bps', (int) round(((float) $data['gst_room_mid_percent']) * 100), $adminId);
+        Settings::set('gst_room_high_bps', (int) round(((float) $data['gst_room_high_percent']) * 100), $adminId);
+        if ($gstWasOn !== (bool) $data['gst_on_top_enabled']) {
+            \App\Support\Audit::record($data['gst_on_top_enabled'] ? 'gst_on_top.enabled' : 'gst_on_top.disabled',
+                label: 'GST on top of guest price');
+        }
 
         $wasOn = (bool) Settings::get('pricing_engine_enabled');
         Settings::set('pricing_engine_enabled', $data['pricing_engine_enabled'] ? 1 : 0, $adminId);

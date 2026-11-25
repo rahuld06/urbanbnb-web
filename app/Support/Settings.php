@@ -30,6 +30,13 @@ final class Settings
         'min_listing_photos' => ['listings.min_photos', 'int'],
         'fee_gst_bps' => ['company.invoice.fee_gst_bps', 'int'],
 
+        // GST added on top of the guest's price (off until confirmed; see config/escrow.php).
+        'gst_on_top_enabled' => ['escrow.gst.enabled', 'int'],
+        'gst_room_exempt_upto_minor' => ['escrow.gst.room_exempt_upto_minor', 'int'],
+        'gst_room_mid_upto_minor' => ['escrow.gst.room_mid_upto_minor', 'int'],
+        'gst_room_mid_bps' => ['escrow.gst.room_mid_bps', 'int'],
+        'gst_room_high_bps' => ['escrow.gst.room_high_bps', 'int'],
+
         // Dynamic pricing. Disabled by default: the host's own price is used
         // until somebody deliberately turns the engine on.
         'pricing_engine_enabled' => ['pricing.enabled', 'int'],

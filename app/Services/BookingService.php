@@ -89,6 +89,9 @@ final class BookingService
                     'security_deposit_minor' => $quote->securityDepositMinor,
                     'cancellation_policy' => $listing->cancellation_policy ?? config('cancellation.default'),
                     'guest_service_fee_minor' => $quote->guestServiceFeeMinor,
+                    'fee_gst_minor' => $quote->feeGstMinor,
+                    'room_gst_minor' => $quote->roomGstMinor,
+                    'room_gst_bps' => $quote->roomGstBps,
                     'total_price_minor' => $quote->totalMinor,
                     'status' => BookingStatus::PendingPayment,
                     'scheduled_arrival_at' => CarbonImmutable::parse(
@@ -237,7 +240,7 @@ final class BookingService
     public function cancellationPreview(Booking $booking): array
     {
         $escrow = $booking->escrowTransaction;
-        $stay = $escrow->gross_amount_minor - $escrow->deposit_minor - $escrow->guest_service_fee_minor;
+        $stay = self::stayValue($escrow);
 
         $calc = CancellationPolicy::refund(
             (string) $booking->cancellation_policy,
@@ -253,8 +256,29 @@ final class BookingService
             'bps' => $calc['bps'],
             'refund_minor' => $full
                 ? $escrow->gross_amount_minor
-                : $calc['stay_refund_minor'] + $calc['deposit_refund_minor'],
+                : $calc['stay_refund_minor'] + self::roomGstShare($escrow, $calc['stay_refund_minor']) + $calc['deposit_refund_minor'],
         ];
+    }
+
+    /**
+     * The stay itself: what the guest paid minus the deposit, our fee and all
+     * GST. Cancellation tiers apply to this; our fee and its GST are not
+     * refunded on a partial cancellation (as before GST existed).
+     */
+    private static function stayValue(EscrowTransaction $escrow): int
+    {
+        return $escrow->gross_amount_minor - $escrow->deposit_minor - $escrow->guest_service_fee_minor - $escrow->tax_minor;
+    }
+
+    /** Room GST goes back in the same proportion as the stay it was charged on. */
+    private static function roomGstShare(EscrowTransaction $escrow, int $stayRefundMinor): int
+    {
+        $stay = self::stayValue($escrow);
+        if ($escrow->room_gst_minor < 1 || $stay < 1 || $stayRefundMinor < 1) {
+            return 0;
+        }
+
+        return min($escrow->room_gst_minor, intdiv($escrow->room_gst_minor * $stayRefundMinor + intdiv($stay, 2), $stay));
     }
 
     /** @return int total paid back to the guest, in paise */
@@ -270,17 +294,20 @@ final class BookingService
             return $escrow->gross_amount_minor;
         }
 
-        $stay = $escrow->gross_amount_minor - $escrow->deposit_minor - $escrow->guest_service_fee_minor;
+        $stay = self::stayValue($escrow);
         $calc = CancellationPolicy::refund((string) $booking->cancellation_policy,
             $booking->scheduled_arrival_at, now(), $stay, $escrow->deposit_minor);
 
         // The host always keeps at least ₹1 of a partial refund; a full one is the other branch.
         $stayRefund = min($calc['stay_refund_minor'], max(0, $escrow->payableToHostMinor() - 100));
+        // The matching room GST comes back from the GST collected, never from the host.
+        $gstBack = self::roomGstShare($escrow, $stayRefund);
         $paid = 0;
 
         if ($stayRefund > 0) {
-            $this->escrow->refundPartial($escrow, $stayRefund, 'guest_cancelled_partial', $customer);
-            $paid += $stayRefund;
+            $this->escrow->refundPartial($escrow, $stayRefund + $gstBack, 'guest_cancelled_partial', $customer,
+                taxPortionMinor: $gstBack);
+            $paid += $stayRefund + $gstBack;
         }
 
         // The guest never arrives, so the host's 24-hour countdown has to start now.

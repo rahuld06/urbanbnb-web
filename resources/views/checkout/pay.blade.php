@@ -138,6 +138,18 @@
                         <span>UrbanBNB service fee</span>
                         <span class="num">₹{{ number_format($booking->guest_service_fee_minor / 100, 2) }}</span>
                     </div>
+                    @if ($booking->fee_gst_minor)
+                        <div class="flex justify-between">
+                            <span>GST on service fee</span>
+                            <span class="num">₹{{ number_format($booking->fee_gst_minor / 100, 2) }}</span>
+                        </div>
+                    @endif
+                    @if ($booking->room_gst_minor)
+                        <div class="flex justify-between">
+                            <span>GST on stay ({{ rtrim(rtrim(number_format($booking->room_gst_bps / 100, 2), '0'), '.') }}%)</span>
+                            <span class="num">₹{{ number_format($booking->room_gst_minor / 100, 2) }}</span>
+                        </div>
+                    @endif
                     @if ($booking->security_deposit_minor)
                         <div class="flex justify-between">
                             <span>Refundable security deposit</span>

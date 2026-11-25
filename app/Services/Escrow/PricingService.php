@@ -15,12 +15,13 @@ use InvalidArgumentException;
  *   base          = nightly × nights + extra-guest fee + cleaning
  *   guest fee     = base × guest_fee_bps
  *   deposit       = the listing's security deposit, held apart from everything else
- *   total (gross) = base + guest fee + deposit       ← charged to the guest
+ *   tax           = fee GST + room GST               ← only while GST-on-top is enabled
+ *   total (gross) = base + guest fee + tax + deposit ← charged to the guest
  *   commission    = base × commission_bps            ← kept by the platform at payout
  *   host payout   = base − commission                ← transferred to the host
  *
- * Invariant: gross = guest fee + commission + host payout + deposit
- * (also a DB CHECK constraint). The deposit never earns fees or commission.
+ * Invariant: gross = guest fee + commission + host payout + deposit + tax
+ * (also a DB CHECK constraint). The deposit never earns fees, commission or GST.
  */
 final class PricingService
 {
@@ -66,6 +67,15 @@ final class PricingService
         $commissionBps = Settings::get('commission_rate_bps');
         $commission = self::bps($base, $commissionBps);
 
+        // GST on top (off until confirmed): on our fee, and on the stay by its per-night value.
+        // Neither touches the host: payout stays base − commission.
+        [$feeGst, $roomGst, $roomGstBps] = [0, 0, 0];
+        if (Settings::get('gst_on_top_enabled')) {
+            $feeGst = self::bps($guestFee, Settings::get('fee_gst_bps'));
+            $roomGstBps = self::roomGstBps(intdiv($base, $nights));
+            $roomGst = self::bps($base, $roomGstBps);
+        }
+
         return new PriceQuote(
             currency: $listing->currency,
             nights: $nights,
@@ -73,7 +83,7 @@ final class PricingService
             subtotalMinor: $subtotal,
             cleaningFeeMinor: $cleaning,
             guestServiceFeeMinor: $guestFee,
-            totalMinor: $base + $guestFee + $deposit,
+            totalMinor: $base + $guestFee + $feeGst + $roomGst + $deposit,
             commissionRateBps: $commissionBps,
             platformCommissionMinor: $commission,
             hostPayoutMinor: $base - $commission,
@@ -81,7 +91,42 @@ final class PricingService
             extraGuestFeeMinor: $extraFee,
             extraGuests: $extraGuests,
             securityDepositMinor: $deposit,
+            feeGstMinor: $feeGst,
+            roomGstMinor: $roomGst,
+            roomGstBps: $roomGstBps,
         );
+    }
+
+    /**
+     * Quick estimate for search results (no pricing rules, no extra guests):
+     * stay + cleaning + our fee + any GST on top. The real quote is made at checkout.
+     */
+    public static function estimateTotal(int $nightlyMinor, int $nights, int $cleaningMinor): int
+    {
+        $base = $nightlyMinor * $nights + $cleaningMinor;
+        $fee = self::bps($base, Settings::get('guest_service_fee_bps'));
+        $gst = Settings::get('gst_on_top_enabled')
+            ? self::bps($fee, Settings::get('fee_gst_bps')) + self::bps($base, self::roomGstBps(intdiv($base, max(1, $nights))))
+            : 0;
+
+        return $base + $fee + $gst;
+    }
+
+    /**
+     * Room GST rate for a per-night value (room, extra guests and cleaning,
+     * averaged over the nights): exempt up to the first threshold, the lower
+     * rate up to the second, the higher rate above it. Thresholds and rates
+     * come from the admin settings.
+     */
+    public static function roomGstBps(int $perNightMinor): int
+    {
+        if ($perNightMinor <= Settings::get('gst_room_exempt_upto_minor')) {
+            return 0;
+        }
+
+        return $perNightMinor <= Settings::get('gst_room_mid_upto_minor')
+            ? Settings::get('gst_room_mid_bps')
+            : Settings::get('gst_room_high_bps');
     }
 
     /** Integer basis-point maths with half-up rounding. No floats touch money. */

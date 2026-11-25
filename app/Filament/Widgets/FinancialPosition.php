@@ -62,6 +62,14 @@ class FinancialPosition extends StatsOverviewWidget
 
         $openClaims = EscrowTransaction::query()->where('deposit_status', 'claimed')->count();
 
+        // GST collected on bookings paid this month (fee GST + room GST, less any handed back),
+        // which is owed to the government. Only non-zero once GST-on-top is switched on.
+        $gstThisMonth = (int) EscrowTransaction::query()
+            ->whereIn('status', [EscrowStatus::HeldInEscrow, EscrowStatus::Disputed, EscrowStatus::PayoutProcessing, EscrowStatus::ReleasedToHost])
+            ->where('created_at', '>=', now()->startOfMonth())
+            ->selectRaw('COALESCE(SUM(tax_minor - tax_refunded_minor), 0) AS total')
+            ->value('total');
+
         $dueNow = EscrowTransaction::query()
             ->where('status', EscrowStatus::HeldInEscrow)
             ->where('release_eligible_at', '<=', now())
@@ -115,6 +123,12 @@ class FinancialPosition extends StatsOverviewWidget
             Stat::make('Failed payouts', (string) $failedPayouts)
                 ->description($failedPayouts > 0 ? 'need a look' : 'none')
                 ->color($failedPayouts > 0 ? 'danger' : 'success'),
+
+            Stat::make('GST collected this month', '₹'.number_format($gstThisMonth / 100))
+                ->description(\App\Support\Settings::get('gst_on_top_enabled')
+                    ? 'GST on our fee and on stays, to pay to the government'
+                    : 'GST on top is switched off')
+                ->color('gray'),
 
             Stat::make('Refund exposure', '₹'.number_format($refundLiability / 100))
                 ->description('if every live booking cancelled today')

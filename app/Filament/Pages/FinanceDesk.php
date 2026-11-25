@@ -73,12 +73,13 @@ class FinanceDesk extends Page
         // Does every held row still add up? The DB constraint should make this
         // impossible, so a hit here means something bypassed it.
         $broken = EscrowTransaction::query()
-            ->whereRaw('gross_amount_minor <> guest_service_fee_minor + platform_commission_minor + host_payout_minor')
+            // Deposits and GST are part of what the guest paid, so they are part of the sum.
+            ->whereRaw('gross_amount_minor <> guest_service_fee_minor + platform_commission_minor + host_payout_minor + deposit_minor + tax_minor')
             ->count();
         $checks[] = [
             'label' => 'Amounts balance',
             'detail' => $broken === 0
-                ? 'Every transaction splits exactly into fee, commission and payout.'
+                ? 'Every transaction splits exactly into fee, commission, payout, deposit and GST.'
                 : $broken.' transactions do not add up. Stop and investigate before any payout.',
             'ok' => $broken === 0,
         ];

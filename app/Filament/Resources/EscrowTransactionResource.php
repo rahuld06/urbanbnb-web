@@ -130,6 +130,11 @@ class EscrowTransactionResource extends Resource
             Section::make('Ledger allocation')->columns(2)->schema([
                 TextEntry::make('gross_amount_minor')->label('Gross guest payment')->formatStateUsing(fn ($state, $record) => self::money($state, $record->currency)),
                 TextEntry::make('guest_service_fee_minor')->label('Guest service fee')->formatStateUsing(fn ($state, $record) => self::money($state, $record->currency)),
+                TextEntry::make('tax_minor')->label('GST collected (to pay to government)')
+                    ->visible(fn (EscrowTransaction $record) => $record->tax_minor > 0)
+                    ->formatStateUsing(fn ($state, $record) => self::money((int) $state, $record->currency)
+                        .($record->room_gst_minor ? ' — of which on the stay '.self::money($record->room_gst_minor, $record->currency) : '')
+                        .($record->tax_refunded_minor ? ' · handed back '.self::money($record->tax_refunded_minor, $record->currency) : '')),
                 TextEntry::make('platform_commission_minor')->label('Platform commission')->formatStateUsing(fn ($state, $record) => '−'.self::money($state, $record->currency).' ('.($record->commission_rate_bps / 100).'%)'),
                 TextEntry::make('host_payout_minor')->label('Net host disbursement')->weight('bold')->formatStateUsing(fn ($state, $record) => self::money($state, $record->currency)),
                 TextEntry::make('gateway_order_id')->label('Order / intent')->copyable(),

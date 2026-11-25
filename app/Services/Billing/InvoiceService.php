@@ -38,7 +38,10 @@ final class InvoiceService
             return null;
         }
 
-        $feeTax = $this->taxOn($booking->guest_service_fee_minor);
+        // GST on top (charged separately) or, for bookings made without it, inside the fee.
+        $gstOnTop = $booking->fee_gst_minor > 0 || $booking->room_gst_minor > 0;
+        $feeTax = $gstOnTop ? $booking->fee_gst_minor : $this->taxOn($booking->guest_service_fee_minor);
+        $feeGstPercent = rtrim(rtrim(number_format(Settings::get('fee_gst_bps') / 100, 2), '0'), '.');
 
         return $this->issue(
             type: InvoiceType::BookingInvoice,
@@ -60,8 +63,14 @@ final class InvoiceService
                 ...($booking->extra_guest_fee_minor > 0 ? [$this->line('Extra guest charge', 1,
                     $booking->extra_guest_fee_minor, $booking->extra_guest_fee_minor)] : []),
                 $this->line('Cleaning fee', 1, $booking->cleaning_fee_minor, $booking->cleaning_fee_minor),
-                $this->line('Marketplace and escrow fee (inclusive of GST where applicable)', 1,
+                $this->line($gstOnTop ? 'Marketplace and escrow fee' : 'Marketplace and escrow fee (inclusive of GST where applicable)', 1,
                     $booking->guest_service_fee_minor, $booking->guest_service_fee_minor),
+                ...($booking->fee_gst_minor > 0 ? [$this->line("GST on marketplace fee ({$feeGstPercent}%)", 1,
+                    $booking->fee_gst_minor, $booking->fee_gst_minor)] : []),
+                ...($booking->room_gst_minor > 0 ? [$this->line(
+                    'GST on accommodation ('.rtrim(rtrim(number_format($booking->room_gst_bps / 100, 2), '0'), '.').'%), '
+                        .'collected by UrbanBnB as e-commerce operator under section 9(5), CGST Act', 1,
+                    $booking->room_gst_minor, $booking->room_gst_minor)] : []),
                 ...($booking->security_deposit_minor > 0 ? [$this->line(
                     'Refundable security deposit (held, not a charge; returned after check-out unless a claim is upheld)',
                     1, $booking->security_deposit_minor, $booking->security_deposit_minor)] : []),
@@ -109,7 +118,7 @@ final class InvoiceService
         $lines = [
             $this->line("Stay {$booking->reference} — {$booking->listing->title}", 1,
                 $escrow->host_payout_minor + $commission, $escrow->host_payout_minor + $commission),
-            $this->line('Less: platform commission ('.($escrow->commission_rate_bps / 100).'%)', 1, -$commission, -$commission),
+            $this->line('Less: platform commission ('.($escrow->commission_rate_bps / 100).'%, inclusive of GST)', 1, -$commission, -$commission),
         ];
 
         if ($escrow->settlement_host_payout_minor !== null) {
@@ -212,9 +221,17 @@ final class InvoiceService
         return $start.'-'.substr((string) ($start + 1), 2);
     }
 
+    /**
+     * GST contained in a GST-inclusive amount: amount × rate / (100% + rate).
+     * (18% inside ₹50 is ₹7.63, not ₹9.) Used for the commission and for
+     * guest fees on bookings made without GST on top.
+     */
     private function taxOn(int $amountMinor): int
     {
-        return intdiv($amountMinor * Settings::get('fee_gst_bps') + 5000, 10000);
+        $bps = Settings::get('fee_gst_bps');
+        $divisor = 10_000 + $bps;
+
+        return intdiv($amountMinor * $bps + intdiv($divisor, 2), $divisor);
     }
 
     private function line(string $description, int $qty, int $unitMinor, int $amountMinor): array
