@@ -167,6 +167,15 @@
                     <input name="property_state_other" x-model.trim="f.property_state_other" class="field">
                     <span class="mt-1 block text-xs text-red-700" x-text="err.property_state_other"></span>
                 </label>
+                {{-- Google address search: fills the fields below and drops a pin (only when a Maps key is set). --}}
+                <div class="sm:col-span-2" x-show="maps.ready" x-cloak>
+                    <span class="label">Find your property on Google Maps</span>
+                    <div x-ref="placeSearch" class="mt-1"></div>
+                    <span class="mt-1 block text-xs text-muted">Search for the property or its area, pick it, then drag the pin to the exact spot.</span>
+                    <div x-ref="pinMap" class="mt-3 h-60 w-full overflow-hidden rounded-xl border border-line bg-shell" role="region" aria-label="Map to set your property's location"></div>
+                    <span class="mt-1 block text-xs" :class="f.latitude ? 'text-brand-deep font-semibold' : 'text-muted'"
+                          x-text="f.latitude ? 'Pin set ✓ — guests see the area until they book; the exact spot after.' : 'No pin yet.'"></span>
+                </div>
                 <label class="sm:col-span-2">
                     <span class="label">City / town / locality <span class="text-red-600">*</span></span>
                     <input name="locality" x-model.trim="f.locality" placeholder="e.g. Shillong, Guwahati, Cherrapunji, Kaziranga" class="field" :aria-invalid="!!err.locality">
@@ -458,8 +467,13 @@ document.addEventListener('alpine:init', () => {
     const MIN_PHOTOS = {{ $minPhotos }};
     const COMMISSION = {{ (float) $commissionPercent }};
     const MAX_FILE = 10 * 1024 * 1024;
+    const GOOGLE_KEY = @json(config('maps.google_key'));
+    const STATES = @js($states);
+    // Google objects live outside Alpine's reactive state (its proxies break them).
+    let gmap = null, gmarker = null;
 
     Alpine.data('hostOnboarding', (initial, serverErrors) => ({
+        maps: { ready: false, started: false },
         step: 1, furthest: 1,
         stepNames: @js($steps),
         f: { ...initial, account_number: '', account_number_confirmation: '' },
@@ -468,6 +482,9 @@ document.addEventListener('alpine:init', () => {
         locating: false, locateNote: '', sending: false, sendingText: 'Sending…',
 
         init() {
+            // The Google map loads only when the host reaches the property step.
+            this.$watch('step', s => { if (s === 2) this.startMaps(); });
+
             // After a no-JavaScript submission came back with errors.
             const keys = Object.keys(serverErrors || {});
             if (keys.length) {
@@ -598,11 +615,79 @@ document.addEventListener('alpine:init', () => {
             } catch { return file; }
         },
 
+        // ── Google Maps: address search + draggable pin (skipped without a key) ──
+        startMaps() {
+            if (!GOOGLE_KEY || this.maps.started) return;
+            this.maps.started = true;
+            const s = document.createElement('script');
+            s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(GOOGLE_KEY)
+                + '&v=weekly&loading=async&region=IN&language=en-IN&callback=Function.prototype';
+            s.async = true;
+            s.onload = () => this.buildMap().catch(() => { this.maps.ready = false; });
+            document.head.appendChild(s);   // on failure the plain fields and "Use my location" still work
+        },
+
+        async buildMap() {
+            const { Map } = await google.maps.importLibrary('maps');
+            const hasPin = this.f.latitude && this.f.longitude;
+            const centre = hasPin ? { lat: Number(this.f.latitude), lng: Number(this.f.longitude) } : { lat: 25.5, lng: 91.9 };
+            gmap = new Map(this.$refs.pinMap, {
+                center: centre, zoom: hasPin ? 16 : 7, streetViewControl: false, mapTypeControl: true,
+                mapTypeControlOptions: { mapTypeIds: ['roadmap', 'hybrid'] }, clickableIcons: false, gestureHandling: 'greedy',
+            });
+            gmarker = new google.maps.Marker({ map: hasPin ? gmap : null, position: centre, draggable: true, title: 'Your property' });
+            gmarker.addListener('dragend', e => this.setPin(e.latLng.lat(), e.latLng.lng(), false));
+            gmap.addListener('click', e => this.setPin(e.latLng.lat(), e.latLng.lng(), false));
+
+            try {
+                const { PlaceAutocompleteElement } = await google.maps.importLibrary('places');
+                const search = new PlaceAutocompleteElement({ includedRegionCodes: ['in'] });
+                search.style.width = '100%';
+                this.$refs.placeSearch.appendChild(search);
+                const pick = async place => {
+                    await place.fetchFields({ fields: ['formattedAddress', 'location', 'addressComponents'] });
+                    this.applyPlace(place);
+                };
+                // Newer and older versions of the widget name the event differently.
+                search.addEventListener('gmp-select', e => e.placePrediction && pick(e.placePrediction.toPlace()));
+                search.addEventListener('gmp-placeselect', e => e.place && pick(e.place));
+            } catch (e) { /* the map and pin still work without search */ }
+
+            this.maps.ready = true;
+            this.$nextTick(() => google.maps.event.trigger(gmap, 'resize'));
+        },
+
+        setPin(lat, lng, zoom = true) {
+            this.f.latitude = Number(lat).toFixed(6);
+            this.f.longitude = Number(lng).toFixed(6);
+            if (!gmap) return;
+            gmarker.setPosition({ lat: Number(lat), lng: Number(lng) });
+            gmarker.setMap(gmap);
+            if (zoom) { gmap.panTo({ lat: Number(lat), lng: Number(lng) }); gmap.setZoom(17); }
+        },
+
+        // Fill the address fields from the place the host picked.
+        applyPlace(place) {
+            const part = type => (place.addressComponents || []).find(c => (c.types || []).includes(type))?.longText || '';
+            const state = part('administrative_area_level_1');
+            if (state) {
+                if (STATES.includes(state)) { this.f.property_state = state; }
+                else { this.f.property_state = 'Other'; this.f.property_state_other = state; }
+            }
+            const town = part('locality') || part('administrative_area_level_3') || part('sublocality_level_1') || part('administrative_area_level_2');
+            if (town) this.f.locality = town;
+            const pin = part('postal_code');
+            if (pin) this.f.pincode = pin;
+            if (place.formattedAddress) this.f.address = place.formattedAddress.replace(/,?\s*India$/, '');
+            if (place.location) this.setPin(place.location.lat(), place.location.lng());
+            ['property_state', 'locality', 'pincode', 'address'].forEach(k => delete this.err[k]);
+        },
+
         locate() {
             if (!navigator.geolocation) { this.locateNote = 'Your browser cannot share location. Paste a Google Maps link instead.'; return; }
             this.locating = true;
             navigator.geolocation.getCurrentPosition(
-                pos => { this.f.latitude = pos.coords.latitude.toFixed(6); this.f.longitude = pos.coords.longitude.toFixed(6);
+                pos => { this.setPin(pos.coords.latitude, pos.coords.longitude);
                          this.locating = false; this.locateNote = 'Only use this while you are at the property.'; },
                 () => { this.locating = false; this.locateNote = 'Location was not shared. Paste a Google Maps link instead.'; },
                 { enableHighAccuracy: true, timeout: 15000 });

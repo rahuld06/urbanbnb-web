@@ -379,45 +379,108 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
 <script>
   // Map view: loads pins for whatever area is on screen, using the same filters as the list.
+  // Google Maps when a key is configured (config/maps.php), OpenStreetMap otherwise.
   (() => {
     const btn = document.getElementById('map-toggle');
     const box = document.getElementById('stay-map');
     const note = document.getElementById('stay-map-note');
     if (!btn || !box) return;
-    let map = null, layer = null, timer = null;
+    const GOOGLE_KEY = @json(config('maps.google_key'));
+    const MAP_ID = @json(config('maps.google_map_id'));
+    const START = { lat: 25.5, lng: 91.9, zoom: 7 };   // north-east India
+    let started = false, timer = null, draw = null, bounds = null, refresh = null;
     const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    const rupees = minor => '₹' + Math.round(minor / 100).toLocaleString('en-IN');
+    const popup = pin => '<a href="/stays/' + encodeURIComponent(pin.id) + '" style="display:block;max-width:220px;color:inherit;text-decoration:none">'
+      + (pin.photo ? '<img src="' + esc(pin.photo) + '" alt="" style="width:100%;height:110px;object-fit:cover;border-radius:8px;margin-bottom:6px">' : '')
+      + '<strong>' + esc(pin.title) + '</strong><br><span style="color:#6A6A6A">' + esc(pin.area) + '</span><br>'
+      + '<strong>' + rupees(pin.nightly_price_minor) + '</strong> a night</a>';
 
-    const load = async () => {
-      const b = map.getBounds();
+    // Every filter the list uses also narrows the map (the API accepts them all).
+    const query = () => {
       const p = new URLSearchParams(location.search);
-      ['page', 'bounds'].forEach(k => p.delete(k));
-      p.set('bounds', [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()].map(n => n.toFixed(5)).join(','));
-      // The map endpoint takes the few filters it understands and ignores the rest.
       const keep = new URLSearchParams();
-      ['bounds','q','city','category','check_in','check_out','guests'].forEach(k => p.get(k) && keep.set(k, p.get(k)));
-      try {
-        const res = await fetch('/api/v1/listings/map?' + keep, {headers: {Accept: 'application/json'}});
-        if (!res.ok) return;
-        const data = await res.json();
-        layer.clearLayers();
-        data.pins.forEach(pin => {
-          L.marker([pin.lat, pin.lng]).addTo(layer).bindPopup(
-            '<a href="/stays/' + encodeURIComponent(pin.id) + '"><strong>' + esc(pin.title) + '</strong></a><br>' +
-            esc(pin.area) + '<br>₹' + Math.round(pin.nightly_price_minor / 100).toLocaleString('en-IN') + ' a night');
-        });
-      } catch (e) { /* the list still works without the map */ }
+      ['q','city','category','check_in','check_out','guests','adults','children','pets','price_min','price_max',
+       'bedrooms','beds','bathrooms','instant_book','rating_min'].forEach(k => p.get(k) && keep.set(k, p.get(k)));
+      p.getAll('amenities[]').forEach(a => keep.append('amenities[]', a));
+      keep.set('bounds', bounds().map(n => n.toFixed(5)).join(','));
+      return keep;
     };
 
-    const start = () => {
-      map = L.map(box).setView([25.5, 91.9], 7);   // north-east India
+    const load = async () => {
+      try {
+        const res = await fetch('/api/v1/listings/map?' + query(), {headers: {Accept: 'application/json'}});
+        if (!res.ok) return;
+        draw((await res.json()).pins);
+      } catch (e) { /* the list still works without the map */ }
+    };
+    const later = () => { clearTimeout(timer); timer = setTimeout(load, 350); };
+    const here = () => {
+      const p = new URLSearchParams(location.search);
+      const lat = parseFloat(p.get('lat')), lng = parseFloat(p.get('lng'));
+      return isNaN(lat) || isNaN(lng) ? null : { lat, lng };
+    };
+
+    // ── Google Maps ──
+    const startGoogle = async () => {
+      const { Map, InfoWindow } = await google.maps.importLibrary('maps');
+      const centre = here();
+      const map = new Map(box, {
+        center: centre || { lat: START.lat, lng: START.lng }, zoom: centre ? 11 : START.zoom,
+        mapId: MAP_ID || undefined, clickableIcons: false, streetViewControl: false, mapTypeControl: false,
+        gestureHandling: 'cooperative',   // one finger scrolls the page on phones; two move the map
+      });
+      const info = new InfoWindow();
+      let markers = [];
+      let Advanced = null;
+      if (MAP_ID) {
+        try { Advanced = (await google.maps.importLibrary('marker')).AdvancedMarkerElement; } catch (e) { Advanced = null; }
+      }
+      bounds = () => { const b = map.getBounds(); return [b.getSouthWest().lat(), b.getSouthWest().lng(), b.getNorthEast().lat(), b.getNorthEast().lng()]; };
+      const open = (marker, pin) => { info.setContent(popup(pin)); info.open({ map, anchor: marker }); };
+      draw = pins => {
+        markers.forEach(m => (Advanced ? (m.map = null) : m.setMap(null)));
+        markers = pins.map(pin => {
+          const position = { lat: pin.lat, lng: pin.lng };
+          let marker;
+          if (Advanced) {
+            const tag = document.createElement('div');
+            tag.textContent = rupees(pin.nightly_price_minor);
+            tag.style.cssText = 'background:#fff;color:#1A1A1A;font:700 12px Figtree,system-ui,sans-serif;padding:5px 9px;border-radius:999px;box-shadow:0 1px 4px rgba(0,0,0,.3)';
+            marker = new Advanced({ map, position, content: tag, title: pin.title });
+          } else {
+            marker = new google.maps.Marker({ map, position, title: pin.title,
+              label: { text: rupees(pin.nightly_price_minor), fontSize: '11px', fontWeight: '700' } });
+          }
+          marker.addListener('click', () => open(marker, pin));
+          return marker;
+        });
+      };
+      refresh = () => google.maps.event.trigger(map, 'resize');
+      map.addListener('idle', later);
+    };
+
+    // ── OpenStreetMap (no key) ──
+    const startLeaflet = () => {
+      const map = L.map(box).setView([START.lat, START.lng], START.zoom);
       L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18,
         attribution: '&copy; OpenStreetMap contributors'}).addTo(map);
-      layer = L.layerGroup().addTo(map);
-      const lat = parseFloat(new URLSearchParams(location.search).get('lat'));
-      const lng = parseFloat(new URLSearchParams(location.search).get('lng'));
-      if (!isNaN(lat) && !isNaN(lng)) map.setView([lat, lng], 10);
-      map.on('moveend', () => { clearTimeout(timer); timer = setTimeout(load, 300); });
+      const layer = L.layerGroup().addTo(map);
+      const centre = here();
+      if (centre) map.setView([centre.lat, centre.lng], 10);
+      bounds = () => { const b = map.getBounds(); return [b.getSouth(), b.getWest(), b.getNorth(), b.getEast()]; };
+      draw = pins => { layer.clearLayers(); pins.forEach(pin => L.marker([pin.lat, pin.lng]).addTo(layer).bindPopup(popup(pin))); };
+      refresh = () => map.invalidateSize();
+      map.on('moveend', later);
       load();
+    };
+
+    const loadScript = (src, onload) => {
+      const s = document.createElement('script');
+      s.src = src; s.async = true; s.onload = onload;
+      // If Google cannot load (bad key, blocked), fall back to OpenStreetMap.
+      s.onerror = () => { if (src.includes('googleapis')) loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', startLeaflet); };
+      document.head.appendChild(s);
     };
 
     btn.addEventListener('click', () => {
@@ -426,13 +489,19 @@
       btn.textContent = open ? 'Hide map' : 'Show map';
       btn.setAttribute('aria-expanded', open);
       if (!open) return;
-      if (map) { map.invalidateSize(); return; }
-      const s = document.createElement('script');
-      s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'; s.crossOrigin = '';
-      s.onload = start; document.head.appendChild(s);
+      if (started) { refresh && refresh(); return; }
+      started = true;
+      if (GOOGLE_KEY) {
+        loadScript('https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(GOOGLE_KEY)
+          + '&v=weekly&loading=async&region=IN&language=en-IN&callback=Function.prototype',
+          () => startGoogle().catch(() => { box.innerHTML = ''; loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', startLeaflet); }));
+      } else {
+        loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', startLeaflet);
+      }
     });
   })();
 </script>
+
 <script>
     // Wishlist hearts
     document.querySelectorAll('.wishlist').forEach((button) => {

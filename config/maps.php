@@ -8,6 +8,16 @@ return [
     */
     'google_key' => env('MAPS_GOOGLE_KEY'),
 
+    /*
+    | The website key (MAPS_GOOGLE_KEY) needs these APIs enabled: Maps Embed API
+    | (stay pages), Maps JavaScript API (map search, host form) and Places API
+    | (New) (address search on the host form). Restrict it to the site's domains.
+    |
+    | Optional Map ID (Cloud console → Map Management): enables price-tag pins.
+    | Without it the search map uses standard pins with the price as a label.
+    */
+    'google_map_id' => env('MAPS_GOOGLE_MAP_ID'),
+
     // Zoom used before a booking is confirmed (area) and after (exact pin).
     'approx_zoom' => (int) env('MAPS_APPROX_ZOOM', 13),
     'exact_zoom' => (int) env('MAPS_EXACT_ZOOM', 16),
