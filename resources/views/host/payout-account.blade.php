@@ -4,12 +4,15 @@
 @section('content')
 <div class="mx-auto max-w-lg">
     <h1 class="font-display text-[2rem] font-extrabold tracking-[-0.03em] text-ink">Payout account</h1>
-    <p class="mt-2">Where we send your money, 24 hours after each guest checks in.</p>
+    <p class="mt-2">Where we send your money, {{ \App\Support\PayoutTiming::afterShort() }} of each stay.</p>
 
     @php
         $state = match (true) {
             $profile->bank_validated_at !== null => ['Verified', 'border-brand/40 bg-brand-wash text-brand-on',
                 'Payouts go to '.$label.' by IMPS or NEFT.'],
+            config('payments.payout_driver') === 'manual' && $profile->payout_method !== null => ['Saved. Our team is checking it',
+                'border-[#F0D2CE] bg-[#FDF3F1] text-[#9F2C1E]',
+                \App\Services\Payments\Payouts\ManualPayoutGateway::label($profile).'. We check the name matches before your first payout.'],
             $profile->bank_registered_name !== null => ['We are checking this', 'border-[#F0D2CE] bg-[#FDF3F1] text-[#9F2C1E]',
                 'The name on the account differs from the one you entered, so someone here is reviewing it.'],
             $profile->bank_validation_id !== null => ['Verifying now', 'border-vault/30 bg-vault-wash text-vault',

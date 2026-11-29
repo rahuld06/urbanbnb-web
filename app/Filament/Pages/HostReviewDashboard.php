@@ -72,19 +72,54 @@ class HostReviewDashboard extends Page
             $this->hpCols = [];
         }
 
-        try {
-            $this->listings = DB::table('listings')
-                ->where('user_id', $this->hostId)
-                ->latest()->get()->toArray();
-        } catch (\Throwable $e) {
-            try {
-                $this->listings = DB::table('properties')
-                    ->where('user_id', $this->hostId)
-                    ->latest()->get()->toArray();
-            } catch (\Throwable $e2) {
-                $this->listings = [];
-            }
+        // Listings belong to their host through host_id.
+        $this->listings = $this->hostId
+            ? DB::table('listings')->where('host_id', $this->hostId)->latest()->get()->toArray()
+            : [];
+    }
+
+    /** Admins who handle money see full bank details (to check and to pay); the look is audited. */
+    public function canSeeBankDetails(): bool
+    {
+        return (bool) auth()->user()?->canMoveMoney();
+    }
+
+    /** Full transfer details for the bank section, or null when hidden or not given. */
+    public function bankDetails(): ?array
+    {
+        $profile = $this->hostProfile;
+        if (! $profile || ! $profile->payout_method || ! $this->canSeeBankDetails()) {
+            return null;
         }
+        \App\Support\Audit::record('host.bank_details_viewed', $profile, label: $profile->display_name);
+
+        return \App\Services\Payments\Payouts\ManualPayoutGateway::transferDetails($profile);
+    }
+
+    /** The details are right (name matches, account checked): the host can be paid. */
+    public function verifyBank(): void
+    {
+        abort_unless($this->canSeeBankDetails() && $this->hostProfile?->payout_method, 403);
+
+        $this->hostProfile->forceFill([
+            'bank_validated_at' => now(),
+            'is_bank_mandate_verified' => true,
+            'bank_registered_name' => $this->hostProfile->bank_registered_name ?? $this->hostProfile->bank_account_holder,
+        ])->save();
+        \App\Support\Audit::record('host.bank_verified_manually', $this->hostProfile, label: $this->hostProfile->display_name);
+
+        \Filament\Notifications\Notification::make()->title('Bank details verified. This host can now be paid.')->success()->send();
+    }
+
+    /** Stops payouts to this account until it is checked again. */
+    public function revokeBank(): void
+    {
+        abort_unless($this->canSeeBankDetails() && $this->hostProfile, 403);
+
+        $this->hostProfile->forceFill(['bank_validated_at' => null, 'is_bank_mandate_verified' => false])->save();
+        \App\Support\Audit::record('host.bank_verification_revoked', $this->hostProfile, label: $this->hostProfile->display_name);
+
+        \Filament\Notifications\Notification::make()->title('Bank verification removed. Payouts to this host are paused.')->warning()->send();
     }
 
     public function hp(string $col, $default = null)

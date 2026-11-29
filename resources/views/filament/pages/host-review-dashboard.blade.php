@@ -13,6 +13,8 @@
         if(empty($item['optional']) && $this->hp($item['field'])) $verifiedCount++;
     }
     $totalRequired = 4;
+    // Guarded: the view can render more than once in one PHP process.
+    if (! function_exists('hpDate')) {
     function hpDate($val) {
         if(!$val) return null;
         try { return \Carbon\Carbon::parse($val)->format('d M Y H:i'); } catch(\Throwable $e){ return $val; }
@@ -28,6 +30,7 @@
         if($s==='pending_review') return '<span class="pill pill-pending pill-dot">Pending</span>';
         if($s==='rejected') return '<span class="pill pill-danger pill-dot">Rejected</span>';
         return '<span class="pill pill-muted">'.htmlspecialchars($s).'</span>';
+    }
     }
 @endphp
 
@@ -295,34 +298,53 @@
       @endif
     </div>
     <div class="hrd-bank">
-      <div class="hrd-bank-h">🏦 Bank Transfer
-        @if($this->hp('bank_validated_at')) <span class="pill pill-ok" style="margin-left:auto">Penny drop passed</span>
-        @else <span class="pill pill-danger" style="margin-left:auto">Pending</span> @endif
+      @php
+        $isUpi = $this->hp('payout_method') === 'vpa';
+        $details = $this->bankDetails();
+        $driver = config('payments.payout_driver');
+      @endphp
+      <div class="hrd-bank-h">🏦 {{ $isUpi ? 'UPI' : 'Bank Transfer' }}
+        @if($this->hp('bank_validated_at')) <span class="pill pill-ok" style="margin-left:auto">Verified</span>
+        @elseif($this->hp('payout_method')) <span class="pill pill-danger" style="margin-left:auto">Waiting for a check</span>
+        @else <span class="pill pill-danger" style="margin-left:auto">Not added by the host</span> @endif
       </div>
       <div class="hrd-bank-g">
-        <div class="hrd-bc"><div class="hrd-fl">Account Holder</div><div class="hrd-fv">{{ $this->hp('bank_registered_name') ?? $this->hp('account_holder_name') ?? '—' }}</div></div>
-        <div class="hrd-bc"><div class="hrd-fl">Account No.</div><div class="hrd-fv">@php $acn = $this->hp('bank_account_number'); @endphp{{ $acn ? '···· '.substr($acn,-4) : '—' }}</div></div>
-        <div class="hrd-bc"><div class="hrd-fl">IFSC</div><div class="hrd-fv">{{ $this->hp('bank_ifsc_code','—') }}</div></div>
-        <div class="hrd-bc"><div class="hrd-fl">Penny Drop</div><div class="hrd-fv">{{ hpDate($this->hp('bank_validated_at')) ?? '—' }}</div></div>
-        <div class="hrd-bc"><div class="hrd-fl">Mandate Verified</div><div class="hrd-fv">@if($this->hp('is_bank_mandate_verified'))<span class="pill pill-ok">✓ Yes</span>@else<span class="pill pill-danger">No</span>@endif</div></div>
-        <div class="hrd-bc"><div class="hrd-fl">RazorpayX Contact</div><div class="hrd-fv" style="font-size:12px">{{ $this->hp('razorpayx_contact_id','—') }}</div></div>
-        <div class="hrd-bc"><div class="hrd-fl">Fund Account ID</div><div class="hrd-fv" style="font-size:12px">{{ $this->hp('razorpayx_fund_account_id','—') }}</div></div>
+        <div class="hrd-bc"><div class="hrd-fl">Account Holder</div><div class="hrd-fv">{{ $this->hp('bank_account_holder') ?? '—' }}</div></div>
+        @if($isUpi)
+          <div class="hrd-bc"><div class="hrd-fl">UPI ID</div><div class="hrd-fv">{{ $details['UPI ID'] ?? $this->hp('vpa_masked') ?? '—' }}</div></div>
+        @else
+          <div class="hrd-bc"><div class="hrd-fl">Bank</div><div class="hrd-fv">{{ $this->hp('bank_name') ?? '—' }}</div></div>
+          <div class="hrd-bc"><div class="hrd-fl">Account No.</div><div class="hrd-fv">{{ $details['Account number'] ?? ($this->hp('bank_account_last4') ? '···· '.$this->hp('bank_account_last4') : '—') }}</div></div>
+          <div class="hrd-bc"><div class="hrd-fl">IFSC</div><div class="hrd-fv">{{ $this->hp('bank_ifsc') ?? '—' }}</div></div>
+        @endif
+        <div class="hrd-bc"><div class="hrd-fl">Name at the bank</div><div class="hrd-fv">{{ $this->hp('bank_registered_name') ?? 'Not checked' }}</div></div>
+        <div class="hrd-bc"><div class="hrd-fl">Verified on</div><div class="hrd-fv">{{ hpDate($this->hp('bank_validated_at')) ?? '—' }}</div></div>
       </div>
     </div>
+    @if($this->canSeeBankDetails() && $this->hp('payout_method'))
     <div style="padding:14px 20px;display:flex;gap:10px;flex-wrap:wrap;border-top:1px solid var(--border)">
-      <button class="hrd-btn btn-n btn-sm" onclick="hrdM('Override bank details?','Resets the penny drop status.','Proceed','btn-g')">Override details</button>
-      <button class="hrd-btn btn-g btn-sm" onclick="hrdM('Re-verify bank?','Triggers penny drop (requires live RazorpayX keys).','Re-verify','btn-g')">Re-verify</button>
-      <button class="hrd-btn btn-r btn-sm" onclick="hrdM('Revoke bank verification?','Host cannot receive payouts.','Revoke','btn-r')">Revoke</button>
+      @if(! $this->hp('bank_validated_at'))
+        <button type="button" class="hrd-btn btn-g btn-sm" wire:click="verifyBank"
+                wire:confirm="Have you checked the account holder name matches this host (e.g. a ₹1 transfer from the company bank, or a cancelled cheque)? After this, the host can be paid to this account.">Verify bank details</button>
+      @else
+        <button type="button" class="hrd-btn btn-r btn-sm" wire:click="revokeBank"
+                wire:confirm="Remove the verification? Payouts to this host stop until the account is checked again.">Revoke verification</button>
+      @endif
     </div>
+    @endif
   </div>
   <div class="hrd-card">
-    <div class="hrd-ch">💸 Payout Route</div>
+    <div class="hrd-ch">💸 How this host is paid</div>
     <div class="hrd-fg">
-      <div class="hrd-f"><div class="hrd-fl">RazorpayX Active</div><div class="hrd-fv"><span class="pill pill-danger">No</span></div></div>
-      <div class="hrd-f"><div class="hrd-fl">Payout Method</div><div class="hrd-fv">{{ $this->hp('payout_method','bank_account') }}</div></div>
+      <div class="hrd-f"><div class="hrd-fl">Payout mode</div><div class="hrd-fv">{{ match($driver) { 'manual' => 'Manual: you pay from the company bank', 'razorpay_route' => 'Razorpay Route', default => 'RazorpayX (automatic)' } }}</div></div>
+      <div class="hrd-f"><div class="hrd-fl">Payout Method</div><div class="hrd-fv">{{ $this->hp('payout_method') === 'vpa' ? 'UPI' : ($this->hp('payout_method') ? 'Bank transfer' : '—') }}</div></div>
       <div class="hrd-f"><div class="hrd-fl">Last Updated</div><div class="hrd-fv">{{ $hp ? safeDate($hp,'updated_at') : '—' }}</div></div>
     </div>
-    <div class="hrd-wbar">⚠ RazorpayX is not configured — host payouts will not process until live keys are set in .env.</div>
+    @if($driver === 'manual')
+      <div class="hrd-wbar" style="background:var(--surface2)">When a stay ends, its payout appears in Operations → Payouts as TO_PAY. Transfer from the company bank, then press Mark as paid with the UTR.</div>
+    @elseif($driver === 'razorpayx' && ! config('payments.razorpayx.key_id'))
+      <div class="hrd-wbar">⚠ RazorpayX is not configured — host payouts will not process until live keys are set in .env.</div>
+    @endif
   </div>
 </div>
 
