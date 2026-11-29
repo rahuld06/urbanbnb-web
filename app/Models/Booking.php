@@ -37,6 +37,7 @@ class Booking extends Model
             'guest_service_fee_minor' => 'integer',
             'fee_gst_minor' => 'integer',
             'room_gst_minor' => 'integer',
+            'commission_gst_minor' => 'integer',
             'room_gst_bps' => 'integer',
             'total_price_minor' => 'integer',
             'extra_guest_fee_minor' => 'integer',

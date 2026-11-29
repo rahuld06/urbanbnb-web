@@ -31,6 +31,16 @@ return [
         'brand_color' => '#16C047',
     ],
 
+    /*
+    | Razorpay Route linked accounts for hosts (PAYOUT_DRIVER=razorpay_route).
+    | Category and subcategory describe the host's business to Razorpay; check
+    | the allowed values in Razorpay's "Business category" list for your account.
+    */
+    'route' => [
+        'category' => env('RAZORPAY_ROUTE_CATEGORY', 'housing'),
+        'subcategory' => env('RAZORPAY_ROUTE_SUBCATEGORY', 'space_rental'),
+    ],
+
     'razorpayx' => [
         'base_url' => 'https://api.razorpay.com/v1',
         // RazorpayX may use different API keys from the payment gateway.

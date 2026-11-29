@@ -89,7 +89,8 @@ final class BookingService
                     'security_deposit_minor' => $quote->securityDepositMinor,
                     'cancellation_policy' => $listing->cancellation_policy ?? config('cancellation.default'),
                     'guest_service_fee_minor' => $quote->guestServiceFeeMinor,
-                    'fee_gst_minor' => $quote->feeGstMinor,
+                    'fee_gst_minor' => $quote->guestFeeGstMinor(),
+                    'commission_gst_minor' => $quote->commissionGstMinor,
                     'room_gst_minor' => $quote->roomGstMinor,
                     'room_gst_bps' => $quote->roomGstBps,
                     'total_price_minor' => $quote->totalMinor,
@@ -256,29 +257,46 @@ final class BookingService
             'bps' => $calc['bps'],
             'refund_minor' => $full
                 ? $escrow->gross_amount_minor
-                : $calc['stay_refund_minor'] + self::roomGstShare($escrow, $calc['stay_refund_minor']) + $calc['deposit_refund_minor'],
+                : $calc['stay_refund_minor'] + self::roomGstShare($escrow, $calc['stay_refund_minor'])[0] + $calc['deposit_refund_minor'],
         ];
     }
 
     /**
-     * The stay itself: what the guest paid minus the deposit, our fee and all
-     * GST. Cancellation tiers apply to this; our fee and its GST are not
-     * refunded on a partial cancellation (as before GST existed).
+     * The stay itself (room, extra guests, cleaning): what the guest paid minus
+     * the deposit, our fee and every GST the guest paid. Cancellation tiers
+     * apply to this; our fee and its GST are not refunded on a partial
+     * cancellation (as before GST existed).
+     *
+     * tax_minor also holds GST the guest did not pay on top (commission GST
+     * taken from the host, TCS), and a registered host's room GST sits in the
+     * payout instead of tax_minor, so both are corrected for here.
      */
     private static function stayValue(EscrowTransaction $escrow): int
     {
-        return $escrow->gross_amount_minor - $escrow->deposit_minor - $escrow->guest_service_fee_minor - $escrow->tax_minor;
+        $guestPaidTax = $escrow->tax_minor - $escrow->tcs_minor
+            - ($escrow->commission_gst_payer === 'host' ? $escrow->commission_gst_minor : 0);
+
+        return $escrow->gross_amount_minor - $escrow->deposit_minor - $escrow->guest_service_fee_minor
+            - $guestPaidTax - $escrow->room_gst_to_host_minor;
     }
 
-    /** Room GST goes back in the same proportion as the stay it was charged on. */
-    private static function roomGstShare(EscrowTransaction $escrow, int $stayRefundMinor): int
+    /**
+     * Room GST goes back in the same proportion as the stay it was charged on.
+     *
+     * @return array{0: int, 1: int} [all room GST to hand back, the part that comes from GST UrbanBnB holds]
+     *                               (the rest belongs to a registered host and comes out of their payout)
+     */
+    private static function roomGstShare(EscrowTransaction $escrow, int $stayRefundMinor): array
     {
         $stay = self::stayValue($escrow);
-        if ($escrow->room_gst_minor < 1 || $stay < 1 || $stayRefundMinor < 1) {
-            return 0;
+        $roomGst = $escrow->room_gst_minor + $escrow->room_gst_to_host_minor;
+        if ($roomGst < 1 || $stay < 1 || $stayRefundMinor < 1) {
+            return [0, 0];
         }
+        $share = min($roomGst, intdiv($roomGst * $stayRefundMinor + intdiv($stay, 2), $stay));
+        $held = min($escrow->room_gst_minor, intdiv($escrow->room_gst_minor * $stayRefundMinor + intdiv($stay, 2), $stay));
 
-        return min($escrow->room_gst_minor, intdiv($escrow->room_gst_minor * $stayRefundMinor + intdiv($stay, 2), $stay));
+        return [$share, $held];
     }
 
     /** @return int total paid back to the guest, in paise */
@@ -300,13 +318,14 @@ final class BookingService
 
         // The host always keeps at least ₹1 of a partial refund; a full one is the other branch.
         $stayRefund = min($calc['stay_refund_minor'], max(0, $escrow->payableToHostMinor() - 100));
-        // The matching room GST comes back from the GST collected, never from the host.
-        $gstBack = self::roomGstShare($escrow, $stayRefund);
+        // The matching room GST goes back too: from the GST UrbanBnB holds, or for a
+        // GST-registered host, from the room GST that was going out with their payout.
+        [$gstBack, $gstFromTax] = self::roomGstShare($escrow, $stayRefund);
         $paid = 0;
 
         if ($stayRefund > 0) {
             $this->escrow->refundPartial($escrow, $stayRefund + $gstBack, 'guest_cancelled_partial', $customer,
-                taxPortionMinor: $gstBack);
+                taxPortionMinor: $gstFromTax);
             $paid += $stayRefund + $gstBack;
         }
 

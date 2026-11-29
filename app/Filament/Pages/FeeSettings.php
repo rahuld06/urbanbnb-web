@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Support\Settings;
+use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
@@ -47,6 +48,9 @@ class FeeSettings extends Page implements HasForms
             'guest_service_fee_percent' => $current['guest_service_fee_bps'] / 100,
             'commission_percent' => $current['commission_rate_bps'] / 100,
             'release_delay_hours' => $current['release_delay_hours'],
+            'release_after' => $current['release_after'] === 'check_in' ? 'check_in' : 'check_out',
+            'gst_commission_payer' => $current['gst_commission_payer'] === 'host' ? 'host' : 'guest',
+            'gst_tcs_percent' => ((int) $current['gst_tcs_bps']) / 100,
             'host_response_window_hours' => $current['host_response_window_hours'],
             'manual_review_threshold_rupees' => $current['manual_review_threshold_minor'] / 100,
             'min_listing_photos' => $current['min_listing_photos'],
@@ -86,9 +90,17 @@ class FeeSettings extends Page implements HasForms
                 Section::make('Escrow timings')
                     ->columns(2)
                     ->schema([
+                        Radio::make('release_after')
+                            ->label('Release the host\'s money counting from')
+                            ->options([
+                                'check_out' => 'Check-out (the guest can report a problem until a day after leaving)',
+                                'check_in' => 'Check-in (hosts are paid sooner)',
+                            ])
+                            ->helperText('New bookings only.')
+                            ->required()->columnSpanFull(),
                         TextInput::make('release_delay_hours')
-                            ->label('Hold funds after check-in')
-                            ->helperText('The guest\'s window to raise a problem. 24 is what the site promises.')
+                            ->label('Hold funds for')
+                            ->helperText('After check-out or check-in, as chosen above. The guest\'s window to raise a problem. 24 is what the site promises.')
                             ->numeric()->suffix('hours')->required()->minValue(0)->maxValue(168),
                         TextInput::make('host_response_window_hours')
                             ->label('Host must answer within')
@@ -109,8 +121,8 @@ class FeeSettings extends Page implements HasForms
 
                 Section::make('GST on top of the guest price')
                     ->description('Off: the guest service fee is GST-inclusive, as before. On: GST on our fee and GST on the stay '
-                        .'(collected by UrbanBnB as the e-commerce operator, s.9(5)) are added to what the guest pays. '
-                        .'The host still receives the room price minus commission. Confirm rates with your accountant before turning on.')
+                        .'are added to what the guest pays. '
+                        .'Confirm rates with your accountant before turning on.')
                     ->columns(2)
                     ->schema([
                         Toggle::make('gst_on_top_enabled')
@@ -129,6 +141,18 @@ class FeeSettings extends Page implements HasForms
                         TextInput::make('gst_room_high_percent')
                             ->label('Higher room GST rate (above that)')
                             ->numeric()->suffix('%')->required()->minValue(0)->maxValue(28)->step(0.01),
+                        Radio::make('gst_commission_payer')
+                            ->label('GST on the host commission is paid by')
+                            ->options([
+                                'guest' => 'The guest (added to "GST on platform fees")',
+                                'host' => 'The host (taken from their payout)',
+                            ])
+                            ->required()->columnSpanFull(),
+                        TextInput::make('gst_tcs_percent')
+                            ->label('TCS from GST-registered hosts')
+                            ->helperText('Hosts with a verified GSTIN get the room GST with their payout, less this % of the room price. '
+                                .'Hosts without one: UrbanBnB keeps the room GST and pays it (s.9(5)).')
+                            ->numeric()->suffix('%')->required()->minValue(0)->maxValue(5)->step(0.01),
                     ]),
 
                 Section::make('Host pricing rules')
@@ -166,6 +190,9 @@ class FeeSettings extends Page implements HasForms
         Settings::set('guest_service_fee_bps', (int) round(((float) $data['guest_service_fee_percent']) * 100), $adminId);
         Settings::set('commission_rate_bps', (int) round(((float) $data['commission_percent']) * 100), $adminId);
         Settings::set('release_delay_hours', (int) $data['release_delay_hours'], $adminId);
+        Settings::set('release_after', $data['release_after'] === 'check_in' ? 'check_in' : 'check_out', $adminId);
+        Settings::set('gst_commission_payer', $data['gst_commission_payer'] === 'host' ? 'host' : 'guest', $adminId);
+        Settings::set('gst_tcs_bps', (int) round(((float) $data['gst_tcs_percent']) * 100), $adminId);
         Settings::set('host_response_window_hours', (int) $data['host_response_window_hours'], $adminId);
         Settings::set('manual_review_threshold_minor', (int) round(((float) $data['manual_review_threshold_rupees']) * 100), $adminId);
         Settings::set('min_listing_photos', (int) $data['min_listing_photos'], $adminId);

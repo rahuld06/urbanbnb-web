@@ -55,6 +55,7 @@ final class HostOnboardingTest extends TestCase
             ],
             'id_document' => UploadedFile::fake()->create('aadhaar.pdf', 300, 'application/pdf'),
             'ownership_document' => UploadedFile::fake()->create('electricity-bill.pdf', 200, 'application/pdf'),
+            'legal_name' => 'Dapbiang Lyngdoh', 'business_type' => 'individual', 'pan' => 'abcde1234f', 'gstin' => '',
             'payout_method' => 'bank_account', 'account_holder' => 'Dapbiang Lyngdoh', 'bank_name' => 'State Bank of India',
             'account_number' => '123456789012', 'account_number_confirmation' => '123456789012', 'ifsc' => 'sbin0001234',
             'agree_accuracy' => '1', 'agree_rules' => '1', 'agree_commission' => '1',

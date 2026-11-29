@@ -53,6 +53,8 @@ class HostOnboardingRequest extends FormRequest
             'ifsc' => $this->filled('ifsc') ? strtoupper(trim((string) $this->input('ifsc'))) : null,
             'vpa' => $this->filled('vpa') ? strtolower(trim((string) $this->input('vpa'))) : null,
             'pincode' => preg_replace('/\D/', '', (string) $this->input('pincode')),
+            'pan' => strtoupper(preg_replace('/\s/', '', (string) $this->input('pan'))),
+            'gstin' => $this->filled('gstin') ? strtoupper(preg_replace('/\s/', '', (string) $this->input('gstin'))) : null,
         ]);
     }
 
@@ -99,8 +101,13 @@ class HostOnboardingRequest extends FormRequest
             'id_document' => $doc,
             'ownership_document' => $doc,
 
-            // Step 5 — payouts (same rules as the payout page)
-            'payout_method' => ['required', Rule::in(['bank_account', 'vpa'])],
+            // Step 5 — tax identity and payouts
+            'legal_name' => ['required', 'string', 'min:3', 'max:120'],
+            'business_type' => ['required', Rule::in(['individual', 'proprietorship'])],
+            'pan' => ['required', 'regex:/^[A-Z]{5}\d{4}[A-Z]$/'],
+            'gstin' => ['nullable', 'regex:/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', 'unique:host_profiles,gstin'],
+            // Razorpay Route settles only to bank accounts.
+            'payout_method' => ['required', Rule::in(self::routePayouts() ? ['bank_account'] : ['bank_account', 'vpa'])],
             'account_holder' => ['required', 'string', 'min:3', 'max:120'],
             'bank_name' => ['required_if:payout_method,bank_account', 'nullable', 'string', 'max:100'],
             'account_number' => ['required_if:payout_method,bank_account', 'nullable', 'digits_between:9,18', 'confirmed'],
@@ -128,6 +135,12 @@ class HostOnboardingRequest extends FormRequest
         ];
     }
 
+    /** Payouts go through Razorpay Route, which needs a bank account. */
+    public static function routePayouts(): bool
+    {
+        return config('payments.payout_driver') === \App\Enums\PayoutDriver::RazorpayRoute->value;
+    }
+
     public function attributes(): array
     {
         return [
@@ -140,6 +153,10 @@ class HostOnboardingRequest extends FormRequest
             'account_number' => 'account number',
             'ifsc' => 'IFSC code',
             'vpa' => 'UPI ID',
+            'legal_name' => 'legal name',
+            'business_type' => 'business type',
+            'pan' => 'PAN',
+            'gstin' => 'GSTIN',
             'photos.*' => 'photo',
         ];
     }
@@ -153,6 +170,10 @@ class HostOnboardingRequest extends FormRequest
             'photos.min' => 'Add at least :min photos: bedrooms, bathrooms and the outside.',
             'ifsc.regex' => 'An IFSC code looks like SBIN0001234.',
             'vpa.regex' => 'A UPI ID looks like name@okicici.',
+            'pan.regex' => 'A PAN looks like ABCDE1234F.',
+            'gstin.regex' => 'A GSTIN is 15 characters, like 17ABCDE1234F1Z5.',
+            'gstin.unique' => 'This GSTIN is already registered by another host.',
+            'payout_method.in' => 'Payouts go to a bank account. UPI IDs cannot receive them.',
             'account_number.confirmed' => 'The two account numbers do not match.',
             'agree_accuracy.accepted' => 'Please confirm your details are accurate.',
             'agree_rules.accepted' => 'Please agree to keep your calendar and bookings in order.',

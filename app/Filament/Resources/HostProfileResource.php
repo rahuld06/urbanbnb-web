@@ -94,7 +94,13 @@ class HostProfileResource extends Resource
                 TextEntry::make('user.is_identity_verified')->label('KYC')->formatStateUsing($yesNo)->color($tone),
                 TextEntry::make('user.is_pan_verified')->label('PAN')->formatStateUsing($yesNo)->color($tone),
                 TextEntry::make('user.is_aadhaar_verified')->label('Aadhaar')->formatStateUsing($yesNo)->color($tone),
-                TextEntry::make('gstin')->label('GSTIN')->placeholder('Not provided'),
+                TextEntry::make('legal_name')->label('Legal name')->placeholder('Not given'),
+                TextEntry::make('business_type')->label('Business type')->placeholder('Not given')
+                    ->formatStateUsing(fn (?string $state) => $state === 'proprietorship' ? 'Sole proprietorship' : 'Individual'),
+                TextEntry::make('pan_last4')->label('PAN')->placeholder('Not given')
+                    ->formatStateUsing(fn (?string $state) => $state ? '••••••'.$state : null),
+                TextEntry::make('gstin')->label('GSTIN')->placeholder('Not provided')
+                    ->helperText('Once verified, this host gets the room GST with their payout, less TCS.'),
                 TextEntry::make('is_gstin_verified')->label('GSTIN checked')->formatStateUsing($yesNo)->color($tone),
                 TextEntry::make('is_property_docs_verified')->label('Property documents')->formatStateUsing($yesNo)->color($tone),
             ]),
@@ -109,6 +115,26 @@ class HostProfileResource extends Resource
                     ->helperText('From the ₹1 penny-drop. Should match the account name.'),
                 TextEntry::make('bank_validated_at')->label('Penny drop passed')->dateTime()->placeholder('Not yet'),
             ]),
+
+            Section::make('Razorpay Route account')
+                ->description('Holds this host\'s share of each booking until release. Listings cannot go live until it is activated.')
+                ->visible(fn () => config('payments.payout_driver') === \App\Enums\PayoutDriver::RazorpayRoute->value)
+                ->columns(3)->schema([
+                    TextEntry::make('razorpay_linked_account_id')->label('Linked account')->placeholder('Not opened')->copyable(),
+                    TextEntry::make('razorpay_route_status')->label('Status')->badge()->placeholder('Not requested')
+                        ->formatStateUsing(fn (?string $state) => $state ? str($state)->headline() : null)
+                        ->color(fn (?string $state) => match ($state) {
+                            'activated' => 'success',
+                            'under_review', 'created' => 'warning',
+                            null => 'gray',
+                            default => 'danger',
+                        }),
+                    TextEntry::make('razorpay_route_updated_at')->label('Updated')->since()->placeholder('—'),
+                    TextEntry::make('razorpay_route_note')->label('Razorpay says')->placeholder('—')->columnSpanFull(),
+                    TextEntry::make('route_missing')->label('Still needed before it can be opened')->columnSpanFull()
+                        ->state(fn (HostProfile $record) => implode(', ', \App\Services\Payments\Razorpay\RouteAccountService::missing($record)) ?: 'Nothing')
+                        ->visible(fn (HostProfile $record) => ! $record->razorpay_route_active),
+                ]),
 
             Section::make('Activity')->columns(3)->schema([
                 TextEntry::make('user.listings_count')->label('Listings')
@@ -216,6 +242,32 @@ class HostProfileResource extends Resource
                         'bank_validated_at' => now(),
                         'is_bank_mandate_verified' => true,
                     ])->save()),
+                Action::make('openRoute')
+                    ->label(fn (HostProfile $record) => $record->razorpay_linked_account_id ? 'Retry Route setup' : 'Open Route account')
+                    ->icon('heroicon-o-arrows-right-left')->color('info')
+                    ->requiresConfirmation()
+                    ->modalDescription('Sends this host\'s legal name, PAN and bank account to Razorpay to open their Route linked account.')
+                    ->visible(fn (HostProfile $record) => auth()->user()->canMoveMoney()
+                        && config('payments.payout_driver') === \App\Enums\PayoutDriver::RazorpayRoute->value
+                        && ! $record->razorpay_route_active)
+                    ->action(function (HostProfile $record) {
+                        $result = \App\Services\Payments\Razorpay\RouteAccountService::make()->setUp($record);
+                        \Filament\Notifications\Notification::make()->title($result['message'])
+                            ->{$result['ok'] ? 'success' : 'danger'}()->send();
+                    }),
+                Action::make('refreshRoute')
+                    ->label('Check Route status')
+                    ->icon('heroicon-o-arrow-path')->color('gray')
+                    ->visible(fn (HostProfile $record) => $record->razorpay_route_product_id !== null && ! $record->razorpay_route_active)
+                    ->action(function (HostProfile $record) {
+                        try {
+                            $record = \App\Services\Payments\Razorpay\RouteAccountService::make()->refresh($record);
+                            \Filament\Notifications\Notification::make()
+                                ->title('Route status: '.str((string) $record->razorpay_route_status)->headline())->success()->send();
+                        } catch (\App\Services\Payments\Razorpay\RazorpayException $e) {
+                            \Filament\Notifications\Notification::make()->title('Razorpay: '.$e->getMessage())->danger()->send();
+                        }
+                    }),
                 Action::make('suspend')
                     ->color('danger')->icon('heroicon-o-no-symbol')
                     ->requiresConfirmation()

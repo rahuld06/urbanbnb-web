@@ -13,6 +13,7 @@ use App\Services\Payments\Gateways\RazorpayGateway;
 use App\Services\Payments\Payouts\RazorpayXPayoutGateway;
 use App\Services\Payments\Razorpay\PayoutBeneficiaryService;
 use App\Services\Payments\Razorpay\RazorpayClient;
+use App\Services\Payments\Razorpay\RouteAccountService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Log;
@@ -21,7 +22,8 @@ use Illuminate\Support\Facades\Log;
  * Two endpoints because RazorpayX webhooks are configured (and signed) separately
  * from payment-gateway webhooks.
  *
- *   POST /api/razorpay/webhook     payment.*, refund.*, payment.dispute.*, transfer.*
+ *   POST /api/razorpay/webhook     payment.*, refund.*, payment.dispute.*, transfer.*,
+ *                                  product.route.*, account.* (hosts' Route linked accounts)
  *   POST /api/razorpay/x-webhook   payout.*, fund_account.validation.*
  */
 class RazorpayWebhookController extends Controller
@@ -71,6 +73,8 @@ class RazorpayWebhookController extends Controller
             str_starts_with($event, 'payout.') => $this->onPayout($payload['payout']['entity']),
             str_starts_with($event, 'fund_account.validation.') => PayoutBeneficiaryService::make()
                 ->applyValidation($payload['fund_account.validation']['entity'] ?? $payload['fund_account_validation']['entity'] ?? []),
+            str_starts_with($event, 'product.route.'), str_starts_with($event, 'account.')
+                => RouteAccountService::applyWebhook($event, $payload),
             str_starts_with($event, 'refund.') => Log::channel('escrow')->info("razorpay.{$event}", [
                 'refund' => $payload['refund']['entity']['id'] ?? null,
             ]),

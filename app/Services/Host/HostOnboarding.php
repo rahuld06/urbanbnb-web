@@ -71,6 +71,13 @@ final class HostOnboarding
                 'host_relationship' => $data['host_relationship'],
                 'residence_city' => $data['residence_city'],
                 'residence_state' => $data['residence_state'],
+                'legal_name' => trim((string) $data['legal_name']),
+                'business_type' => $data['business_type'],
+                'pan_encrypted' => $data['pan'],
+                'pan_last4' => substr($data['pan'], -4),
+                // Counts as GST-registered only once an admin verifies it.
+                'gstin' => $data['gstin'] ?? null,
+                'is_gstin_verified' => false,
                 'agreement_name' => trim((string) $data['signature']),
                 'agreement_accepted_at' => now(),
                 'agreement_ip' => $ip,

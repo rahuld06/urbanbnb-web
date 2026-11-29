@@ -27,15 +27,44 @@ final readonly class PriceQuote
         public int $securityDepositMinor = 0,
         /** GST on the guest service fee, added on top (0 while GST-on-top is off). */
         public int $feeGstMinor = 0,
-        /** GST on the stay, collected by UrbanBnB as e-commerce operator (0 while off or below the threshold). */
+        /** GST on the stay, paid by the guest (0 while off or below the threshold). */
         public int $roomGstMinor = 0,
         public int $roomGstBps = 0,
+        /** GST on the host commission. In the guest's total when the guest pays it, else taken from the payout. */
+        public int $commissionGstMinor = 0,
+        /** 'guest' or 'host' */
+        public string $commissionGstPayer = 'guest',
+        /** Host has a verified GSTIN: the room GST is theirs to pay, so it goes out with the payout. */
+        public bool $hostGstRegistered = false,
+        /** TCS (s.52) kept from a GST-registered host's payout. */
+        public int $tcsMinor = 0,
     ) {}
 
-    /** All GST in the total: what the platform collects and pays to the government. */
+    /** Room GST that goes to the host with their payout (registered hosts only). */
+    public function roomGstToHostMinor(): int
+    {
+        return $this->hostGstRegistered ? $this->roomGstMinor : 0;
+    }
+
+    /** Room GST UrbanBnB keeps and pays itself as the e-commerce operator (unregistered hosts). */
+    public function roomGstRetainedMinor(): int
+    {
+        return $this->roomGstMinor - $this->roomGstToHostMinor();
+    }
+
+    /** GST shown to the guest as "GST on platform fees": on our fee, plus the commission GST when the guest pays it. */
+    public function guestFeeGstMinor(): int
+    {
+        return $this->feeGstMinor + ($this->commissionGstPayer === 'guest' ? $this->commissionGstMinor : 0);
+    }
+
+    /**
+     * Everything the platform keeps to pay to the government: GST on our fee and
+     * on the commission, room GST for unregistered hosts, and TCS.
+     */
     public function taxMinor(): int
     {
-        return $this->feeGstMinor + $this->roomGstMinor;
+        return $this->feeGstMinor + $this->commissionGstMinor + $this->roomGstRetainedMinor() + $this->tcsMinor;
     }
 
     /** Guest-facing view. Commission and payout are host-side and never sent to guests. */
@@ -52,10 +81,10 @@ final readonly class PriceQuote
             'extra_guest_fee_minor' => $this->extraGuestFeeMinor,
             'security_deposit_minor' => $this->securityDepositMinor,
             'service_fee_minor' => $this->guestServiceFeeMinor,
-            'fee_gst_minor' => $this->feeGstMinor,
+            'fee_gst_minor' => $this->guestFeeGstMinor(),
             'room_gst_minor' => $this->roomGstMinor,
             'room_gst_rate_bps' => $this->roomGstBps,
-            'gst_minor' => $this->taxMinor(),
+            'gst_minor' => $this->guestFeeGstMinor() + $this->roomGstMinor,
             'total_minor' => $this->totalMinor,
         ];
     }

@@ -42,6 +42,12 @@ final class InvoiceService
         $gstOnTop = $booking->fee_gst_minor > 0 || $booking->room_gst_minor > 0;
         $feeTax = $gstOnTop ? $booking->fee_gst_minor : $this->taxOn($booking->guest_service_fee_minor);
         $feeGstPercent = rtrim(rtrim(number_format(Settings::get('fee_gst_bps') / 100, 2), '0'), '.');
+        // fee_gst_minor already includes the commission GST when the guest pays it; show it on its own line.
+        $commissionGst = $escrow->commission_gst_payer === 'guest' ? (int) $booking->commission_gst_minor : 0;
+        $hostCollectsRoomGst = $escrow->room_gst_to_host_minor > 0;
+        $releaseNote = Settings::text('release_after') === 'check_in'
+            ? 'Released to the host 24 hours after verified check-in.'
+            : 'Released to the host 24 hours after check-out.';
 
         return $this->issue(
             type: InvoiceType::BookingInvoice,
@@ -65,17 +71,22 @@ final class InvoiceService
                 $this->line('Cleaning fee', 1, $booking->cleaning_fee_minor, $booking->cleaning_fee_minor),
                 $this->line($gstOnTop ? 'Marketplace and escrow fee' : 'Marketplace and escrow fee (inclusive of GST where applicable)', 1,
                     $booking->guest_service_fee_minor, $booking->guest_service_fee_minor),
-                ...($booking->fee_gst_minor > 0 ? [$this->line("GST on marketplace fee ({$feeGstPercent}%)", 1,
-                    $booking->fee_gst_minor, $booking->fee_gst_minor)] : []),
+                ...($booking->fee_gst_minor - $commissionGst > 0 ? [$this->line("GST on marketplace fee ({$feeGstPercent}%)", 1,
+                    $booking->fee_gst_minor - $commissionGst, $booking->fee_gst_minor - $commissionGst)] : []),
+                ...($commissionGst > 0 ? [$this->line("GST on host commission ({$feeGstPercent}%)", 1,
+                    $commissionGst, $commissionGst)] : []),
                 ...($booking->room_gst_minor > 0 ? [$this->line(
                     'GST on accommodation ('.rtrim(rtrim(number_format($booking->room_gst_bps / 100, 2), '0'), '.').'%), '
-                        .'collected by UrbanBnB as e-commerce operator under section 9(5), CGST Act', 1,
+                        .($hostCollectsRoomGst
+                            ? 'charged by the GST-registered host'.($booking->host?->hostProfile?->gstin ? ' (GSTIN '.$booking->host->hostProfile->gstin.')' : '')
+                                .' and collected on their behalf; TCS deducted under section 52, CGST Act'
+                            : 'collected by UrbanBnB as e-commerce operator under section 9(5), CGST Act'), 1,
                     $booking->room_gst_minor, $booking->room_gst_minor)] : []),
                 ...($booking->security_deposit_minor > 0 ? [$this->line(
                     'Refundable security deposit (held, not a charge; returned after check-out unless a claim is upheld)',
                     1, $booking->security_deposit_minor, $booking->security_deposit_minor)] : []),
             ],
-            notes: 'Paid in advance and held in escrow. Released to the host 24 hours after verified check-in.',
+            notes: 'Paid in advance and held in escrow. '.$releaseNote,
         );
     }
 

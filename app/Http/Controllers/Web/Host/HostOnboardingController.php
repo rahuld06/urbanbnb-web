@@ -36,6 +36,8 @@ class HostOnboardingController extends Controller
             'minPhotos' => HostOnboardingRequest::MIN_PHOTOS,
             'commissionPercent' => rtrim(rtrim(number_format(Settings::get('commission_rate_bps') / 100, 2), '0'), '.'),
             'payoutHours' => Settings::get('release_delay_hours'),
+            'payoutAfter' => Settings::text('release_after') === 'check_in' ? 'guest check-in' : 'guest check-out',
+            'routeOnly' => HostOnboardingRequest::routePayouts(),
         ]);
     }
 

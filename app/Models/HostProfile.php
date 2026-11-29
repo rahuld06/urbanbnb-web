@@ -15,7 +15,8 @@ class HostProfile extends Model
 {
     protected $fillable = ['display_name', 'bio', 'gstin'];
 
-    protected $hidden = ['razorpayx_contact_id', 'razorpayx_fund_account_id', 'bank_validation_id'];
+    protected $hidden = ['razorpayx_contact_id', 'razorpayx_fund_account_id', 'bank_validation_id',
+        'pan_encrypted', 'bank_account_number_encrypted'];
 
     protected function casts(): array
     {
@@ -34,7 +35,17 @@ class HostProfile extends Model
             'razorpay_route_active' => 'boolean',
             'agreement_accepted_at' => 'datetime',
             'onboarding' => 'array',
+            // Encrypted with APP_KEY; never shown in full anywhere.
+            'pan_encrypted' => 'encrypted',
+            'bank_account_number_encrypted' => 'encrypted',
+            'razorpay_route_updated_at' => 'datetime',
         ];
+    }
+
+    /** Admin-verified GSTIN: the host pays their own room GST and UrbanBnB collects TCS. */
+    public function isGstRegistered(): bool
+    {
+        return filled($this->gstin) && (bool) $this->is_gstin_verified;
     }
 
     public function user(): BelongsTo

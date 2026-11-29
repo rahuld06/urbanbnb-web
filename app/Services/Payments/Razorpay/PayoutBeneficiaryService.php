@@ -119,6 +119,14 @@ final class PayoutBeneficiaryService
             'is_bank_mandate_verified' => $active && $nameMatches,
         ])->save();
 
+        if ($active && $nameMatches && config('payments.payout_driver') === \App\Enums\PayoutDriver::RazorpayRoute->value) {
+            try {
+                RouteAccountService::make()->setUp($profile->refresh());
+            } catch (\Throwable $e) {
+                report($e);   // an admin can retry from the host's page
+            }
+        }
+
         if ($active && ! $nameMatches) {
             Log::channel('escrow')->warning('razorpayx.name_mismatch', [
                 'host_profile' => $profile->id, 'registered' => $registered, 'given' => $profile->bank_account_holder,

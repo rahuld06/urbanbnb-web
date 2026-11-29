@@ -84,7 +84,11 @@ final class EscrowService
                 'deposit_minor' => $quote->securityDepositMinor,
                 'deposit_status' => $quote->securityDepositMinor > 0 ? 'held' : 'none',
                 'tax_minor' => $quote->taxMinor(),
-                'room_gst_minor' => $quote->roomGstMinor,
+                'room_gst_minor' => $quote->roomGstRetainedMinor(),
+                'room_gst_to_host_minor' => $quote->roomGstToHostMinor(),
+                'commission_gst_minor' => $quote->commissionGstMinor,
+                'commission_gst_payer' => $quote->commissionGstPayer,
+                'tcs_minor' => $quote->tcsMinor,
                 'commission_rate_bps' => $quote->commissionRateBps,
                 'platform_commission_minor' => $quote->platformCommissionMinor,
                 'host_payout_minor' => $quote->hostPayoutMinor,
@@ -182,9 +186,9 @@ final class EscrowService
                 gatewayObjectId: $paymentId, apply: [
                     'gateway_payment_id' => $paymentId,
                     'held_at' => now(),
-                    // Fallback clock: scheduled arrival + 24h. A QR check-in resets it.
-                    'release_eligible_at' => $booking->scheduled_arrival_at
-                        ?->copy()->addHours(Settings::get('release_delay_hours')),
+                    // Check-out + delay by default; with release_after=check_in, scheduled
+                    // arrival + delay, which a QR check-in then resets.
+                    'release_eligible_at' => self::releaseDueAt($booking),
                 ]);
 
             $booking->forceFill(['status' => BookingStatus::Confirmed, 'approved_at' => now()])->save();
@@ -240,7 +244,7 @@ final class EscrowService
             ])->save();
 
             $e->forceFill([
-                'release_eligible_at' => $arrivedAt->copy()->addHours(Settings::get('release_delay_hours')),
+                'release_eligible_at' => self::releaseDueAt($booking, $arrivedAt),
             ])->save();
 
             $this->ledger->record($e, 'guest_checked_in', $e->status, $e->status, actor: $actor,
@@ -570,6 +574,30 @@ final class EscrowService
      * for the host: the guest never arrives, so nothing else would ever start
      * the 24-hour countdown.
      */
+    /**
+     * When the host's money may be released. Counted from the listing's check-out
+     * time on the check-out day (release_after = check_out, the default), or from
+     * arrival (release_after = check_in: the verified check-in, else the scheduled one).
+     */
+    public static function releaseDueAt(Booking $booking, ?\DateTimeInterface $arrivedAt = null): ?\Carbon\CarbonInterface
+    {
+        $delay = (int) Settings::get('release_delay_hours');
+
+        if (Settings::text('release_after') !== 'check_in') {
+            $listing = $booking->listing;
+            $departure = \Carbon\CarbonImmutable::parse(
+                $booking->check_out_date->toDateString().' '.substr((string) ($listing?->check_out_time ?? '11:00'), 0, 5),
+                $listing?->timezone ?: config('app.timezone'),
+            )->utc();
+
+            return $departure->addHours($delay);
+        }
+
+        $from = $arrivedAt ?? $booking->scheduled_arrival_at;
+
+        return $from ? \Carbon\CarbonImmutable::instance($from)->addHours($delay) : null;
+    }
+
     public function scheduleRelease(EscrowTransaction $escrow, \DateTimeInterface $at, string $note): EscrowTransaction
     {
         return $this->mutate($escrow, function (EscrowTransaction $e) use ($at, $note) {

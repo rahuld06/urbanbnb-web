@@ -25,6 +25,7 @@ final class Settings
         'guest_service_fee_bps' => ['escrow.guest_service_fee_bps', 'int'],
         'commission_rate_bps' => ['escrow.commission_rate_bps', 'int'],
         'release_delay_hours' => ['escrow.release_delay_hours', 'int'],
+        'release_after' => ['escrow.release_after', 'string'],
         'host_response_window_hours' => ['escrow.host_response_window_hours', 'int'],
         'manual_review_threshold_minor' => ['escrow.manual_review_threshold_minor', 'int'],
         'min_listing_photos' => ['listings.min_photos', 'int'],
@@ -36,6 +37,8 @@ final class Settings
         'gst_room_mid_upto_minor' => ['escrow.gst.room_mid_upto_minor', 'int'],
         'gst_room_mid_bps' => ['escrow.gst.room_mid_bps', 'int'],
         'gst_room_high_bps' => ['escrow.gst.room_high_bps', 'int'],
+        'gst_commission_payer' => ['escrow.gst.commission_payer', 'string'],
+        'gst_tcs_bps' => ['escrow.gst.tcs_bps', 'int'],
 
         // Dynamic pricing. Disabled by default: the host's own price is used
         // until somebody deliberately turns the engine on.

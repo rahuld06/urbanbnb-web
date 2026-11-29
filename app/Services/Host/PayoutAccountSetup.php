@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Host;
 
+use App\Enums\PayoutDriver;
 use App\Models\HostProfile;
 use App\Services\Payments\Razorpay\PayoutBeneficiaryService;
 use App\Services\Payments\Razorpay\RazorpayException;
@@ -14,7 +15,11 @@ use App\Services\Payments\Razorpay\RazorpayException;
  *
  * With RazorpayX configured, the account is registered as a fund account and
  * verified with a ₹1 test credit. Without it (testing), only masked details are
- * kept and an admin verifies them. Full account numbers are never stored here.
+ * kept and an admin verifies them.
+ *
+ * The full account number is stored (encrypted with APP_KEY) only when payouts
+ * go through Razorpay Route, which needs it to open the host's linked account
+ * after the ₹1 check. With RazorpayX payouts it is never stored.
  */
 final class PayoutAccountSetup
 {
@@ -24,6 +29,12 @@ final class PayoutAccountSetup
      */
     public function save(HostProfile $profile, array $data): array
     {
+        $profile->forceFill([
+            'bank_account_number_encrypted' => $data['method'] === 'bank_account'
+                && config('payments.payout_driver') === PayoutDriver::RazorpayRoute->value
+                ? (string) $data['account_number'] : null,
+        ])->save();
+
         if (! config('payments.razorpayx.key_id')) {
             $profile->forceFill([
                 'payout_method' => $data['method'],

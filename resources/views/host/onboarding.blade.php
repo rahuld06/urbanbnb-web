@@ -17,6 +17,8 @@
         'description' => old('description', ''), 'amenities' => old('amenities', []),
         'nightly_rate' => old('nightly_rate', ''), 'check_in_time' => old('check_in_time', '14:00'),
         'check_out_time' => old('check_out_time', '11:00'), 'house_rules' => old('house_rules', ''),
+        'legal_name' => old('legal_name', $user->name ?? ''), 'business_type' => old('business_type', 'individual'),
+        'pan' => old('pan', ''), 'gstin' => old('gstin', ''),
         'payout_method' => old('payout_method', 'bank_account'), 'account_holder' => old('account_holder', ''),
         'bank_name' => old('bank_name', ''), 'ifsc' => old('ifsc', ''), 'vpa' => old('vpa', ''),
         'agree_accuracy' => (bool) old('agree_accuracy'), 'agree_rules' => (bool) old('agree_rules'),
@@ -332,10 +334,37 @@
         <section x-show="step === 5" aria-labelledby="s5">
             <h2 id="s5" class="text-lg font-bold text-ink">Automated payout details</h2>
             <p class="mt-1 rounded-xl bg-forest-wash px-4 py-3 text-sm text-forest">
-                Payouts are released automatically {{ $payoutHours }} hours after guest check-in, through RazorpayX. We verify the account with a ₹1 test credit.
+                Payouts are released automatically {{ $payoutHours }} hours after {{ $payoutAfter }}. We verify the bank account with a ₹1 test credit.
             </p>
 
-            <fieldset class="mt-5">
+            <div class="mt-5 grid gap-4 sm:grid-cols-2">
+                <label class="sm:col-span-2">
+                    <span class="label">Legal name (as on PAN) <span class="text-red-600">*</span></span>
+                    <input name="legal_name" x-model.trim="f.legal_name" autocomplete="name" class="field" :aria-invalid="!!err.legal_name">
+                    <span class="mt-1 block text-xs text-red-700" x-text="err.legal_name"></span>
+                </label>
+                <label>
+                    <span class="label">Business type <span class="text-red-600">*</span></span>
+                    <select name="business_type" x-model="f.business_type" class="field">
+                        <option value="individual">Individual</option>
+                        <option value="proprietorship">Sole proprietorship</option>
+                    </select>
+                    <span class="mt-1 block text-xs text-red-700" x-text="err.business_type"></span>
+                </label>
+                <label>
+                    <span class="label">PAN <span class="text-red-600">*</span></span>
+                    <input name="pan" x-model.trim="f.pan" maxlength="10" placeholder="ABCDE1234F" autocomplete="off" class="field num uppercase" :aria-invalid="!!err.pan">
+                    <span class="mt-1 block text-xs text-red-700" x-text="err.pan"></span>
+                </label>
+                <label class="sm:col-span-2">
+                    <span class="label">GSTIN <span class="text-xs font-normal text-muted">(only if you are GST-registered)</span></span>
+                    <input name="gstin" x-model.trim="f.gstin" maxlength="15" placeholder="17ABCDE1234F1Z5" autocomplete="off" class="field num uppercase" :aria-invalid="!!err.gstin">
+                    <span class="mt-1 block text-xs text-muted">With a verified GSTIN you receive the room GST with your payout and file it yourself (0.5% TCS is deducted). Without one, UrbanBnB pays the room GST for you.</span>
+                    <span class="block text-xs text-red-700" x-text="err.gstin"></span>
+                </label>
+            </div>
+
+            <fieldset class="mt-5" @if ($routeOnly) hidden @endif>
                 <legend class="label">Preferred payout method <span class="text-red-600">*</span></legend>
                 <div class="mt-2 grid gap-2 sm:grid-cols-2">
                     <label class="flex cursor-pointer items-center gap-2 rounded-xl border border-line px-3 py-3 text-sm font-semibold"
@@ -461,6 +490,7 @@ document.addEventListener('alpine:init', () => {
         pincode: 2, maps_url: 2, latitude: 2, longitude: 2, bedrooms: 2, bathrooms: 2, max_guests: 2,
         description: 3, amenities: 3, nightly_rate: 3, check_in_time: 3, check_out_time: 3, house_rules: 3, photos: 3,
         id_document: 4, ownership_document: 4,
+        legal_name: 5, business_type: 5, pan: 5, gstin: 5,
         payout_method: 5, account_holder: 5, bank_name: 5, account_number: 5, account_number_confirmation: 5, ifsc: 5, vpa: 5,
         agree_accuracy: 6, agree_rules: 6, agree_commission: 6, signature: 6,
     };
@@ -541,6 +571,9 @@ document.addEventListener('alpine:init', () => {
                 if (!this.docs.ownership_document) e.ownership_document = 'Upload ownership or authorisation proof.';
             }
             if (step === 5) {
+                if (String(f.legal_name).trim().length < 3) e.legal_name = 'Enter your legal name as on your PAN.';
+                if (!/^[A-Za-z]{5}\d{4}[A-Za-z]$/.test(f.pan)) e.pan = 'A PAN looks like ABCDE1234F.';
+                if (f.gstin && !/^\d{2}[A-Za-z]{5}\d{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z]$/.test(f.gstin)) e.gstin = 'A GSTIN is 15 characters, like 17ABCDE1234F1Z5.';
                 if (String(f.account_holder).trim().length < 3) e.account_holder = 'Enter the account holder name.';
                 if (f.payout_method === 'bank_account') {
                     need('bank_name', 'Enter the bank name.');

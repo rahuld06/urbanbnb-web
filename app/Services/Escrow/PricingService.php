@@ -15,10 +15,21 @@ use InvalidArgumentException;
  *   base          = nightly × nights + extra-guest fee + cleaning
  *   guest fee     = base × guest_fee_bps
  *   deposit       = the listing's security deposit, held apart from everything else
- *   tax           = fee GST + room GST               ← only while GST-on-top is enabled
- *   total (gross) = base + guest fee + tax + deposit ← charged to the guest
  *   commission    = base × commission_bps            ← kept by the platform at payout
- *   host payout   = base − commission                ← transferred to the host
+ *
+ * While GST-on-top is enabled (all zero otherwise):
+ *   fee GST        = guest fee × fee_gst_bps                  ← guest pays
+ *   commission GST = commission × fee_gst_bps                 ← guest or host pays (setting)
+ *   room GST       = base × slab rate by per-night value      ← guest pays
+ *   TCS            = base × tcs_bps, only for a host with a verified GSTIN
+ *
+ *   total (gross) = base + guest fee + fee GST + room GST + deposit
+ *                   (+ commission GST when the guest pays it)
+ *   host payout   = base − commission
+ *                   (− commission GST when the host pays it)
+ *                   (+ room GST − TCS when the host is GST-registered)
+ *   tax           = fee GST + commission GST + TCS
+ *                   (+ room GST when the host is not GST-registered: UrbanBnB pays it, s.9(5))
  *
  * Invariant: gross = guest fee + commission + host payout + deposit + tax
  * (also a DB CHECK constraint). The deposit never earns fees, commission or GST.
@@ -67,14 +78,21 @@ final class PricingService
         $commissionBps = Settings::get('commission_rate_bps');
         $commission = self::bps($base, $commissionBps);
 
-        // GST on top (off until confirmed): on our fee, and on the stay by its per-night value.
-        // Neither touches the host: payout stays base − commission.
-        [$feeGst, $roomGst, $roomGstBps] = [0, 0, 0];
+        // GST on top (off until confirmed). See the class comment for who pays what.
+        [$feeGst, $roomGst, $roomGstBps, $commissionGst, $tcs] = [0, 0, 0, 0, 0];
+        $payer = Settings::text('gst_commission_payer') === 'host' ? 'host' : 'guest';
+        $registered = false;
         if (Settings::get('gst_on_top_enabled')) {
             $feeGst = self::bps($guestFee, Settings::get('fee_gst_bps'));
+            $commissionGst = self::bps($commission, Settings::get('fee_gst_bps'));
             $roomGstBps = self::roomGstBps(intdiv($base, $nights));
             $roomGst = self::bps($base, $roomGstBps);
+            $registered = self::hostGstRegistered($listing);
+            $tcs = $registered ? self::bps($base, Settings::get('gst_tcs_bps')) : 0;
         }
+        $payout = $base - $commission
+            - ($payer === 'host' ? $commissionGst : 0)
+            + ($registered ? $roomGst - $tcs : 0);
 
         return new PriceQuote(
             currency: $listing->currency,
@@ -83,10 +101,10 @@ final class PricingService
             subtotalMinor: $subtotal,
             cleaningFeeMinor: $cleaning,
             guestServiceFeeMinor: $guestFee,
-            totalMinor: $base + $guestFee + $feeGst + $roomGst + $deposit,
+            totalMinor: $base + $guestFee + $feeGst + $roomGst + $deposit + ($payer === 'guest' ? $commissionGst : 0),
             commissionRateBps: $commissionBps,
             platformCommissionMinor: $commission,
-            hostPayoutMinor: $base - $commission,
+            hostPayoutMinor: $payout,
             adjustments: $pricing['applied'],
             extraGuestFeeMinor: $extraFee,
             extraGuests: $extraGuests,
@@ -94,7 +112,19 @@ final class PricingService
             feeGstMinor: $feeGst,
             roomGstMinor: $roomGst,
             roomGstBps: $roomGstBps,
+            commissionGstMinor: $commissionGst,
+            commissionGstPayer: $payer,
+            hostGstRegistered: $registered,
+            tcsMinor: $tcs,
         );
+    }
+
+    /** A host counts as GST-registered only once an admin has verified their GSTIN. */
+    public static function hostGstRegistered(Listing $listing): bool
+    {
+        $profile = $listing->host?->hostProfile;
+
+        return (bool) $profile?->isGstRegistered();
     }
 
     /**
@@ -105,9 +135,13 @@ final class PricingService
     {
         $base = $nightlyMinor * $nights + $cleaningMinor;
         $fee = self::bps($base, Settings::get('guest_service_fee_bps'));
-        $gst = Settings::get('gst_on_top_enabled')
-            ? self::bps($fee, Settings::get('fee_gst_bps')) + self::bps($base, self::roomGstBps(intdiv($base, max(1, $nights))))
-            : 0;
+        $gst = 0;
+        if (Settings::get('gst_on_top_enabled')) {
+            $gst = self::bps($fee, Settings::get('fee_gst_bps')) + self::bps($base, self::roomGstBps(intdiv($base, max(1, $nights))));
+            if (Settings::text('gst_commission_payer') !== 'host') {
+                $gst += self::bps(self::bps($base, Settings::get('commission_rate_bps')), Settings::get('fee_gst_bps'));
+            }
+        }
 
         return $base + $fee + $gst;
     }
