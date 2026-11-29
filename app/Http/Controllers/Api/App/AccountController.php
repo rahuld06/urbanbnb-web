@@ -74,7 +74,7 @@ class AccountController extends Controller
 
         $user = $request->user();
         $current = $user->currentAccessToken();
-        $user->forceFill(['password' => Hash::make((string) $request->string('password'))])->save();
+        $user->forceFill(['password' => Hash::make((string) $request->string('password')), 'password_set_at' => now()])->save();
         // Sign out every other device; keep this one.
         $user->tokens()->where('id', '!=', $current->id)->delete();
 
@@ -84,13 +84,14 @@ class AccountController extends Controller
     public function setPassword(Request $request): JsonResponse
     {
         $user = $request->user();
-        abort_if(!is_null($user->password), 422, 'You already have a password. Use change password instead.');
+        // Google and phone sign-ups get a random password nobody knows; they may choose their own once.
+        abort_if($user->password_set_at !== null, 422, 'You already have a password. Use change password instead.');
 
         $request->validate([
             'password' => ['required', 'confirmed', PasswordRule::min(10)->mixedCase()->numbers()],
         ]);
 
-        $user->forceFill(['password' => Hash::make((string) $request->string('password'))])->save();
+        $user->forceFill(['password' => Hash::make((string) $request->string('password')), 'password_set_at' => now()])->save();
 
         return response()->json(['message' => 'Password set. You can now sign in with email and password.']);
     }
@@ -209,7 +210,7 @@ class AccountController extends Controller
             'email' => $user->email,
             'email_verified' => $user->hasVerifiedEmail(),
             'needs_email' => str_ends_with((string) $user->email, '@users.urbanbnb.invalid'),
-            'has_password' => !is_null($user->password),
+            'has_password' => $user->password_set_at !== null,
             'phone' => $user->phone,
             'avatar_url' => $user->avatarUrl(),
             'date_of_birth' => $user->date_of_birth?->toDateString(),

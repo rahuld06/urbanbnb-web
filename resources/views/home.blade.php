@@ -214,7 +214,7 @@
 
 <div class="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     @forelse ($listings as $listing)
-        @php($total = $nights ? \App\Services\Escrow\PricingService::estimateTotal($listing->nightly_price_minor, $nights, $listing->cleaning_fee_minor) : null)
+        @php $total = $nights ? \App\Services\Escrow\PricingService::estimateTotal($listing->nightly_price_minor, $nights, $listing->cleaning_fee_minor) : null; @endphp
         <a href="{{ route('stays.show', $listing) }}" class="stay-card group block">
             <div class="card-img relative aspect-square">
                 {{-- Swipeable strip of this listing's real photos --}}

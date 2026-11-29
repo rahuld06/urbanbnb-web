@@ -1,18 +1,6 @@
 <x-filament::page>
 @php
     $hp = $hostProfile;
-    $kycItems = [
-        ['name'=>'Government ID (KYC)', 'field'=>'is_identity_verified', 'date_field'=>'identity_verified_at'],
-        ['name'=>'PAN Card',             'field'=>'is_pan_verified',      'date_field'=>'pan_verified_at'],
-        ['name'=>'Aadhaar',              'field'=>'is_aadhaar_verified',  'date_field'=>'aadhaar_verified_at'],
-        ['name'=>'Property Docs / NOC',  'field'=>'is_property_verified', 'date_field'=>'property_verified_at'],
-        ['name'=>'GSTIN',                'field'=>'is_gstin_verified',    'date_field'=>null, 'optional'=>true],
-    ];
-    $verifiedCount = 0;
-    foreach($kycItems as $item) {
-        if(empty($item['optional']) && $this->hp($item['field'])) $verifiedCount++;
-    }
-    $totalRequired = 4;
     // Guarded: the view can render more than once in one PHP process.
     if (! function_exists('hpDate')) {
     function hpDate($val) {
@@ -196,9 +184,17 @@
 
 {{-- ACTIONS --}}
 <div class="hrd-actions">
-  <button class="hrd-btn btn-g" onclick="hrdM('Approve host?','Mark {{ addslashes($host->name ?? '') }} as verified and allow bookings.','Approve','btn-g')">✓ Approve Host</button>
-  <button class="hrd-btn btn-r" onclick="hrdM('Reject host?','Host will be notified and listings unpublished.','Reject','btn-r')">✕ Reject</button>
-  <button class="hrd-btn btn-n" onclick="hrdM('Request more info?','Email will be sent to {{ $host->email }}.','Send request','btn-g')">Request Info</button>
+  @if($this->canModerate() && $this->hp('status') && $this->hp('status')->value !== 'approved')
+    <button type="button" class="hrd-btn btn-g" wire:click="approveHost"
+            wire:confirm="Approve {{ $host->name ?? 'this host' }}? They can then publish stays and receive payouts.">✓ Approve Host</button>
+  @endif
+  @if($this->canModerate() && $this->hp('status') && $this->hp('status')->value === 'pending_review')
+    <input type="text" wire:model="rejectReason" class="hrd-ta" style="min-height:0;max-width:320px;padding:8px 10px" placeholder="Reason, if rejecting (the host sees this)">
+    <button type="button" class="hrd-btn btn-r" wire:click="rejectHost"
+            wire:confirm="Reject this application? The host is told the reason you wrote.">✕ Reject</button>
+  @endif
+  @error('rejectReason') <span style="color:var(--danger);font-size:12px">{{ $message }}</span> @enderror
+  <a class="hrd-btn btn-n" href="{{ \App\Filament\Resources\VerificationDocumentResource::getUrl() }}">Verification Queue</a>
   <a class="hrd-btn btn-n" href="/admin/host-review-dashboard?host_id={{ $host->id }}">↻ Refresh</a>
 </div>
 
@@ -236,57 +232,53 @@
     <div class="hrd-ch">🔒 Admin Notes <span style="font-size:11px;color:var(--muted);font-weight:400">Internal only</span></div>
     <div class="hrd-nw">
       <div class="hrd-nl">Not visible to host</div>
-      <textarea class="hrd-ta" placeholder="Add an internal note…"></textarea>
-      <div style="margin-top:8px"><button class="hrd-btn btn-n btn-sm" onclick="hrdT('Note saved')">Save note</button></div>
+      <textarea class="hrd-ta" wire:model="note" placeholder="Add an internal note…"></textarea>
+      @error('note') <div style="color:var(--danger);font-size:12px">{{ $message }}</div> @enderror
+      <div style="margin-top:8px"><button type="button" class="hrd-btn btn-n btn-sm" wire:click="saveNote">Save note</button></div>
+      @foreach($this->notes() as $n)
+        <div style="margin-top:10px;font-size:13px;border-top:1px solid var(--border);padding-top:8px">
+          <div style="color:var(--muted);font-size:11px">{{ $n->actor?->name ?? 'Admin' }} · {{ $n->created_at?->format('d M Y H:i') }}</div>
+          <div>{{ $n->reason }}</div>
+        </div>
+      @endforeach
     </div>
   </div>
 </div>
 
 {{-- KYC --}}
 <div class="hrd-panel" id="hrd-kyc">
+  @php
+    $rows = $this->kycRows();
+    $required = collect($rows)->where('state', '!=', 'optional')->reject(fn ($r) => $r['name'] === 'GSTIN certificate');
+    $done = $required->where('state', 'approved')->count();
+  @endphp
   <div class="hrd-card">
-    <div class="hrd-ch">🪪 Identity Verification <span class="pill {{ $verifiedCount===$totalRequired ? 'pill-ok':'pill-warn' }}">{{ $verifiedCount }} of {{ $totalRequired }}</span></div>
-    @foreach($kycItems as $item)
-    @php
-      $ver = (bool)$this->hp($item['field']);
-      $dv  = $item['date_field'] ? hpDate($this->hp($item['date_field'])) : null;
-      $opt = !empty($item['optional']);
-    @endphp
-    <div class="hrd-kyc">
-      <div class="hrd-kyc-ic" style="background:{{ $opt ? 'var(--surface2)':($ver ? 'var(--ok-lt)':'var(--danger-lt)') }};color:{{ $opt ? 'var(--muted)':($ver ? 'var(--ok)':'var(--danger)') }}">
-        {{ $opt ? '✦' : ($ver ? '✓' : '✕') }}
+    <div class="hrd-ch">🪪 Identity Verification <span class="pill {{ $done === $required->count() ? 'pill-ok':'pill-warn' }}">{{ $done }} of {{ $required->count() }}</span></div>
+    @foreach($rows as $row)
+      @php
+        [$pill, $text] = match ($row['state']) {
+          'approved' => ['pill-ok', 'Verified'],
+          'pending' => ['pill-pending', 'Waiting for review'],
+          'rejected' => ['pill-danger', 'Rejected: host must upload again'],
+          'optional' => ['pill-muted', 'Optional, not provided'],
+          default => ['pill-danger', 'Not uploaded'],
+        };
+      @endphp
+      <div class="hrd-kyc">
+        <div class="hrd-kyc-info">
+          <div class="hrd-kyc-n">{{ $row['name'] }}</div>
+          <div class="hrd-kyc-d">{{ $text }}{{ $row['date'] ? ' · '.$row['date'] : '' }}</div>
+        </div>
+        <div class="hrd-kyc-a"><span class="pill {{ $pill }}">{{ $text }}</span></div>
       </div>
-      <div class="hrd-kyc-info">
-        <div class="hrd-kyc-n">{{ $item['name'] }}</div>
-        <div class="hrd-kyc-d">{{ $opt ? 'Optional' : ($ver ? 'Verified'.($dv ? ' · '.$dv : '') : 'Not submitted') }}</div>
-      </div>
-      <div class="hrd-kyc-a">
-        @if($opt) <span class="pill pill-muted">Optional</span>
-        @elseif($ver)
-          <span class="pill pill-ok">✓ Verified</span>
-          <button class="hrd-btn btn-r btn-sm" onclick="hrdM('Revoke {{ $item['name'] }}?','Verification reset. Host must re-submit.','Revoke','btn-r')">Revoke</button>
-        @else
-          <span class="pill pill-danger">Not verified</span>
-          <button class="hrd-btn btn-n btn-sm" onclick="hrdT('Request sent')">Request</button>
-          <button class="hrd-btn btn-g btn-sm" onclick="hrdM('Mark {{ $item['name'] }} verified?','Add override reason below.','Confirm','btn-g')">Mark verified</button>
-        @endif
-      </div>
-    </div>
     @endforeach
-  </div>
-  <div class="hrd-card">
-    <div class="hrd-ch">⚠ Manual Override</div>
-    <div class="hrd-nw">
-      <div class="hrd-nl">Override reason (required)</div>
-      <textarea class="hrd-ta" placeholder="e.g. Physical documents verified in-person…" style="min-height:56px"></textarea>
-      <div style="margin-top:8px;display:flex;gap:8px">
-        <button class="hrd-btn btn-g btn-sm" onclick="hrdM('Approve all KYC?','All items will be marked verified.','Approve all','btn-g')">Approve all KYC</button>
-        <button class="hrd-btn btn-n btn-sm" onclick="hrdT('Document request sent')">Send document request</button>
-      </div>
+    <div style="padding:14px 20px;border-top:1px solid var(--border);font-size:13px">
+      Documents are opened, approved or rejected in the
+      <a href="{{ \App\Filament\Resources\VerificationDocumentResource::getUrl() }}" style="color:var(--accent);font-weight:600">Verification Queue</a>.
+      Approve Host becomes possible once photo ID, PAN and property proof are verified.
     </div>
   </div>
 </div>
-
 {{-- BANK --}}
 <div class="hrd-panel" id="hrd-bank">
   <div class="hrd-card">
@@ -361,8 +353,9 @@
         <div class="hrd-lm">{{ $l['city'] ?? '' }}{{ isset($l['max_guests']) ? ' · '.$l['max_guests'].' guests' : '' }}</div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-shrink:0">
-        <span class="pill {{ ($l['status'] ?? '') === 'live' ? 'pill-ok':'pill-warn' }}">{{ ucfirst($l['status'] ?? 'draft') }}</span>
-        @if(isset($l['price_per_night'])) <span style="font-weight:700">₹{{ number_format($l['price_per_night']) }}/night</span> @endif
+        <span class="pill {{ ($l['status'] ?? '') === 'approved' ? 'pill-ok':'pill-warn' }}">{{ str_replace('_', ' ', ucfirst($l['status'] ?? 'draft')) }}</span>
+        @if(isset($l['nightly_price_minor'])) <span style="font-weight:700">₹{{ number_format($l['nightly_price_minor'] / 100) }}/night</span> @endif
+        <a class="hrd-btn btn-n btn-sm" href="{{ \App\Filament\Resources\ListingModerationResource::getUrl('view', ['record' => $l['public_id']]) }}">Open</a>
       </div>
     </div>
     @empty

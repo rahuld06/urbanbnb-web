@@ -43,6 +43,24 @@ class Listing extends Model
         return 'public_id';
     }
 
+    /** Every stay gets the secret for its calendar export link (calendar/{token}.ics). */
+    protected static function booted(): void
+    {
+        static::creating(function (Listing $listing) {
+            $listing->ical_token ??= \Illuminate\Support\Str::random(40);
+        });
+    }
+
+    /** The token, created on first use for stays saved before it was set automatically. */
+    public function icalToken(): string
+    {
+        if (! $this->ical_token) {
+            $this->forceFill(['ical_token' => \Illuminate\Support\Str::random(40)])->saveQuietly();
+        }
+
+        return $this->ical_token;
+    }
+
     protected function casts(): array
     {
         return [

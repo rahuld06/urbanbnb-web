@@ -68,7 +68,8 @@ Route::get('/.well-known/assetlinks.json', [\App\Http\Controllers\Web\AppManifes
 Route::middleware('signed')->prefix('signed')->name('signed.')->group(function () {
     Route::get('/trips/{booking}/sheet', [\App\Http\Controllers\Web\SignedDocumentController::class, 'tripSheet'])->name('trip-sheet');
     Route::get('/trips/{booking}/calendar.ics', [\App\Http\Controllers\Web\SignedDocumentController::class, 'tripCalendar'])->name('trip-calendar');
-    Route::get('/documents/{invoice}', [\App\Http\Controllers\Web\SignedDocumentController::class, 'invoice'])->name('invoice');
+    Route::get('/documents/{invoice}', [\App\Http\Controllers\Web\SignedDocumentController::class, 'invoice'])->name('invoice')
+        ->where('invoice', '.+');   // invoice numbers contain slashes: INV/2026-27/000001
 });
 
 /*
@@ -118,7 +119,8 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/checkout/{booking}/verify', [CheckoutController::class, 'verify'])->name('checkout.verify');
     Route::get('/checkout/{booking}/done', [CheckoutController::class, 'done'])->name('checkout.done');
 
-    Route::get('/documents/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show');
+    Route::get('/documents/{invoice}', [InvoiceController::class, 'show'])->name('invoices.show')
+        ->where('invoice', '.+');   // invoice numbers contain slashes
 
     // Support tickets
     Route::get('/support/tickets', [TicketController::class, 'index'])->name('tickets');

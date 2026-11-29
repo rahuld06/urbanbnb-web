@@ -14,7 +14,7 @@
 
 <div class="mt-7 space-y-5">
     @forelse ($trips as $trip)
-        @php($escrow = $trip->escrowTransaction)
+        @php $escrow = $trip->escrowTransaction; @endphp
         <article class="card overflow-hidden">
             <div class="flex flex-wrap gap-6 p-5 sm:p-6">
                 <div class="h-24 w-32 shrink-0 overflow-hidden rounded-xl border border-line">

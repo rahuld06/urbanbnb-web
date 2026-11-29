@@ -76,6 +76,8 @@ Route::prefix('v1')->name('api.')->group(function () {
         Route::patch('account', [AccountController::class, 'update'])->name('account.update');
         Route::post('account/avatar', [AccountController::class, 'avatar'])->name('account.avatar');
         Route::post('account/password', [AccountController::class, 'password'])->middleware('throttle:6,1')->name('account.password');
+        // For accounts made with Google or phone sign-in, which have no password yet.
+        Route::post('account/set-password', [AccountController::class, 'setPassword'])->middleware('throttle:6,1')->name('account.set-password');
         Route::post('account/notifications', [AccountController::class, 'notifications'])->name('account.notifications');
         Route::post('account/verify-email', [AccountController::class, 'sendVerification'])->middleware('throttle:4,10')->name('account.verify-email');
         Route::post('account/deactivate', [AccountController::class, 'deactivate'])->middleware('throttle:3,10')->name('account.deactivate');

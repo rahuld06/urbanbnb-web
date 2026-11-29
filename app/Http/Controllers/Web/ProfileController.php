@@ -80,7 +80,7 @@ class ProfileController extends Controller
             'current_password.current_password' => 'That is not your current password.',
         ]);
 
-        $request->user()->forceFill(['password' => Hash::make($request->string('password'))])->save();
+        $request->user()->forceFill(['password' => Hash::make($request->string('password')), 'password_set_at' => now()])->save();
 
         // Every other device is signed out: a password change usually means
         // the old one is no longer trusted.

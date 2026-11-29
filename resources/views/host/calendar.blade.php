@@ -31,10 +31,10 @@
                     Paste this into Airbnb or Booking.com so they can see bookings made here.
                 </p>
                 <div class="mt-3 flex gap-2">
-                    <input readonly value="{{ route('calendar.export', $listing->ical_token) }}"
+                    <input readonly value="{{ route('calendar.export', $listing->icalToken()) }}"
                            class="field num text-xs" onclick="this.select()">
                     <button type="button" class="btn btn-outline shrink-0 text-sm"
-                            onclick="navigator.clipboard.writeText('{{ route('calendar.export', $listing->ical_token) }}');
+                            onclick="navigator.clipboard.writeText('{{ route('calendar.export', $listing->icalToken()) }}');
                                      this.textContent='Copied'">Copy</button>
                 </div>
                 <p class="mt-2 text-xs text-muted">

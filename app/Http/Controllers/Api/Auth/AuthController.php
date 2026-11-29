@@ -28,6 +28,7 @@ class AuthController extends Controller
 
         // Everyone registers as a customer. Host status comes from an approved application.
         $user = User::query()->create(Arr::except($data, ['device_name']));
+        $user->forceFill(['password_set_at' => now()])->save();
         // The role comes from the column default, so read the row back before using it.
         $user->refresh();
 

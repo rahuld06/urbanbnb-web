@@ -15,7 +15,7 @@
         All stays
     </a>
     @foreach ($categories as $category)
-        @php($active = $current === $category->value)
+        @php $active = $current === $category->value; @endphp
         <a href="{{ route('home', array_merge(request()->query(), ['category' => $category->value])) }}"
            class="flex shrink-0 flex-col items-center gap-2 border-b-[3px] pb-3 pt-1 text-xs font-semibold transition-colors
                   {{ $active

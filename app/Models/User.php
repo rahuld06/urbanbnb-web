@@ -41,6 +41,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'admin_role' => AdminRole::class,
             'suspended_at' => 'datetime',
             'password' => 'hashed',
+            'password_set_at' => 'datetime',
             'email_verified_at' => 'datetime',
             'identity_verified_at' => 'datetime',
             'is_email_verified' => 'boolean',

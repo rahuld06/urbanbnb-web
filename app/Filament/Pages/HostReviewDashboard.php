@@ -78,6 +78,113 @@ class HostReviewDashboard extends Page
             : [];
     }
 
+    public string $rejectReason = '';
+
+    public string $note = '';
+
+    /**
+     * Each required check, from the host's documents (or flags set by an
+     * external KYC provider). Documents are reviewed in the Verification Queue.
+     *
+     * @return list<array{name: string, state: string, date: ?string}> state: approved | pending | rejected | missing | optional
+     */
+    public function kycRows(): array
+    {
+        if (! $this->host) {
+            return [];
+        }
+        $docs = $this->host->verificationDocuments()->latest()->get();
+        $row = function (string $name, array $types, bool $flag = false, bool $optional = false) use ($docs) {
+            $doc = $docs->first(fn ($d) => in_array($d->type instanceof \BackedEnum ? $d->type->value : $d->type, $types, true));
+            $state = match (true) {
+                $flag => 'approved',
+                $doc !== null => $doc->status instanceof \BackedEnum ? $doc->status->value : (string) $doc->status,
+                $optional => 'optional',
+                default => 'missing',
+            };
+
+            return ['name' => $name, 'state' => $state, 'date' => $doc?->updated_at?->format('d M Y H:i')];
+        };
+
+        return [
+            $row('Government photo ID', ['government_id'], (bool) $this->host->is_identity_verified),
+            $row('PAN card', ['pan'], (bool) $this->host->is_pan_verified),
+            $row('Property ownership or NOC', ['property_ownership', 'noc'], (bool) $this->hostProfile?->is_property_docs_verified),
+            $row('GSTIN certificate', ['gstin_certificate'], (bool) $this->hostProfile?->is_gstin_verified, optional: true),
+        ];
+    }
+
+    public function canModerate(): bool
+    {
+        return (bool) auth()->user()?->canModerate();
+    }
+
+    /** Same rule as Host applications → Approve: photo ID, PAN and property proof verified first. */
+    public function approveHost(): void
+    {
+        $profile = $this->hostProfile;
+        abort_unless($this->canModerate() && $profile, 403);
+
+        if (! app(\App\Services\Verification\VerificationService::class)->isComplete($this->host)) {
+            \Filament\Notifications\Notification::make()->title('Not yet: photo ID, PAN and property proof must all be verified first.')
+                ->body('Review the documents in the Verification Queue.')->danger()->send();
+
+            return;
+        }
+
+        $profile->forceFill([
+            'status' => \App\Enums\HostStatus::Approved,
+            'reviewed_by' => auth()->id(),
+            'reviewed_at' => now(),
+            'rejection_reason' => null,
+        ])->save();
+        $this->host->notify(new \App\Notifications\HostApplicationReviewed(approved: true));
+        \App\Support\Audit::record('host.approved', $this->host);
+
+        \Filament\Notifications\Notification::make()->title('Host approved. They have been told.')->success()->send();
+    }
+
+    public function rejectHost(): void
+    {
+        $profile = $this->hostProfile;
+        abort_unless($this->canModerate() && $profile, 403);
+        $this->validate(['rejectReason' => ['required', 'string', 'min:10', 'max:500']],
+            ['rejectReason.*' => 'Write at least 10 characters: the host sees this reason.']);
+
+        $profile->forceFill([
+            'status' => \App\Enums\HostStatus::Rejected,
+            'reviewed_by' => auth()->id(),
+            'reviewed_at' => now(),
+            'rejection_reason' => $this->rejectReason,
+        ])->save();
+        $this->host->notify(new \App\Notifications\HostApplicationReviewed(approved: false, reason: $this->rejectReason));
+        \App\Support\Audit::record('host.rejected', $this->host, reason: $this->rejectReason);
+        $this->rejectReason = '';
+
+        \Filament\Notifications\Notification::make()->title('Application rejected. The host has been told why.')->warning()->send();
+    }
+
+    /** Internal notes, kept in the audit log against this host. */
+    public function saveNote(): void
+    {
+        abort_unless(auth()->user()?->isAdmin() && $this->hostProfile, 403);
+        $this->validate(['note' => ['required', 'string', 'max:500']]);
+
+        \App\Support\Audit::record('host.admin_note', $this->hostProfile, label: $this->hostProfile->display_name, reason: $this->note);
+        $this->note = '';
+
+        \Filament\Notifications\Notification::make()->title('Note saved.')->success()->send();
+    }
+
+    public function notes(): \Illuminate\Support\Collection
+    {
+        return $this->hostProfile
+            ? \App\Models\AuditLog::query()->where('action', 'host.admin_note')
+                ->where('entity_type', HostProfile::class)->where('entity_id', $this->hostProfile->id)
+                ->latest('created_at')->limit(20)->with('actor')->get()
+            : collect();
+    }
+
     /** Admins who handle money see full bank details (to check and to pay); the look is audited. */
     public function canSeeBankDetails(): bool
     {

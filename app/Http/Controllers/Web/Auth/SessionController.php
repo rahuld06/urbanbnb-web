@@ -63,7 +63,7 @@ class SessionController extends Controller
 
         // Always a customer; hosting requires an approved application.
         $user = User::query()->create($data);
-        $user->forceFill(['role' => UserRole::Customer])->save();
+        $user->forceFill(['role' => UserRole::Customer, 'password_set_at' => now()])->save();
 
         Auth::login($user);
 

@@ -127,7 +127,7 @@ class HostToolsController extends Controller
             'listing_id' => $listing->public_id,
             'from' => $start->toDateString(),
             'to' => $end->toDateString(),
-            'export_url' => $listing->ical_token ? route('calendar.export', $listing->ical_token) : null,
+            'export_url' => route('calendar.export', $listing->icalToken()),
             'nights' => $nights->map(fn (ListingNight $n) => [
                 'date' => CarbonImmutable::parse($n->night)->toDateString(),
                 'source' => $n->source,
@@ -251,7 +251,7 @@ class HostToolsController extends Controller
             'data' => $listings->map(fn (Listing $l) => [
                 'listing_id' => $l->public_id,
                 'title' => $l->title,
-                'export_url' => $l->ical_token ? route('calendar.export', $l->ical_token) : null,
+                'export_url' => route('calendar.export', $l->icalToken()),
                 'feeds' => $l->calendarFeeds->map(fn (CalendarFeed $f) => $this->presentFeed($f))->values(),
             ])->values(),
         ]);

@@ -33,8 +33,8 @@
 
     <div class="mt-6 space-y-4">
         @foreach ($items as $item)
-            @php($doc = $item['document'])
-            @php($status = $item['status']?->value)
+            @php $doc = $item['document']; @endphp
+            @php $status = $item['status']?->value; @endphp
             <section class="card p-5">
                 <div class="flex flex-wrap items-start gap-3">
                     <div class="min-w-[16rem] flex-1">
