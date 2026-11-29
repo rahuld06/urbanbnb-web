@@ -24,7 +24,7 @@
                 If they decline or do not answer, you get every rupee back automatically.
             @else
                 {{ $listing->host->name ?? 'Your host' }} has accepted. We hold your payment until
-                24 hours after you check in.
+                {{ \App\Support\PayoutTiming::after() }}.
             @endif
         </p>
     </div>

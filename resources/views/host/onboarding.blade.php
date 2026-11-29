@@ -42,7 +42,7 @@
         </h1>
         <p class="mt-2 max-w-[60ch] text-body">
             List your home, room, or homestay for free in minutes. Welcome verified guests who pay upfront, and receive
-            automatic payouts via RazorpayX {{ $payoutHours }} hours after check-in (only a {{ $commissionPercent }}% commission per completed booking).
+            payouts {{ $payoutHours }} hours after {{ $payoutAfter }} (only a {{ $commissionPercent }}% commission per completed booking).
         </p>
         <p class="mt-1 text-xs text-muted">A unit of Urban Haul Solutions Private Limited</p>
     </header>
@@ -441,7 +441,7 @@
                 @foreach ([
                     'agree_accuracy' => 'I confirm that all property details, photos, and KYC documents provided are accurate.',
                     'agree_rules' => 'I agree to keep my availability calendar updated, honor confirmed bookings, and follow local homestay and guest registration rules.',
-                    'agree_commission' => "I understand that listing is free and a {$commissionPercent}% commission applies to completed bookings, with payouts processed {$payoutHours} hours after check-in.",
+                    'agree_commission' => "I understand that listing is free and a {$commissionPercent}% commission applies to completed bookings, with payouts processed {$payoutHours} hours after {$payoutAfter}.",
                 ] as $field => $text)
                     <label class="flex cursor-pointer gap-3 rounded-xl border border-line px-4 py-3 text-sm"
                            :class="f.{{ $field }} ? 'border-brand bg-brand-wash' : (err.{{ $field }} ? 'border-red-300' : 'hover:bg-shell')">

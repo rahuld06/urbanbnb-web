@@ -173,7 +173,7 @@
                         </svg>
                         <span>
                             <span class="font-semibold">UrbanBNB Protection.</span>
-                            We hold this money until 24 hours after you check in.
+                            We hold this money until {{ \App\Support\PayoutTiming::after() }}.
                         </span>
                     </p>
                 </div>

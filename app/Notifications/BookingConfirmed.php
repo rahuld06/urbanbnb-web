@@ -34,8 +34,8 @@ final class BookingConfirmed extends Notification implements ShouldQueue
             ->line($listing->title.' in '.$listing->city.' is booked for '.$this->dates($this->booking).'.')
             ->line('**Address:** '.$listing->fullAddress())
             ->line('**Total paid:** '.$this->inr($this->booking->total_price_minor))
-            ->line('We are holding that money. The host is paid 24 hours after you check in, '
-                .'so if anything is wrong when you arrive, tell us within that window.')
+            ->line('We are holding that money. The host is paid '.\App\Support\PayoutTiming::after().', '
+                .'so if anything is wrong during your stay, tell us within that window.')
             ->line('Your check-in code is on your trips page. Show it to the host on arrival.')
             ->action('View your trip', url('/trips'));
     }

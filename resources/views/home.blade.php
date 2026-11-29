@@ -125,7 +125,7 @@
     <section class="-mx-4 sm:-mx-6 border-b border-line bg-white px-4 py-5 sm:px-6 lg:-mx-10 lg:px-10">
         <div class="mx-auto grid max-w-5xl gap-5 sm:grid-cols-3">
             @foreach ([
-                ['24h', 'to raise a problem after check-in', 'Your money stays with us until then'],
+                [\App\Support\PayoutTiming::hours().'h', 'to raise a problem after '.\App\Support\PayoutTiming::event(), 'Your money stays with us until then'],
                 ['100%', 'back if you cancel before arrival', 'Including our fee'],
                 ['Every', 'host verified before going live', 'ID, PAN and proof of the property'],
             ] as $fact)
@@ -326,7 +326,7 @@
 
             <p class="mt-4 max-w-[50ch] text-[15px] leading-relaxed text-[#00323F]/85">
                 Paying a stranger in advance for a place you have never seen is the weak point in every
-                rental site. We hold the payment instead, and release it 24 hours after you check in.
+                rental site. We hold the payment instead, and release it {{ \App\Support\PayoutTiming::after() }}.
                 The host earns by delivering what they advertised.
             </p>
 
@@ -359,8 +359,8 @@
             @foreach ([
                 ['You pay when you book', 'We hold the full amount. The host sees a confirmed booking, not your money.', 'wallet'],
                 ['The host confirms', 'Within 24 hours, or the request expires and you are refunded in full.', 'clock'],
-                ['You check in', 'If the place is not as described, tell us within 24 hours and we hold the payout.', 'key'],
-                ['The host is paid', '24 hours after check-in, straight to their verified bank account.', 'bank'],
+                [\App\Support\PayoutTiming::fromCheckOut() ? 'You stay' : 'You check in', 'If the place is not as described, tell us within '.\App\Support\PayoutTiming::hours().' hours of '.\App\Support\PayoutTiming::event().' and we hold the payout.', 'key'],
+                ['The host is paid', ucfirst(\App\Support\PayoutTiming::afterShort()).', straight to their verified bank account.', 'bank'],
             ] as $index => $step)
                 <div class="rounded-2xl bg-white p-5 shadow-pill {{ $index === 1 ? 'sm:translate-y-5' : '' }}">
                     <span class="num grid h-9 w-9 place-items-center rounded-full bg-[#00323F] text-sm font-bold text-white">

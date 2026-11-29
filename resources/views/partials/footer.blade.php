@@ -45,7 +45,7 @@
             @foreach ($groups['legal'] ?? [] as $page)
                 <a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a>
             @endforeach
-            <p class="num ml-auto">UrbanBNB Protection on every booking, until 24 hours after check-in.</p>
+            <p class="num ml-auto">UrbanBNB Protection on every booking, until {{ \App\Support\PayoutTiming::afterShort() }}.</p>
         </div>
     </div>
 </footer>

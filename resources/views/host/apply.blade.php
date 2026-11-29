@@ -6,7 +6,7 @@
     <h1 class="font-display text-[2rem] font-extrabold tracking-[-0.03em] text-ink">Host with us</h1>
     <p class="mt-2 max-w-[54ch]">
         Guests pay before they arrive and we hold the money, so a booking is funded before anyone walks through
-        your door. We pay you 24 hours after check-in.
+        your door. We pay you {{ \App\Support\PayoutTiming::afterShort() }}.
     </p>
 
     <form method="POST" action="{{ route('host.apply') }}" class="card mt-7 space-y-4 p-6">

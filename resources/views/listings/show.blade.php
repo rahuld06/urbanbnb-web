@@ -66,7 +66,7 @@
                 <div>
                     <p class="font-semibold text-ink">Covered by UrbanBNB Protection</p>
                     <p class="mt-1 text-sm">
-                        We keep the money until 24 hours after you check in. Cancel any time before arrival and
+                        We keep the money until {{ \App\Support\PayoutTiming::after() }}. Cancel any time before arrival and
                         you get all of it back.
                     </p>
                 </div>
@@ -233,7 +233,7 @@
                     </form>
                 @endif
 
-                <p class="mt-3 text-center text-sm text-muted">The host is not paid until 24 hours after you check in</p>
+                <p class="mt-3 text-center text-sm text-muted">The host is not paid until {{ \App\Support\PayoutTiming::after() }}</p>
 
                 <div class="mt-5 space-y-3 text-[15px]">
                     <div class="flex justify-between">
@@ -284,7 +284,7 @@
 
         <ol class="thread mt-6 text-sm">
             <li data-state="done"><p class="font-semibold text-ink">We hold your payment</p></li>
-            <li><p class="font-semibold text-ink">You check in</p><p class="text-muted">24 hours to flag any problem</p></li>
+            <li><p class="font-semibold text-ink">{{ \App\Support\PayoutTiming::fromCheckOut() ? 'You stay' : 'You check in' }}</p><p class="text-muted">Until {{ \App\Support\PayoutTiming::afterShort() }} to flag any problem</p></li>
             <li><p class="font-semibold text-ink">The host is paid</p></li>
         </ol>
     </aside>
