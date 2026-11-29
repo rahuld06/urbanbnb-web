@@ -16,7 +16,7 @@ class HostProfile extends Model
     protected $fillable = ['display_name', 'bio', 'gstin'];
 
     protected $hidden = ['razorpayx_contact_id', 'razorpayx_fund_account_id', 'bank_validation_id',
-        'pan_encrypted', 'bank_account_number_encrypted'];
+        'pan_encrypted', 'bank_account_number_encrypted', 'vpa_encrypted'];
 
     protected function casts(): array
     {
@@ -38,6 +38,7 @@ class HostProfile extends Model
             // Encrypted with APP_KEY; never shown in full anywhere.
             'pan_encrypted' => 'encrypted',
             'bank_account_number_encrypted' => 'encrypted',
+            'vpa_encrypted' => 'encrypted',
             'razorpay_route_updated_at' => 'datetime',
         ];
     }

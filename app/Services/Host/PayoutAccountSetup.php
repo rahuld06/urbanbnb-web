@@ -29,6 +29,28 @@ final class PayoutAccountSetup
      */
     public function save(HostProfile $profile, array $data): array
     {
+        // Manual payouts: keep the full details (encrypted) for the admin who pays,
+        // and wait for an admin to check them. No RazorpayX call.
+        if (config('payments.payout_driver') === PayoutDriver::Manual->value) {
+            $isBank = $data['method'] === 'bank_account';
+            $profile->forceFill([
+                'payout_method' => $data['method'],
+                'bank_account_holder' => $data['account_holder'],
+                'bank_name' => $isBank ? ($data['bank_name'] ?? $profile->onboarding['bank_name'] ?? null) : null,
+                'bank_ifsc' => $isBank ? strtoupper((string) $data['ifsc']) : null,
+                'bank_account_last4' => $isBank ? substr((string) $data['account_number'], -4) : null,
+                'bank_account_number_encrypted' => $isBank ? (string) $data['account_number'] : null,
+                'vpa_masked' => $isBank ? null : self::maskVpa((string) $data['vpa']),
+                'vpa_encrypted' => $isBank ? null : (string) $data['vpa'],
+                'bank_registered_name' => null,
+                'bank_validated_at' => null,
+                'is_bank_mandate_verified' => false,
+                'payout_destination_changed_at' => now(),
+            ])->save();
+
+            return ['ok' => true, 'message' => 'Saved. Our team will check these details before your first payout.'];
+        }
+
         $profile->forceFill([
             'bank_account_number_encrypted' => $data['method'] === 'bank_account'
                 && config('payments.payout_driver') === PayoutDriver::RazorpayRoute->value
@@ -55,5 +77,12 @@ final class PayoutAccountSetup
         }
 
         return ['ok' => true, 'message' => 'Saved. We are verifying it with a ₹1 test credit.'];
+    }
+
+    private static function maskVpa(string $vpa): string
+    {
+        [$user, $handle] = array_pad(explode('@', $vpa, 2), 2, '');
+
+        return substr($user, 0, 2).str_repeat('*', max(strlen($user) - 2, 2)).'@'.$handle;
     }
 }

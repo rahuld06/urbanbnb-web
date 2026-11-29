@@ -242,6 +242,34 @@ class HostProfileResource extends Resource
                         'bank_validated_at' => now(),
                         'is_bank_mandate_verified' => true,
                     ])->save()),
+                // Manual payouts: no automatic ₹1 check, so a person confirms the details.
+                Action::make('verifyBankManual')
+                    ->label('Verify bank details')
+                    ->icon('heroicon-o-building-library')->color('info')
+                    ->visible(fn (HostProfile $record) => auth()->user()->canMoveMoney()
+                        && config('payments.payout_driver') === \App\Enums\PayoutDriver::Manual->value
+                        && $record->payout_method !== null
+                        && $record->bank_validated_at === null)
+                    ->modalHeading('Check this host\'s payout details')
+                    ->modalDescription(function (HostProfile $record) {
+                        \App\Support\Audit::record('host.bank_details_viewed', $record, label: $record->display_name);
+
+                        return collect(\App\Services\Payments\Payouts\ManualPayoutGateway::transferDetails($record))
+                            ->map(fn ($v, $k) => "{$k}: {$v}")->implode(' · ')
+                            .'. Check the name matches the host (e.g. a ₹1 transfer from the company bank, or a cancelled cheque) before confirming.';
+                    })
+                    ->requiresConfirmation()
+                    ->modalSubmitActionLabel('Details are correct')
+                    ->action(function (HostProfile $record) {
+                        $record->forceFill([
+                            'bank_validated_at' => now(),
+                            'is_bank_mandate_verified' => true,
+                            'bank_registered_name' => $record->bank_account_holder,
+                        ])->save();
+                        \App\Support\Audit::record('host.bank_verified_manually', $record, label: $record->display_name);
+                        \Filament\Notifications\Notification::make()
+                            ->title('Bank details verified. Guests can now book this host once approved.')->success()->send();
+                    }),
                 Action::make('openRoute')
                     ->label(fn (HostProfile $record) => $record->razorpay_linked_account_id ? 'Retry Route setup' : 'Open Route account')
                     ->icon('heroicon-o-arrows-right-left')->color('info')

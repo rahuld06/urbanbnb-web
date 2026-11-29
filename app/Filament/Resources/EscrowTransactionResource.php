@@ -85,8 +85,11 @@ class EscrowTransactionResource extends Resource
                     ->icon('heroicon-o-arrow-up-right')
                     ->color('success')
                     ->requiresConfirmation()
-                    ->modalDescription(fn (EscrowTransaction $record) => 'Send '.self::money($record->host_payout_minor, $record->currency)
-                        .' from the admin account to the host\'s verified bank/UPI. Bank payouts cannot be recalled.')
+                    ->modalDescription(fn (EscrowTransaction $record) => $record->payout_driver === \App\Enums\PayoutDriver::Manual
+                        ? 'Moves '.self::money($record->payableToHostMinor(), $record->currency).' to "To pay" in Payouts now, before its release time. '
+                            .'You then transfer it from the company bank and mark it as paid there.'
+                        : 'Send '.self::money($record->host_payout_minor, $record->currency)
+                            .' from the admin account to the host\'s verified bank/UPI. Bank payouts cannot be recalled.')
                     ->visible(fn (EscrowTransaction $record) => auth()->user()->canMoveMoney()
                         && $record->status->canTransitionTo(EscrowStatus::PayoutProcessing))
                     ->action(fn (EscrowTransaction $record) => self::run(fn () => app(EscrowService::class)->release($record, auth()->user()), 'Released')),

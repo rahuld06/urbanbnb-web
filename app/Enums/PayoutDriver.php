@@ -13,10 +13,13 @@ enum PayoutDriver: string
     /** Funds stay in Razorpay's nodal account as an on-hold Route transfer until release. */
     case RazorpayRoute = 'razorpay_route';
 
+    /** Funds settle into the company account; an admin pays the host from the bank and records the UTR. */
+    case Manual = 'manual';
+
     public function provider(): PaymentProvider
     {
         return match ($this) {
-            self::RazorpayX, self::RazorpayRoute => PaymentProvider::Razorpay,
+            self::RazorpayX, self::RazorpayRoute, self::Manual => PaymentProvider::Razorpay,
         };
     }
 }

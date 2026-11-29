@@ -103,6 +103,8 @@ class EscrowTransaction extends Model
     {
         return $query
             ->where('status', EscrowStatus::PayoutProcessing)
+            // Manual payouts finish when an admin records the UTR; there is nothing to ask a gateway.
+            ->where('payout_driver', '!=', \App\Enums\PayoutDriver::Manual->value)
             ->where('payout_initiated_at', '<=', now()->subMinutes((int) config('payments.reconcile_after_minutes')));
     }
 

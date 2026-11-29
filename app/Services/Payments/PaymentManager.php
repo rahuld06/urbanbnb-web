@@ -57,6 +57,7 @@ final class PaymentManager
         return match ($driver) {
             PayoutDriver::RazorpayX => new RazorpayXPayoutGateway(RazorpayClient::payouts()),
             PayoutDriver::RazorpayRoute => new RazorpayRoutePayoutGateway(RazorpayClient::payments()),
+            PayoutDriver::Manual => new \App\Services\Payments\Payouts\ManualPayoutGateway(),
         };
     }
 }

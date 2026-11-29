@@ -334,7 +334,7 @@
         <section x-show="step === 5" aria-labelledby="s5">
             <h2 id="s5" class="text-lg font-bold text-ink">Automated payout details</h2>
             <p class="mt-1 rounded-xl bg-forest-wash px-4 py-3 text-sm text-forest">
-                Payouts are released automatically {{ $payoutHours }} hours after {{ $payoutAfter }}. We verify the bank account with a ₹1 test credit.
+                Payouts are released {{ $payoutHours }} hours after {{ $payoutAfter }}. {{ config('payments.payout_driver') === 'manual' ? 'Our team checks your bank details before your first payout.' : 'We verify the bank account with a ₹1 test credit.' }}
             </p>
 
             <div class="mt-5 grid gap-4 sm:grid-cols-2">

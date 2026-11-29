@@ -5,6 +5,12 @@ declare(strict_types=1);
 namespace App\Filament\Resources;
 
 use App\Enums\EscrowStatus;
+use App\Enums\PayoutDriver;
+use App\Services\Payments\Data\PayoutResult;
+use App\Services\Payments\Payouts\ManualPayoutGateway;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Placeholder;
+use Filament\Forms\Components\TextInput;
 use App\Filament\Resources\PayoutResource\Pages;
 use App\Models\EscrowTransaction;
 use App\Services\Escrow\EscrowService;
@@ -61,16 +67,16 @@ class PayoutResource extends Resource
         return parent::getEloquentQuery()
             ->whereIn('status', self::PAID_STATES)
             ->whereNotNull('held_at')
-            ->with(['booking', 'host']);
+            ->with(['booking', 'host.hostProfile']);
     }
 
-    /** ON_HOLD, DISPUTED, RELEASING, RELEASED, REFUNDED, FAILED */
+    /** ON_HOLD, DISPUTED, TO_PAY (manual) / RELEASING, RELEASED, REFUNDED, FAILED */
     public static function holdStatus(EscrowTransaction $e): string
     {
         return match ($e->status) {
             EscrowStatus::HeldInEscrow => 'ON_HOLD',
             EscrowStatus::Disputed => 'DISPUTED',
-            EscrowStatus::PayoutProcessing => 'RELEASING',
+            EscrowStatus::PayoutProcessing => $e->payout_driver === PayoutDriver::Manual ? 'TO_PAY' : 'RELEASING',
             EscrowStatus::ReleasedToHost => 'RELEASED',
             EscrowStatus::RefundedToCustomer => 'REFUNDED',
             default => 'FAILED',
@@ -111,13 +117,16 @@ class PayoutResource extends Resource
                     ->state(fn (EscrowTransaction $e) => self::holdStatus($e))
                     ->color(fn (string $state) => match ($state) {
                         'RELEASED' => 'success',
+                        'TO_PAY' => 'info',
                         'ON_HOLD', 'RELEASING' => 'warning',
                         'REFUNDED' => 'gray',
                         default => 'danger',
                     })
                     ->description(fn (EscrowTransaction $e) => match ($e->status) {
                         EscrowStatus::HeldInEscrow => $e->release_eligible_at ? 'Releases '.$e->release_eligible_at->timezone('Asia/Kolkata')->format('j M, H:i') : null,
-                        EscrowStatus::ReleasedToHost => $e->released_at?->timezone('Asia/Kolkata')->format('j M, H:i'),
+                        EscrowStatus::ReleasedToHost => trim($e->released_at?->timezone('Asia/Kolkata')->format('j M, H:i')
+                            .($e->payout_utr ? ' · UTR '.$e->payout_utr : '')),
+                        EscrowStatus::PayoutProcessing => $e->payout_driver === PayoutDriver::Manual ? 'Transfer from the company bank, then mark as paid' : null,
                         default => null,
                     }),
                 TextColumn::make('payout_reference')->label('Transfer / payout')->copyable()->placeholder('—')
@@ -128,7 +137,7 @@ class PayoutResource extends Resource
                     ->options([
                         EscrowStatus::HeldInEscrow->value => 'ON_HOLD',
                         EscrowStatus::Disputed->value => 'DISPUTED',
-                        EscrowStatus::PayoutProcessing->value => 'RELEASING',
+                        EscrowStatus::PayoutProcessing->value => 'TO_PAY / RELEASING',
                         EscrowStatus::ReleasedToHost->value => 'RELEASED',
                         EscrowStatus::RefundedToCustomer->value => 'REFUNDED',
                         EscrowStatus::Failed->value => 'FAILED',
@@ -136,6 +145,43 @@ class PayoutResource extends Resource
                     ->query(fn (Builder $query, array $data) => $data['value'] ? $query->where('status', $data['value']) : $query),
             ])
             ->actions([
+                // Manual payouts: the admin has transferred the money and records the bank reference.
+                Action::make('markPaid')
+                    ->label('Mark as paid')
+                    ->icon('heroicon-o-check-badge')->color('success')
+                    ->visible(fn (EscrowTransaction $e) => auth()->user()->canMoveMoney()
+                        && $e->status === EscrowStatus::PayoutProcessing
+                        && $e->payout_driver === PayoutDriver::Manual)
+                    ->modalHeading(fn (EscrowTransaction $e) => 'Pay '.Number::currency($e->payableToHostMinor() / 100, strtoupper($e->currency), 'en_IN')
+                        .' to '.($e->host?->name ?? 'the host'))
+                    ->form(fn (EscrowTransaction $e) => [
+                        Placeholder::make('to')->label('Transfer to')
+                            ->content(function () use ($e) {
+                                $profile = $e->host?->hostProfile;
+                                if (! $profile) {
+                                    return 'No payout details on file.';
+                                }
+                                \App\Support\Audit::record('host.bank_details_viewed', $profile, label: $e->reference);
+
+                                return collect(ManualPayoutGateway::transferDetails($profile))
+                                    ->map(fn ($v, $k) => "{$k}: {$v}")->implode(' · ');
+                            }),
+                        TextInput::make('utr')->label('UTR / bank reference')->required()->minLength(6)->maxLength(40)
+                            ->helperText('From your bank app after the IMPS/NEFT/UPI transfer.'),
+                        DatePicker::make('paid_on')->label('Paid on')->default(now())->maxDate(now())->required(),
+                    ])
+                    ->action(fn (EscrowTransaction $e, array $data) => self::run(function () use ($e, $data) {
+                        $utr = strtoupper(trim((string) $data['utr']));
+                        app(EscrowService::class)->syncPayout($e, new PayoutResult(
+                            state: PayoutResult::PROCESSED,
+                            reference: (string) $e->payout_reference,
+                            rawStatus: ManualPayoutGateway::PAID,
+                            utr: $utr,
+                            mode: 'manual',
+                        ));
+                        \App\Support\Audit::record('escrow.paid_manually', $e,
+                            new: ['utr' => $utr, 'paid_on' => (string) $data['paid_on'], 'amount_minor' => $e->payableToHostMinor()]);
+                    }, 'Marked as paid. The host has been told.')),
                 Action::make('hold')
                     ->label('Hold / freeze payout')
                     ->icon('heroicon-o-hand-raised')->color('danger')
