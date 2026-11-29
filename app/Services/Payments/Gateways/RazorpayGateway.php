@@ -76,7 +76,7 @@ final class RazorpayGateway implements PaymentGateway
                 'amount' => $quote->totalMinor,
                 'currency' => $quote->currency,
                 'name' => $cfg['brand_name'],
-                'description' => 'Escrow deposit · '.$booking->reference,
+                'description' => 'UrbanBNB booking '.$booking->reference,
                 'prefill' => array_filter([
                     'name' => $booking->customer->name,
                     'email' => $booking->customer->email,
