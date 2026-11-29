@@ -50,11 +50,14 @@ class EditListing extends EditRecord
         $record->forceFill(['moderated_by' => auth()->id()]);
         $record->save();
 
-        $changed = array_keys(array_udiff_assoc(
-            $data,
-            $before,
-            fn ($a, $b) => (is_array($a) ? json_encode($a) : (string) $a) <=> (is_array($b) ? json_encode($b) : (string) $b),
-        ));
+        // Casts turn some fields into enums or dates, which cannot be cast to a string directly.
+        $plain = fn ($v) => match (true) {
+            $v instanceof \BackedEnum => (string) $v->value,
+            $v instanceof \DateTimeInterface => $v->format('Y-m-d H:i:s'),
+            is_array($v) => json_encode($v),
+            default => (string) $v,
+        };
+        $changed = array_keys(array_udiff_assoc($data, $before, fn ($a, $b) => $plain($a) <=> $plain($b)));
 
         Log::info('Admin edited a listing', [
             'listing' => $record->public_id,
