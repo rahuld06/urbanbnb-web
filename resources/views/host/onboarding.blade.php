@@ -619,11 +619,13 @@ document.addEventListener('alpine:init', () => {
         startMaps() {
             if (!GOOGLE_KEY || this.maps.started) return;
             this.maps.started = true;
+            // Google calls this once the API is ready. The script's own load event fires
+            // too early: importLibrary only exists after Google's follow-up files arrive.
+            window.ubnbHostMapsReady = () => this.buildMap().catch(() => { this.maps.ready = false; });
             const s = document.createElement('script');
             s.src = 'https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(GOOGLE_KEY)
-                + '&v=weekly&loading=async&region=IN&language=en-IN&callback=Function.prototype';
+                + '&v=weekly&loading=async&region=IN&language=en-IN&callback=ubnbHostMapsReady';
             s.async = true;
-            s.onload = () => this.buildMap().catch(() => { this.maps.ready = false; });
             document.head.appendChild(s);   // on failure the plain fields and "Use my location" still work
         },
 

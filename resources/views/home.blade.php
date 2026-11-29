@@ -492,9 +492,13 @@
       if (started) { refresh && refresh(); return; }
       started = true;
       if (GOOGLE_KEY) {
+        // Google calls this once the API is ready. The script's own load event fires
+        // too early: importLibrary only exists after Google's follow-up files arrive.
+        window.ubnbHomeMapsReady = () => startGoogle().catch(() => {
+          box.innerHTML = ''; loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', startLeaflet);
+        });
         loadScript('https://maps.googleapis.com/maps/api/js?key=' + encodeURIComponent(GOOGLE_KEY)
-          + '&v=weekly&loading=async&region=IN&language=en-IN&callback=Function.prototype',
-          () => startGoogle().catch(() => { box.innerHTML = ''; loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', startLeaflet); }));
+          + '&v=weekly&loading=async&region=IN&language=en-IN&callback=ubnbHomeMapsReady', null);
       } else {
         loadScript('https://unpkg.com/leaflet@1.9.4/dist/leaflet.js', startLeaflet);
       }
