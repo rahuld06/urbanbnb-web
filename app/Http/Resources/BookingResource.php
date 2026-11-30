@@ -39,6 +39,8 @@ class BookingResource extends JsonResource
             'cancellation_policy' => $this->cancellation_policy,
             'cancellation_refund_minor' => $this->when($this->cancellation_refund_minor !== null, $this->cancellation_refund_minor),
             'total_minor' => $this->total_price_minor,
+            'payment_status' => $this->paymentStatus(),
+            'payment_status_label' => $this->paymentStatusLabel(),
             'host_response_due_at' => $this->host_response_due_at?->toIso8601String(),
             'scheduled_arrival_at' => $this->scheduled_arrival_at?->toIso8601String(),
             'checked_in_at' => $this->checked_in_at?->toIso8601String(),

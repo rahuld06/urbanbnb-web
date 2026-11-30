@@ -29,17 +29,19 @@ final class MessagingService
     }
 
     /** @return array{message: Message, warning: ?string} */
-    public function send(MessageThread $thread, User $sender, string $body): array
+    /** @param array<string, mixed>|null $media columns from MessageMedia::store() */
+    public function send(MessageThread $thread, User $sender, string $body, ?array $media = null): array
     {
         abort_unless($thread->isParticipant($sender), 403);
 
         $flags = $this->detector->inspect($body);
 
-        $message = DB::transaction(function () use ($thread, $sender, $body, $flags) {
+        $message = DB::transaction(function () use ($thread, $sender, $body, $flags, $media) {
             $message = $thread->messages()->create([
                 'sender_id' => $sender->id,
                 'body' => trim($body),
                 'flags' => $flags ?: null,
+                ...($media ?? []),
             ]);
 
             // The unread count belongs to whoever did not send it.
@@ -81,6 +83,13 @@ final class MessagingService
         $thread->forceFill(
             $reader->id === $thread->guest_id ? ['guest_unread' => 0] : ['host_unread' => 0],
         )->save();
+
+        // Reading the conversation also clears its "new message" notifications.
+        $reader->unreadNotifications()
+            ->where('type', \App\Notifications\NewMessage::class)
+            ->get()
+            ->filter(fn ($n) => (int) ($n->data['thread'] ?? 0) === $thread->id)
+            ->each->markAsRead();
     }
 
     public function unreadCount(User $user): int

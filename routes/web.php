@@ -70,6 +70,8 @@ Route::middleware('signed')->prefix('signed')->name('signed.')->group(function (
     Route::get('/trips/{booking}/calendar.ics', [\App\Http\Controllers\Web\SignedDocumentController::class, 'tripCalendar'])->name('trip-calendar');
     Route::get('/documents/{invoice}', [\App\Http\Controllers\Web\SignedDocumentController::class, 'invoice'])->name('invoice')
         ->where('invoice', '.+');   // invoice numbers contain slashes: INV/2026-27/000001
+    // Chat photos and videos: only the two people in the conversation get these links.
+    Route::get('/messages/media/{message}', [\App\Http\Controllers\Web\SignedDocumentController::class, 'messageMedia'])->name('message-media');
 });
 
 /*

@@ -26,6 +26,18 @@ class SignedDocumentController extends Controller
         ]);
     }
 
+    /** A chat photo or video. Video players ask for byte ranges, which the file response supports. */
+    public function messageMedia(\App\Models\Message $message): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $disk = \Illuminate\Support\Facades\Storage::disk(\App\Services\Messaging\MessageMedia::DISK);
+        abort_unless($message->attachment_path && $disk->exists($message->attachment_path), 404);
+
+        return response()->file($disk->path($message->attachment_path), [
+            'Content-Type' => $message->attachment_mime ?? 'application/octet-stream',
+            'Cache-Control' => 'private, max-age=3600',
+        ]);
+    }
+
     public function invoice(Invoice $invoice): View
     {
         return view('invoices.show', ['invoice' => $invoice->load('booking.listing')]);

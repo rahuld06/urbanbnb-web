@@ -57,11 +57,10 @@ class MessageController extends Controller
         abort_unless($thread->isParticipant($request->user()), 403);
         abort_if($thread->is_closed, 403, 'This conversation is closed.');
 
-        $data = $request->validate([
-            'body' => ['required', 'string', 'min:1', 'max:2000'],
-        ]);
+        $data = $request->validate(\App\Services\Messaging\MessageMedia::rules(), \App\Services\Messaging\MessageMedia::messages());
+        $media = \App\Services\Messaging\MessageMedia::store($thread, $request);
 
-        $result = $this->messaging->send($thread, $request->user(), $data['body']);
+        $result = $this->messaging->send($thread, $request->user(), (string) ($data['body'] ?? ''), $media);
 
         return back()->with($result['warning'] ? 'warning' : 'status',
             $result['warning'] ?? 'Sent.');

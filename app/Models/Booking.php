@@ -18,7 +18,7 @@ class Booking extends Model
     /** Every field is written by BookingService; nothing is mass-assignable from requests. */
     protected $guarded = ['*'];
 
-    protected $hidden = ['check_in_code_hash'];
+    protected $hidden = ['check_in_code_hash', 'check_in_code_encrypted'];
 
     public function getRouteKeyName(): string
     {
@@ -29,6 +29,7 @@ class Booking extends Model
     {
         return [
             'status' => BookingStatus::class,
+            'check_in_code_encrypted' => 'encrypted',
             'check_in_date' => 'date',
             'check_out_date' => 'date',
             'nightly_rate_minor' => 'integer',
@@ -124,5 +125,49 @@ class Booking extends Model
     public function disputes(): HasMany
     {
         return $this->hasMany(Dispute::class);
+    }
+
+    /**
+     * What happened to the guest's money, read from the escrow record, which only
+     * becomes "held" after a signature-verified, captured Razorpay payment.
+     *
+     *   unpaid              no payment, or it failed
+     *   authorised          the bank holds it while the host decides; not taken yet
+     *   not_charged         the hold was released (declined, expired, cancelled before capture)
+     *   paid                captured
+     *   refunded / partially_refunded
+     */
+    public function paymentStatus(): string
+    {
+        $e = $this->escrowTransaction;
+
+        return match ($e?->status) {
+            \App\Enums\EscrowStatus::Authorized => 'authorised',
+            \App\Enums\EscrowStatus::Voided => $e->gateway_payment_id ? 'not_charged' : 'unpaid',
+            \App\Enums\EscrowStatus::HeldInEscrow, \App\Enums\EscrowStatus::Disputed,
+            \App\Enums\EscrowStatus::PayoutProcessing, \App\Enums\EscrowStatus::ReleasedToHost
+                => $e->refunded_amount_minor > 0 ? 'partially_refunded' : 'paid',
+            \App\Enums\EscrowStatus::RefundedToCustomer
+                => $e->refunded_amount_minor > 0 && $e->refunded_amount_minor < $e->gross_amount_minor ? 'partially_refunded' : 'refunded',
+            default => 'unpaid',   // awaiting payment, failed, or no escrow at all
+        };
+    }
+
+    public function paymentStatusLabel(): string
+    {
+        return match ($this->paymentStatus()) {
+            'authorised' => 'Payment authorised, not yet taken',
+            'not_charged' => 'Not charged',
+            'paid' => 'Paid',
+            'partially_refunded' => 'Paid, partly refunded',
+            'refunded' => 'Refunded',
+            default => 'Not paid',
+        };
+    }
+
+    /** Has the guest's money actually been taken (or held by their bank for this stay)? */
+    public function isPaid(): bool
+    {
+        return in_array($this->paymentStatus(), ['authorised', 'paid', 'partially_refunded'], true);
     }
 }

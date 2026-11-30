@@ -112,7 +112,8 @@
             <tr><td>Refundable security deposit</td>
                 <td class="r">₹{{ number_format($booking->security_deposit_minor / 100, 2) }}</td></tr>
         @endif
-        <tr><td style="font-weight:800">Total paid</td>
+        <tr><td style="font-weight:800">{{ $booking->isPaid() ? 'Total paid' : 'Total' }}
+            <span style="font-weight:400;color:#6A6A6A"> · {{ $booking->paymentStatusLabel() }}</span></td>
             <td class="r" style="font-weight:800">₹{{ number_format($booking->total_price_minor / 100, 2) }}</td></tr>
     </table></div>
 

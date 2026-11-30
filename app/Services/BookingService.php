@@ -364,12 +364,25 @@ final class BookingService
         return $booking->refresh();
     }
 
-    /** Issues a one-time QR payload for the guest; only its HMAC is stored. */
+    /**
+     * The guest's check-in code. One per booking: showing it again (in the app,
+     * on the website, after a refresh) returns the same code, so a QR already
+     * on screen keeps working. Kept encrypted to show again; checked by its HMAC.
+     */
     public function issueCheckInCode(Booking $booking): string
     {
         $this->assertStatus($booking, BookingStatus::Confirmed);
+
+        $existing = $booking->check_in_code_encrypted;
+        if ($existing && hash_equals((string) $booking->check_in_code_hash, hash_hmac('sha256', $existing, config('app.key')))) {
+            return $existing;
+        }
+
         $code = Str::upper(Str::random(10));
-        $booking->forceFill(['check_in_code_hash' => hash_hmac('sha256', $code, config('app.key'))])->save();
+        $booking->forceFill([
+            'check_in_code_hash' => hash_hmac('sha256', $code, config('app.key')),
+            'check_in_code_encrypted' => $code,
+        ])->save();
 
         return $code;
     }

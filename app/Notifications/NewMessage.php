@@ -37,9 +37,23 @@ final class NewMessage extends Notification implements ShouldQueue
         return $this->mail('New message about '.$this->thread->listing->title)
             ->greeting('You have a message from '.$sender)
             ->line('**About:** '.$this->thread->listing->title.', '.$this->dates($booking))
-            ->line('> '.str($this->message->body)->limit(300))
+            ->line('> '.$this->preview(300))
             ->action('Reply', route('messages.show', $this->thread))
             ->line('Replies stay on UrbanBNB so there is a record if anything goes wrong.');
+    }
+
+    /** The text, or what was sent when there is none. */
+    private function preview(int $limit): string
+    {
+        if (trim((string) $this->message->body) !== '') {
+            return (string) str($this->message->body)->limit($limit);
+        }
+
+        return match ($this->message->attachment_kind) {
+            'photo' => '📷 Photo',
+            'video' => '🎥 Video',
+            default => 'New message',
+        };
     }
 
     public function toAlert(object $notifiable): Alert
@@ -47,7 +61,7 @@ final class NewMessage extends Notification implements ShouldQueue
         return new Alert(
             key: 'new_message',
             title: ($this->message->sender?->name ?? 'UrbanBNB').' sent you a message',
-            body: (string) str($this->message->body)->limit(100),
+            body: $this->preview(100),
             url: route('messages.show', $this->thread),
         );
     }
@@ -55,9 +69,11 @@ final class NewMessage extends Notification implements ShouldQueue
     public function toArray(object $notifiable): array
     {
         return [
-            'title' => 'New message',
-            'body' => str($this->message->body)->limit(80),
+            'title' => 'New message from '.($this->message->sender?->name ?? 'UrbanBNB'),
+            'body' => $this->preview(80),
             'thread' => $this->thread->id,
+            'booking_reference' => $this->thread->booking?->reference,
+            'url' => route('messages.show', $this->thread),
         ];
     }
 }

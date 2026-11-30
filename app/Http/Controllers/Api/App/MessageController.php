@@ -65,8 +65,9 @@ class MessageController extends Controller
         abort_unless($thread->isParticipant($user), 403);
         abort_if($thread->is_closed, 403, 'This conversation is closed.');
 
-        $data = $request->validate(['body' => ['required', 'string', 'min:1', 'max:2000']]);
-        $result = $this->messaging->send($thread, $user, $data['body']);
+        $data = $request->validate(\App\Services\Messaging\MessageMedia::rules(), \App\Services\Messaging\MessageMedia::messages());
+        $media = \App\Services\Messaging\MessageMedia::store($thread, $request);
+        $result = $this->messaging->send($thread, $user, (string) ($data['body'] ?? ''), $media);
 
         return response()->json([
             'message' => $this->presentMessage($result['message']->load('sender'), $user),
@@ -115,6 +116,7 @@ class MessageController extends Controller
             'is_system' => $m->is_system,
             'sender' => $m->is_system ? 'UrbanBnB' : ($m->sender?->name ?? ''),
             'flagged' => $m->isFlagged(),
+            'attachment' => \App\Services\Messaging\MessageMedia::present($m),
             'read_at' => $m->read_at?->toIso8601String(),
             'created_at' => $m->created_at?->toIso8601String(),
         ];

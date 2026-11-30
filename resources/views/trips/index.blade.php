@@ -5,11 +5,22 @@
 <h1 class="font-display text-[2rem] font-extrabold tracking-[-0.03em] text-ink">Your trips</h1>
 
 @if (session('checkin_code'))
+    @php [$codeRef, $code] = array_pad(explode('|', (string) session('checkin_code'), 2), 2, ''); @endphp
     <div class="card mt-6 p-7 text-center">
-        <p class="text-sm text-muted">Give this code to your host when you arrive</p>
-        <p class="num mt-3 font-display text-[2rem] font-extrabold tracking-[0.12em] text-ink">{{ session('checkin_code') }}</p>
-        <p class="mt-3 text-sm text-muted">Once they enter it, your host is paid 24 hours later.</p>
+        <p class="text-sm text-muted">Show this to your host when you arrive. They scan the QR or type the code.</p>
+        <div id="checkin-qr" class="mx-auto mt-4 inline-block rounded-xl bg-white p-3"
+             data-payload="URBANBNB|{{ $codeRef }}|{{ $code }}"></div>
+        <p class="num mt-3 font-display text-[2rem] font-extrabold tracking-[0.12em] text-ink">{{ $code }}</p>
+        <p class="num text-sm text-muted">Booking {{ $codeRef }}</p>
+        <p class="mt-3 text-sm text-muted">This code stays the same for this booking.</p>
     </div>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+      (function () {
+        var box = document.getElementById('checkin-qr');
+        if (box && window.QRCode) new QRCode(box, { text: box.dataset.payload, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
+      })();
+    </script>
 @endif
 
 <div class="mt-7 space-y-5">
@@ -66,6 +77,7 @@
                     <p class="num font-display text-lg font-extrabold text-ink sm:text-right">
                         ₹{{ number_format($trip->total_price_minor / 100, 2) }}
                     </p>
+                    <p class="text-xs text-muted sm:text-right">{{ $trip->paymentStatusLabel() }}</p>
                     @if ($trip->status->value === 'pending_payment')
                         <a href="{{ route('checkout.show', $trip) }}" class="btn btn-primary">Finish paying</a>
                     @endif

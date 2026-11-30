@@ -34,13 +34,34 @@
                     {{ $message->body }}
                 </p>
             @else
-                @php($mine = $message->sender_id === auth()->id())
+                @php $mine = $message->sender_id === auth()->id(); $mediaUrl = \App\Services\Messaging\MessageMedia::url($message); @endphp
                 <div class="flex {{ $mine ? 'justify-end' : 'justify-start' }}">
                     <div class="max-w-[80%]">
-                        <div class="rounded-2xl px-4 py-3 text-[15px] leading-relaxed
+                        @if ($mediaUrl && $message->attachment_kind === 'photo')
+                            <a href="{{ $mediaUrl }}" target="_blank" rel="noopener">
+                                <img src="{{ $mediaUrl }}" alt="Photo from {{ $message->sender?->name }}" loading="lazy"
+                                     class="max-h-80 w-auto rounded-2xl border border-line">
+                            </a>
+                        @elseif ($mediaUrl && $message->attachment_kind === 'video')
+                            <video src="{{ $mediaUrl }}" controls playsinline preload="metadata"
+                                   class="max-h-80 w-full rounded-2xl border border-line bg-black"></video>
+                        @endif
+                        @if ($caption = \App\Services\Messaging\MessageMedia::caption($message))
+                            <p class="mt-1 px-1 text-[11px] text-muted {{ $mine ? 'text-right' : '' }}">
+                                @if ($message->latitude !== null)
+                                    <a class="underline" target="_blank" rel="noopener"
+                                       href="https://www.google.com/maps?q={{ $message->latitude }},{{ $message->longitude }}">{{ $caption }}</a>
+                                @else
+                                    {{ $caption }}
+                                @endif
+                            </p>
+                        @endif
+                        @if (trim((string) $message->body) !== '')
+                        <div class="rounded-2xl px-4 py-3 text-[15px] leading-relaxed {{ $mediaUrl ? 'mt-2' : '' }}
                                     {{ $mine ? 'bg-brand text-brand-on' : 'bg-white shadow-pill' }}">
                             {{ $message->body }}
                         </div>
+                        @endif
                         <p class="num mt-1 px-1 text-[11px] text-muted {{ $mine ? 'text-right' : '' }}">
                             {{ $message->created_at->format('j M, g:ia') }}
                             @if ($mine && $message->read_at) · read @endif
@@ -57,20 +78,84 @@
             This conversation is closed. Contact us if you still need help with this stay.
         </p>
     @else
-        <form method="POST" action="{{ route('messages.store', $thread) }}" class="card mt-5 p-4">
+        @if ($errors->any())
+            <p class="mt-5 rounded-xl bg-[#FDF3F1] px-4 py-3 text-sm text-[#9F2C1E]">{{ $errors->first() }}</p>
+        @endif
+        <form id="chat-form" method="POST" action="{{ route('messages.store', $thread) }}" enctype="multipart/form-data" class="card mt-5 p-4">
             @csrf
             <label class="block">
                 <span class="sr-only">Your message</span>
-                <textarea name="body" rows="3" required maxlength="2000" class="field"
+                <textarea name="body" rows="3" maxlength="2000" class="field"
                           placeholder="Ask about arrival times, directions, anything about the stay…"></textarea>
             </label>
-            <div class="mt-3 flex items-center justify-between gap-3">
-                <p class="text-xs text-muted">
-                    Keep it here. Payments or plans agreed elsewhere are not covered.
-                </p>
-                <button class="btn btn-primary">Send</button>
+
+            {{-- Live camera photo (with GPS) and a video of at most 10 seconds. --}}
+            <input type="file" id="chat-photo" name="photo" accept="image/*" capture="environment" class="hidden">
+            <input type="file" id="chat-video" name="video" accept="video/mp4,video/quicktime,video/3gpp,video/*" capture="environment" class="hidden">
+            <input type="hidden" name="latitude"><input type="hidden" name="longitude">
+            <input type="hidden" name="accuracy"><input type="hidden" name="captured_at">
+            <p id="chat-media-status" class="mt-2 hidden text-sm text-muted" role="status"></p>
+
+            <div class="mt-3 flex flex-wrap items-center justify-between gap-3">
+                <div class="flex gap-2">
+                    <button type="button" id="chat-photo-btn" class="btn btn-outline">📷 Live photo</button>
+                    <button type="button" id="chat-video-btn" class="btn btn-outline">🎥 Video (10s)</button>
+                </div>
+                <button id="chat-send" class="btn btn-primary">Send</button>
             </div>
+            <p class="mt-2 text-xs text-muted">
+                Keep it here. Payments or plans agreed elsewhere are not covered.
+            </p>
         </form>
+        <script>
+          (function () {
+            var form = document.getElementById('chat-form');
+            var status = document.getElementById('chat-media-status');
+            var photo = document.getElementById('chat-photo');
+            var video = document.getElementById('chat-video');
+            var say = function (t) { status.textContent = t; status.classList.remove('hidden'); };
+            var reset = function (input) { input.value = ''; };
+
+            document.getElementById('chat-photo-btn').addEventListener('click', function () { photo.click(); });
+            document.getElementById('chat-video-btn').addEventListener('click', function () { video.click(); });
+
+            // Photo: needs the position where it was taken.
+            photo.addEventListener('change', function () {
+              if (!photo.files.length) return;
+              if (!navigator.geolocation) { say('This browser cannot share location, so the photo cannot be sent.'); reset(photo); return; }
+              say('Getting your location…');
+              navigator.geolocation.getCurrentPosition(function (pos) {
+                form.latitude.value = pos.coords.latitude;
+                form.longitude.value = pos.coords.longitude;
+                form.accuracy.value = Math.round(pos.coords.accuracy || 0);
+                form.captured_at.value = new Date().toISOString();
+                say('Sending photo…');
+                form.submit();
+              }, function () {
+                say('Allow location for this site to send a live photo. It shows where the photo was taken.');
+                reset(photo);
+              }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+            });
+
+            // Video: at most 10 seconds (the server checks again).
+            video.addEventListener('change', function () {
+              if (!video.files.length) return;
+              var file = video.files[0];
+              if (file.size > 20 * 1024 * 1024) { say('Videos can be at most 20 MB. Record a shorter clip.'); reset(video); return; }
+              var probe = document.createElement('video');
+              probe.preload = 'metadata';
+              probe.onloadedmetadata = function () {
+                URL.revokeObjectURL(probe.src);
+                if (probe.duration > 10.5) { say('Videos can be at most 10 seconds. This one is ' + probe.duration.toFixed(1) + ' seconds.'); reset(video); return; }
+                form.captured_at.value = new Date().toISOString();
+                say('Sending video…');
+                form.submit();
+              };
+              probe.onerror = function () { say('Could not read this video. Record it with your phone camera.'); reset(video); };
+              probe.src = URL.createObjectURL(file);
+            });
+          })();
+        </script>
     @endif
 
     <p class="mt-4 text-center text-xs text-muted">

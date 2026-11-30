@@ -61,7 +61,9 @@
                 <div class="rounded-lg bg-white p-4 ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
                     <p class="font-semibold">Money</p>
                     <dl class="mt-2 space-y-1 text-gray-600 dark:text-gray-300">
-                        <div class="flex justify-between"><dt>Guest paid</dt>
+                        <div class="flex justify-between"><dt>Payment</dt>
+                            <dd>{{ $record->paymentStatusLabel() }}</dd></div>
+                        <div class="flex justify-between"><dt>{{ $record->isPaid() ? 'Guest paid' : 'Booking total' }}</dt>
                             <dd>₹{{ number_format($escrow->gross_amount_minor / 100, 2) }}</dd></div>
                         <div class="flex justify-between"><dt>Commission</dt>
                             <dd>₹{{ number_format($escrow->platform_commission_minor / 100, 2) }}</dd></div>

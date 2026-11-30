@@ -13,7 +13,8 @@ class Message extends Model
 
     protected function casts(): array
     {
-        return ['is_system' => 'boolean', 'flags' => 'array', 'read_at' => 'datetime'];
+        return ['is_system' => 'boolean', 'flags' => 'array', 'read_at' => 'datetime', 'captured_at' => 'datetime',
+            'video_ms' => 'integer', 'location_accuracy_m' => 'integer'];
     }
 
     public function thread(): BelongsTo
