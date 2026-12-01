@@ -52,6 +52,9 @@ return [
                 'booking_confirmed' => env('WHATSAPP_TPL_BOOKING_CONFIRMED'),
                 'payout_sent' => env('WHATSAPP_TPL_PAYOUT_SENT'),
                 'refund_issued' => env('WHATSAPP_TPL_REFUND_ISSUED'),
+                'booking_declined' => env('WHATSAPP_TPL_BOOKING_DECLINED'),
+                // Every other booking event (guest, host and admin): Hi {{1}}, update on UrbanBNB booking {{2}} ({{3}}, {{4}}): {{5}}
+                'booking_update' => env('WHATSAPP_TPL_BOOKING_UPDATE'),
             ]),
         ],
     ],
@@ -71,6 +74,9 @@ return [
     ],
 
     // Channels a person gets by default until they choose otherwise.
+    // Extra addresses told about every booking event, besides admin accounts (comma separated).
+    'admin_emails' => env('NOTIFY_ADMIN_EMAILS'),
+
     'defaults' => [
         'push' => true,
         'sms' => true,         // transactional only, and only to a verified number

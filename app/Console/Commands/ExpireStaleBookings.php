@@ -38,6 +38,7 @@ final class ExpireStaleBookings extends Command
                         $booking->forceFill(['status' => BookingStatus::Expired])->save();
                         // The guest has been waiting on a host who never answered.
                         $booking->customer?->notify(new BookingDeclined($booking, expired: true));
+                        \App\Services\Notify\BookingEvents::tell($booking, 'declined', []);
                         $expired++;
                     } catch (Throwable $e) {
                         report($e);

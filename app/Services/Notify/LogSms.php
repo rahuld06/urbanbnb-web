@@ -19,21 +19,3 @@ final class LogSms implements SmsGateway
         return substr($phone, 0, 3).str_repeat('*', max(0, strlen($phone) - 5)).substr($phone, -2);
     }
 }
-
-final class LogWhatsApp implements WhatsAppGateway
-{
-    public function send(string $e164Phone, Alert $alert): void
-    {
-        Log::info('notify.whatsapp (log driver, not sent)', ['to' => LogSms::mask($e164Phone), 'key' => $alert->key, 'vars' => $alert->vars]);
-    }
-}
-
-final class LogPush implements PushGateway
-{
-    public function send(string $deviceToken, string $platform, Alert $alert): bool
-    {
-        Log::info('notify.push (log driver, not sent)', ['platform' => $platform, 'key' => $alert->key, 'title' => $alert->title]);
-
-        return true;
-    }
-}

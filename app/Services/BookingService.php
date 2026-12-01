@@ -49,6 +49,10 @@ final class BookingService
         int $guests,
         ?int $unitId = null,
     ): array {
+        if (! $customer->hasSubmittedKyc()) {
+            throw new EscrowException('Add your ID (Aadhaar, driving licence or passport) before booking. You only do this once.',
+                'KYC_REQUIRED', 403);
+        }
         $unit = $this->resolveUnit($listing, $unitId);
         $this->assertBookable($customer, $listing, $checkIn, $checkOut, $guests, $unit);
         $quote = $this->pricing->quote($listing, $checkIn, $checkOut, $guests, $unit);
@@ -179,6 +183,7 @@ final class BookingService
         } elseif ($firstTime) {
             // The clock is already running on this host, so tell them at once.
             $booking->host->notify(new BookingRequestReceived($booking));
+            \App\Services\Notify\BookingEvents::tell($booking, 'payment_received', ['guest']);
         }
 
         return $booking->refresh();
@@ -203,6 +208,7 @@ final class BookingService
         ])->save();
 
         $booking->customer->notify(new BookingDeclined($booking));
+        \App\Services\Notify\BookingEvents::tell($booking, 'declined', []);
 
         return $booking;
     }
@@ -233,6 +239,9 @@ final class BookingService
             'cancellation_reason' => $reason,
             'cancellation_refund_minor' => $refundMinor,
         ])->save();
+        // Before payment the host never heard of it; after, they need to know the dates are free.
+        \App\Services\Notify\BookingEvents::tell($booking, 'cancelled', $escrow?->gateway_payment_id === null ? [] : ['host'],
+            $refundMinor !== null ? ['amount_minor' => $refundMinor] : []);
 
         return $booking;
     }
@@ -347,21 +356,79 @@ final class BookingService
             ->payouts($escrow->payout_driver)->supportsPartialRefund();
     }
 
-    /** Called when the host scans the guest's QR code. */
-    public function checkIn(Booking $booking, User $host, string $code): Booking
+    /**
+     * The guest scans the host's QR at the door, checks the room and confirms.
+     * The code is the host's check-in code for this booking (issueCheckInCode).
+     *
+     * @param array<string, bool> $answers checklist key => ok (config('stays.check_in'))
+     */
+    public function guestCheckIn(Booking $booking, User $guest, string $code, array $answers, ?string $notes = null): Booking
     {
+        abort_unless($booking->customer_id === $guest->id, 403);
         $this->assertStatus($booking, BookingStatus::Confirmed);
 
-        if (! hash_equals((string) $booking->check_in_code_hash, hash_hmac('sha256', $code, config('app.key')))) {
-            throw new EscrowException('Invalid check-in code.', 'INVALID_CHECK_IN_CODE', 422);
+        if (! hash_equals((string) $booking->check_in_code_hash, hash_hmac('sha256', strtoupper(trim($code)), config('app.key')))) {
+            throw new EscrowException('That is not this stay\'s check-in code. Scan the QR your host shows you.', 'INVALID_CHECK_IN_CODE', 422);
         }
         if (now()->lt($booking->scheduled_arrival_at->copy()->subHours(12))) {
             throw new EscrowException('Check-in opens 12 hours before arrival.', 'CHECK_IN_TOO_EARLY', 409);
         }
 
-        $this->escrow->recordCheckIn($booking, 'qr_scan', $host);
+        $inspection = $this->recordInspection($booking, 'check_in', $guest, config('stays.check_in'), $answers, $notes);
+        $this->escrow->recordCheckIn($booking, 'qr_scan', $guest);   // the guest scanned the host's QR
+        \App\Services\Notify\BookingEvents::tell($booking->refresh(), 'checked_in', ['guest', 'host'], ['problems' => $inspection->problems()]);
 
-        return $booking->refresh();
+        return $booking;
+    }
+
+    /** The code the guest shows at check-out (QR "URBANBNB-OUT|reference|code"). Same every time. */
+    public function checkOutCode(Booking $booking): string
+    {
+        return strtoupper(substr(hash_hmac('sha256', 'checkout|'.$booking->reference, (string) config('app.key')), 0, 10));
+    }
+
+    /**
+     * The host scans the guest's check-out QR and records the room inspection.
+     *
+     * @param array<string, bool> $answers checklist key => ok (config('stays.check_out'))
+     * @param list<\Illuminate\Http\UploadedFile> $photos
+     */
+    public function hostCheckOut(Booking $booking, User $host, string $code, array $answers, ?string $notes = null, array $photos = []): Booking
+    {
+        abort_unless($booking->host_id === $host->id, 403);
+        if ($booking->status !== BookingStatus::CheckedIn || $booking->checked_out_at !== null) {
+            throw new EscrowException('Check-out is for guests who have checked in and not yet left.', 'NOT_CHECKED_IN', 409);
+        }
+        if (! hash_equals($this->checkOutCode($booking), strtoupper(trim($code)))) {
+            throw new EscrowException('That is not this guest\'s check-out code. Scan the QR on their phone.', 'INVALID_CHECK_OUT_CODE', 422);
+        }
+
+        $paths = array_map(fn ($p) => $p->store("inspections/{$booking->id}", 'local'), array_slice($photos, 0, (int) config('stays.check_out_max_photos')));
+        $inspection = $this->recordInspection($booking, 'check_out', $host, config('stays.check_out'), $answers, $notes, $paths);
+        $booking->forceFill(['checked_out_at' => now()])->save();
+        \App\Services\Notify\BookingEvents::tell($booking->refresh(), 'checked_out', ['guest', 'host'], ['problems' => $inspection->problems()]);
+
+        return $booking;
+    }
+
+    /** @param array<string, string> $items @param array<string, bool> $answers */
+    private function recordInspection(Booking $booking, string $kind, User $by, array $items, array $answers, ?string $notes, array $photos = []): \App\Models\StayInspection
+    {
+        $checklist = [];
+        foreach ($items as $key => $label) {
+            $checklist[] = ['key' => $key, 'label' => $label, 'ok' => filter_var($answers[$key] ?? false, FILTER_VALIDATE_BOOLEAN)];
+        }
+
+        return \App\Models\StayInspection::query()->updateOrCreate(
+            ['booking_id' => $booking->id, 'kind' => $kind],
+            [
+                'user_id' => $by->id,
+                'checklist' => $checklist,
+                'all_ok' => collect($checklist)->every(fn ($i) => $i['ok']),
+                'notes' => $notes ? mb_substr(trim($notes), 0, 2000) : null,
+                'photos' => $photos ?: null,
+            ],
+        );
     }
 
     /**

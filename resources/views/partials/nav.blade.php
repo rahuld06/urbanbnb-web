@@ -109,6 +109,13 @@
                                 </span>
                             @endif
                         </a>
+                        <a href="{{ route('notifications') }}" class="flex items-center justify-between px-4 py-3 text-sm hover:bg-shell">
+                            Notifications
+                            @if ($n = $user->unreadNotifications()->count())
+                                <span class="num grid h-5 min-w-5 place-items-center rounded-full bg-brand px-1.5 text-xs font-bold text-brand-on">{{ $n }}</span>
+                            @endif
+                        </a>
+                        <a href="{{ route('kyc') }}" class="block px-4 py-3 text-sm hover:bg-shell">Your ID</a>
                         <a href="{{ route('wishlist') }}" class="block px-4 py-3 text-sm hover:bg-shell">Saved places</a>
                         <a href="{{ route('tickets') }}" class="block px-4 py-3 text-sm hover:bg-shell">Support tickets</a>
                         <a href="{{ route('support') }}" class="block px-4 py-3 text-sm hover:bg-shell">Help</a>

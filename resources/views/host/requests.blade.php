@@ -63,10 +63,11 @@
 </div>
 
 <h2 class="mt-12 font-display text-xl font-bold text-ink">Arrivals</h2>
-<p class="mt-1.5 max-w-[60ch] text-sm text-muted">Enter the guest's code when they arrive. That starts the 24-hour clock on your payout.</p>
+<p class="mt-1.5 max-w-[60ch] text-sm text-muted">When your guest arrives, show them this QR. They scan it, check the room and confirm their check-in.</p>
 
 <div class="mt-4 space-y-4">
     @forelse ($arrivals as $booking)
+        @php $inCode = $bookingService->issueCheckInCode($booking); @endphp
         <article class="card p-5 sm:p-6">
             <div class="flex flex-wrap items-center gap-5">
                 <div class="min-w-[14rem] flex-1">
@@ -74,12 +75,12 @@
                     <p class="num mt-1 text-sm text-muted">
                         {{ $booking->listing->title }}, arrives {{ $booking->check_in_date->format('j M Y') }}
                     </p>
+                    <p class="mt-2 text-sm">Guest ID: <strong>{{ ['approved' => 'verified', 'pending' => 'submitted, under review'][$booking->customer->guestKycState()] ?? 'not given' }}</strong></p>
                 </div>
-                <form method="POST" action="{{ route('host.bookings.check-in', $booking) }}" class="flex flex-1 gap-2 sm:flex-none">
-                    @csrf
-                    <input name="code" required placeholder="Guest code" class="field num flex-1 sm:w-48">
-                    <button class="btn btn-primary">Check in</button>
-                </form>
+                <div class="text-center">
+                    <div class="js-qr inline-block rounded-xl bg-white p-2" data-payload="URBANBNB-IN|{{ $booking->reference }}|{{ $inCode }}"></div>
+                    <p class="num mt-1 text-sm font-bold tracking-[0.1em] text-ink">{{ $inCode }}</p>
+                </div>
             </div>
         </article>
     @empty
@@ -87,6 +88,29 @@
             <p class="text-muted">No confirmed arrivals yet.</p>
         </div>
     @endforelse
+
+    @if ($staying->isNotEmpty())
+        <h2 class="mt-10 font-display text-xl font-bold text-ink">Guests staying now</h2>
+        <p class="mt-1.5 max-w-[60ch] text-sm text-muted">At check-out, scan the guest's QR (or type its code) and inspect the room.</p>
+        @foreach ($staying as $booking)
+            <article class="card mt-4 flex flex-wrap items-center gap-4 p-5">
+                <div class="min-w-[14rem] flex-1">
+                    <p class="font-display font-bold text-ink">{{ $booking->customer->name }} · {{ $booking->listing->title }}</p>
+                    <p class="num mt-1 text-sm text-muted">Leaves {{ $booking->check_out_date->format('j M Y') }}</p>
+                    @if (($in = $booking->inspections->firstWhere('kind', 'check_in')) && ! $in->all_ok)
+                        <p class="mt-1 text-sm text-[#9F2C1E]">At check-in the guest reported: {{ implode('; ', $in->problems()) }}</p>
+                    @endif
+                </div>
+                <a href="{{ route('host.bookings.check-out', $booking) }}" class="btn btn-primary">Check out</a>
+            </article>
+        @endforeach
+    @endif
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <script>
+      document.querySelectorAll('.js-qr').forEach(function (box) {
+        if (window.QRCode) new QRCode(box, { text: box.dataset.payload, width: 160, height: 160, correctLevel: QRCode.CorrectLevel.M });
+      });
+    </script>
 
     @if ($deposits->isNotEmpty())
         <h2 class="mt-10 text-lg font-bold text-ink">Security deposits</h2>

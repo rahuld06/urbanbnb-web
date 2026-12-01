@@ -25,7 +25,7 @@ final class BookingDeclined extends Notification implements ShouldQueue
 
     public function via(object $notifiable): array
     {
-        return $this->channelsFor($notifiable, ['mail', 'database'], ['push']);
+        return $this->channelsFor($notifiable, ['mail', 'database'], ['push', 'whatsapp']);
     }
 
     public function toMail(object $notifiable): MailMessage

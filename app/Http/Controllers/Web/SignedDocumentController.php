@@ -38,6 +38,16 @@ class SignedDocumentController extends Controller
         ]);
     }
 
+    /** A check-out inspection photo. */
+    public function inspectionPhoto(\App\Models\StayInspection $inspection, int $index): \Symfony\Component\HttpFoundation\BinaryFileResponse
+    {
+        $path = $inspection->photos[$index] ?? null;
+        $disk = \Illuminate\Support\Facades\Storage::disk('local');
+        abort_unless($path && $disk->exists($path), 404);
+
+        return response()->file($disk->path($path), ['Cache-Control' => 'private, max-age=3600']);
+    }
+
     public function invoice(Invoice $invoice): View
     {
         return view('invoices.show', ['invoice' => $invoice->load('booking.listing')]);

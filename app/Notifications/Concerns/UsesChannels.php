@@ -34,6 +34,11 @@ trait UsesChannels
 
         $channels = $base;
 
+        // Phone sign-ups without a real email yet: nothing to send mail to.
+        if ($notifiable->needsEmail()) {
+            $channels = array_values(array_diff($channels, ['mail']));
+        }
+
         if ($pref !== null && ! $notifiable->wants($pref)) {
             $channels = array_values(array_diff($channels, ['mail']));
         }
@@ -53,7 +58,7 @@ trait UsesChannels
             $channels[] = SmsChannel::class;
         }
 
-        if (in_array('whatsapp', $short, true) && $reachable && $notifiable->wantsChannel('whatsapp')) {
+        if (in_array('whatsapp', $short, true) && $notifiable->reachableOnWhatsApp()) {
             $channels[] = WhatsAppChannel::class;
         }
 

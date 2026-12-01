@@ -33,7 +33,7 @@ class BookingController extends Controller
     {
         $this->authorize('viewAsCustomer', $booking);
 
-        return BookingResource::make($booking->load(['listing.photos', 'listing.host.hostProfile', 'escrowTransaction', 'review']));
+        return BookingResource::make($booking->load(['listing.photos', 'listing.host.hostProfile', 'escrowTransaction', 'review', 'inspections.user']));
     }
 
     /** Returns the provider-specific checkout payload (Razorpay order by default). */
@@ -64,11 +64,5 @@ class BookingController extends Controller
         return BookingResource::make($this->bookings->cancelByCustomer($booking, $request->user(), $reason));
     }
 
-    public function checkInCode(Request $request, Booking $booking): JsonResponse
-    {
-        $this->authorize('viewAsCustomer', $booking);
 
-        return response()->json(['code' => $this->bookings->issueCheckInCode($booking)])
-            ->header('Cache-Control', 'no-store');
-    }
 }

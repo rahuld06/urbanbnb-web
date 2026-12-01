@@ -100,7 +100,7 @@ final class EveryPageOpensTest extends TestCase
 
         Sanctum::actingAs($guest);
         foreach (['/api/v1/me', '/api/v1/account', '/api/v1/account/channels', '/api/v1/customer/bookings',
-            "/api/v1/customer/bookings/{$confirmed->reference}", "/api/v1/customer/bookings/{$confirmed->reference}/check-in-code",
+            "/api/v1/customer/bookings/{$confirmed->reference}", "/api/v1/customer/kyc", '/api/v1/customer/stay-checklists',
             "/api/v1/customer/bookings/{$confirmed->reference}/documents", '/api/v1/customer/wishlist', '/api/v1/customer/wishlist/ids',
             "/api/v1/bookings/{$confirmed->reference}/thread", '/api/v1/messages', "/api/v1/messages/{$thread->id}",
             '/api/v1/notifications', '/api/v1/tickets', "/api/v1/tickets/{$ticket->id}"] as $url) {

@@ -114,7 +114,11 @@ Route::prefix('v1')->name('api.')->group(function () {
                 Route::post('bookings/{booking}/payment/verify', [PaymentController::class, 'verify'])
                     ->middleware('throttle:checkout')->name('bookings.payment.verify');
                 Route::post('bookings/{booking}/cancel', [CustomerBookingController::class, 'cancel'])->name('bookings.cancel');
-                Route::get('bookings/{booking}/check-in-code', [CustomerBookingController::class, 'checkInCode'])->name('bookings.check-in-code');
+                Route::post('bookings/{booking}/check-in', [\App\Http\Controllers\Api\Customer\StayController::class, 'checkIn'])->middleware('throttle:10,1')->name('bookings.check-in');
+                Route::get('bookings/{booking}/check-out-code', [\App\Http\Controllers\Api\Customer\StayController::class, 'checkOutCode'])->name('bookings.check-out-code');
+                Route::get('kyc', [\App\Http\Controllers\Api\Customer\StayController::class, 'kyc'])->name('kyc.show');
+                Route::post('kyc', [\App\Http\Controllers\Api\Customer\StayController::class, 'submitKyc'])->middleware('throttle:10,1')->name('kyc.store');
+                Route::get('stay-checklists', [\App\Http\Controllers\Api\Customer\StayController::class, 'checklists'])->name('stay-checklists');
                 Route::post('bookings/{booking}/disputes', [DisputeController::class, 'store'])->name('bookings.disputes.store');
                 Route::post('bookings/{booking}/review', [GuestController::class, 'storeReview'])->middleware('throttle:10,1')->name('bookings.review');
                 Route::get('bookings/{booking}/documents', [GuestController::class, 'documents'])->name('bookings.documents');
@@ -169,7 +173,9 @@ Route::prefix('v1')->name('api.')->group(function () {
                     Route::post('booking-requests/{booking}/approve', [BookingRequestController::class, 'approve'])->name('booking-requests.approve');
                     Route::post('booking-requests/{booking}/decline', [BookingRequestController::class, 'decline'])->name('booking-requests.decline');
 
-                    Route::post('bookings/{booking}/check-in', [CheckInController::class, 'store'])->name('bookings.check-in');
+                    Route::get('bookings/{booking}/check-in-code', [CheckInController::class, 'code'])->name('bookings.check-in-code');
+                    Route::post('bookings/{booking}/check-out', [CheckInController::class, 'checkOut'])->middleware('throttle:10,1')->name('bookings.check-out');
+                    Route::get('stay-checklists', [\App\Http\Controllers\Api\Customer\StayController::class, 'checklists'])->name('stay-checklists');
 
                     Route::get('earnings/summary', [EarningsController::class, 'summary'])->name('earnings.summary');
                     Route::get('earnings/ledger', [EarningsController::class, 'ledger'])->name('earnings.ledger');

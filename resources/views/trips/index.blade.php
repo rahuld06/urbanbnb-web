@@ -4,23 +4,12 @@
 @section('content')
 <h1 class="font-display text-[2rem] font-extrabold tracking-[-0.03em] text-ink">Your trips</h1>
 
-@if (session('checkin_code'))
-    @php [$codeRef, $code] = array_pad(explode('|', (string) session('checkin_code'), 2), 2, ''); @endphp
-    <div class="card mt-6 p-7 text-center">
-        <p class="text-sm text-muted">Show this to your host when you arrive. They scan the QR or type the code.</p>
-        <div id="checkin-qr" class="mx-auto mt-4 inline-block rounded-xl bg-white p-3"
-             data-payload="URBANBNB|{{ $codeRef }}|{{ $code }}"></div>
-        <p class="num mt-3 font-display text-[2rem] font-extrabold tracking-[0.12em] text-ink">{{ $code }}</p>
-        <p class="num text-sm text-muted">Booking {{ $codeRef }}</p>
-        <p class="mt-3 text-sm text-muted">This code stays the same for this booking.</p>
+@if (! in_array(auth()->user()->guestKycState(), ['approved', 'pending'], true))
+    <div class="card mt-6 p-5">
+        <p class="font-semibold text-ink">Add your ID before your next booking</p>
+        <p class="mt-1 text-sm text-muted">Aadhaar (masked), driving licence or passport. It takes a minute and you only do it once.</p>
+        <a href="{{ route('kyc') }}" class="btn btn-primary mt-3">Add my ID</a>
     </div>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-    <script>
-      (function () {
-        var box = document.getElementById('checkin-qr');
-        if (box && window.QRCode) new QRCode(box, { text: box.dataset.payload, width: 220, height: 220, correctLevel: QRCode.CorrectLevel.M });
-      })();
-    </script>
 @endif
 
 <div class="mt-7 space-y-5">
@@ -82,9 +71,16 @@
                         <a href="{{ route('checkout.show', $trip) }}" class="btn btn-primary">Finish paying</a>
                     @endif
                     @if ($trip->status->value === 'confirmed')
-                        <form method="POST" action="{{ route('trips.check-in-code', $trip) }}">@csrf
-                            <button class="btn btn-outline w-full">Get check-in code</button>
-                        </form>
+                        <a href="{{ route('trips.check-in', $trip) }}" class="btn btn-primary w-full justify-center">Check in</a>
+                    @endif
+                    @if ($trip->status->value === 'checked_in' && ! $trip->checked_out_at)
+                        @php $outCode = app(\App\Services\BookingService::class)->checkOutCode($trip); @endphp
+                        <details class="text-center">
+                            <summary class="btn btn-outline w-full cursor-pointer justify-center">Check-out QR</summary>
+                            <div class="js-qr mt-3 inline-block rounded-xl bg-white p-2" data-payload="URBANBNB-OUT|{{ $trip->reference }}|{{ $outCode }}"></div>
+                            <p class="num mt-1 font-bold tracking-[0.1em] text-ink">{{ $outCode }}</p>
+                            <p class="text-xs text-muted">Show this to your host when you leave.</p>
+                        </details>
                     @endif
                     @if (app(\App\Services\Reviews\ReviewService::class)->canReview($trip, auth()->user()))
                         <a href="{{ route('reviews.create', $trip) }}" class="btn btn-primary w-full justify-center text-sm sm:w-auto">
@@ -154,6 +150,12 @@
 </div>
 
 <div class="mt-8">{{ $trips->links() }}</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+  document.querySelectorAll('.js-qr').forEach(function (box) {
+    if (window.QRCode) new QRCode(box, { text: box.dataset.payload, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M });
+  });
+</script>
 @endsection
 
 @push('scripts')

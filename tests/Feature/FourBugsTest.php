@@ -22,7 +22,7 @@ use Tests\TestCase;
 /**
  * 1. Message notifications open the conversation and are cleared by reading it;
  *    chat takes a live photo with GPS and a video of at most 10 seconds.
- * 2. The check-in code stays the same, so a QR on screen keeps working.
+ * 2. The check-in code stays the same, so a QR on screen keeps working (now shown by the host).
  * 3. The confirmation shows payment details only after a real payment.
  * 4. Unpaid or released bookings never show as paid.
  */
@@ -132,19 +132,20 @@ final class FourBugsTest extends TestCase
     public function test_the_check_in_code_stays_the_same_and_the_scanned_code_works(): void
     {
         [$booking, $guest, $host] = $this->booking();
-        Sanctum::actingAs($guest, ['*']);
-        $first = $this->getJson("/api/v1/customer/bookings/{$booking->reference}/check-in-code")->json('code');
-        $second = $this->getJson("/api/v1/customer/bookings/{$booking->reference}/check-in-code")->json('code');
+        Sanctum::actingAs($host, ['*']);
+        $first = $this->getJson("/api/v1/host/bookings/{$booking->reference}/check-in-code")->json('code');
+        $second = $this->getJson("/api/v1/host/bookings/{$booking->reference}/check-in-code")->json('code');
         $this->assertSame($first, $second, 'opening the code again must not replace it');
 
-        // The website shows the same code, as a QR the host app understands.
-        $this->actingAs($guest)->post("/trips/{$booking->reference}/check-in-code");
-        $this->get('/trips')->assertSee("URBANBNB|{$booking->reference}|{$first}", false);
+        // The host's website page shows the same code, as the QR the guest scans.
+        $this->actingAs($host)->get('/host/requests')->assertSee("URBANBNB-IN|{$booking->reference}|{$first}", false);
 
         CarbonImmutable::setTestNow('2026-12-20 15:00:00');
         $this->app['auth']->forgetGuards();
-        Sanctum::actingAs($host, ['*']);
-        $r = $this->postJson("/api/v1/host/bookings/{$booking->reference}/check-in", ['code' => $first]); $r->assertOk();
+        Sanctum::actingAs($guest, ['*']);
+        $this->postJson("/api/v1/customer/bookings/{$booking->reference}/check-in",
+            ['code' => "URBANBNB-IN|{$booking->reference}|{$first}", 'check' => array_fill_keys(array_keys(config('stays.check_in')), true)])
+            ->assertOk();
         $this->assertNotNull($booking->refresh()->checked_in_at);
     }
 

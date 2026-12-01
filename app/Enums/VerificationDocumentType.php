@@ -21,6 +21,11 @@ enum VerificationDocumentType: string
     case Noc = 'noc';
     case GstinCertificate = 'gstin_certificate';
 
+    // Guest ID (KYC before booking)
+    case Aadhaar = 'aadhaar';
+    case DrivingLicence = 'driving_licence';
+    case Passport = 'passport';
+
     public function label(): string
     {
         return match ($this) {
@@ -30,6 +35,9 @@ enum VerificationDocumentType: string
             self::PropertyOwnership => 'Proof you own the property',
             self::Noc => 'No-objection certificate',
             self::GstinCertificate => 'GST registration certificate',
+            self::Aadhaar => 'Aadhaar card',
+            self::DrivingLicence => 'Driving licence',
+            self::Passport => 'Passport',
         };
     }
 
@@ -42,6 +50,9 @@ enum VerificationDocumentType: string
             self::PropertyOwnership => 'Sale deed, property tax receipt or electricity bill in your name.',
             self::Noc => 'Only if you are not the owner: written permission from the owner or society.',
             self::GstinCertificate => 'Only if you gave us a GSTIN.',
+            self::Aadhaar => 'Upload a masked Aadhaar (first 8 digits hidden), as UIDAI asks. Download it from myaadhaar.uidai.gov.in. Both sides in one photo or PDF.',
+            self::DrivingLicence => 'Both sides in one photo or PDF. Name and photo must be readable.',
+            self::Passport => 'The page with your photo and name.',
         };
     }
 
@@ -49,6 +60,17 @@ enum VerificationDocumentType: string
     public function isRequired(): bool
     {
         return in_array($this, [self::GovernmentId, self::Pan, self::PropertyOwnership], true);
+    }
+
+    /** The ID a guest gives before booking. */
+    public static function guestIdTypes(): array
+    {
+        return [self::Aadhaar, self::DrivingLicence, self::Passport];
+    }
+
+    public function isGuestId(): bool
+    {
+        return in_array($this, self::guestIdTypes(), true);
     }
 
     /** Either of these satisfies the property check. */
@@ -66,6 +88,7 @@ enum VerificationDocumentType: string
             self::AddressProof => ['user', []],
             self::PropertyOwnership, self::Noc => ['profile', ['is_property_docs_verified']],
             self::GstinCertificate => ['profile', ['is_gstin_verified']],
+            self::Aadhaar, self::DrivingLicence, self::Passport => ['user', ['is_identity_verified']],
         };
     }
 }

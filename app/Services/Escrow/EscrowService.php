@@ -196,6 +196,7 @@ final class EscrowService
             // The guest has now been charged, so the tax invoice is due.
             $this->invoices->bookingInvoice($booking->refresh());
             $booking->customer->notify(new BookingConfirmed($booking));
+            \App\Services\Notify\BookingEvents::tell($booking, 'confirmed', ['host']);
 
             // Open the thread with a line both sides can see, so nobody has to
             // start a conversation from nothing.
@@ -365,6 +366,7 @@ final class EscrowService
             $e->booking->forceFill(['status' => BookingStatus::Completed, 'completed_at' => now()])->save();
             $this->invoices->payoutStatement($e->refresh());
             $e->host->notify(new PayoutSent($e));
+            \App\Services\Notify\BookingEvents::tell($e->booking, 'payout_sent', [], ['amount_minor' => $e->payableToHostMinor()]);
             \App\Support\Audit::record('escrow.released', $e, new: ['amount_minor' => $e->payableToHostMinor()]);
 
             return;
@@ -451,6 +453,7 @@ final class EscrowService
             $e->booking->nights()->delete();
             $this->invoices->creditNote($e->booking, $remaining, $reason);
             $e->booking->customer->notify(new RefundIssued($e, $remaining, $reason));
+            \App\Services\Notify\BookingEvents::tell($e->booking, 'refunded', [], ['amount_minor' => $remaining]);
             \App\Support\Audit::record('escrow.refunded', $e, new: ['amount_minor' => $remaining], reason: $reason);
 
             return $e;
@@ -507,6 +510,7 @@ final class EscrowService
 
             $this->invoices->creditNote($e->booking, $amountMinor, $reason);
             $e->booking->customer->notify(new RefundIssued($e, $amountMinor, $reason));
+            \App\Services\Notify\BookingEvents::tell($e->booking, 'refunded', [], ['amount_minor' => $amountMinor]);
             \App\Support\Audit::record('escrow.refunded', $e, new: ['amount_minor' => $amountMinor], reason: $reason);
 
             return $e;

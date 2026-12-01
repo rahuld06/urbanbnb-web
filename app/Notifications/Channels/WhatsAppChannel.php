@@ -18,8 +18,7 @@ final class WhatsAppChannel
 
     public function send(object $notifiable, Notification $notification): void
     {
-        if (! $notifiable instanceof User || ! $notifiable->phone || ! $notifiable->is_phone_verified
-            || ! $notifiable->wantsChannel('whatsapp')) {
+        if (! $notifiable instanceof User || ! $notifiable->reachableOnWhatsApp()) {
             return;
         }
 

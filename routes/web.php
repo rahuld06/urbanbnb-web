@@ -72,6 +72,8 @@ Route::middleware('signed')->prefix('signed')->name('signed.')->group(function (
         ->where('invoice', '.+');   // invoice numbers contain slashes: INV/2026-27/000001
     // Chat photos and videos: only the two people in the conversation get these links.
     Route::get('/messages/media/{message}', [\App\Http\Controllers\Web\SignedDocumentController::class, 'messageMedia'])->name('message-media');
+    Route::get('/inspections/{inspection}/photos/{index}', [\App\Http\Controllers\Web\SignedDocumentController::class, 'inspectionPhoto'])
+        ->whereNumber('index')->name('inspection-photo');
 });
 
 /*
@@ -170,7 +172,17 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::post('/trips/{booking}/review', [ReviewController::class, 'store'])
         ->middleware('throttle:10,1')->name('reviews.store');
     Route::post('/trips/{booking}/cancel', [TripController::class, 'cancel'])->name('trips.cancel');
-    Route::post('/trips/{booking}/check-in-code', [TripController::class, 'checkInCode'])->name('trips.check-in-code');
+    Route::get('/trips/{booking}/check-in', [TripController::class, 'checkInForm'])->name('trips.check-in');
+    Route::post('/trips/{booking}/check-in', [TripController::class, 'checkIn'])->middleware('throttle:10,1')->name('trips.check-in.store');
+    Route::get('/account/kyc', [\App\Http\Controllers\Web\KycController::class, 'show'])->name('kyc');
+    // Every update the person was sent, as a record on the site; opening the page marks them read.
+    Route::get('/notifications', function (\Illuminate\Http\Request $request) {
+        $page = $request->user()->notifications()->latest()->paginate(30);
+        $request->user()->unreadNotifications()->update(['read_at' => now()]);
+
+        return view('account.notifications', ['notifications' => $page]);
+    })->name('notifications');
+    Route::post('/account/kyc', [\App\Http\Controllers\Web\KycController::class, 'store'])->middleware('throttle:10,1')->name('kyc.store');
     // Six-step host onboarding (profile, property, listing, KYC, payouts, agreement).
     Route::get('/become-a-host', [\App\Http\Controllers\Web\Host\HostOnboardingController::class, 'show'])->name('host.apply.form');
     Route::post('/become-a-host', [\App\Http\Controllers\Web\Host\HostOnboardingController::class, 'store'])
@@ -217,7 +229,8 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::get('/requests', [HostRequestController::class, 'index'])->name('requests');
             Route::post('/requests/{booking}/approve', [HostRequestController::class, 'approve'])->name('requests.approve');
             Route::post('/requests/{booking}/decline', [HostRequestController::class, 'decline'])->name('requests.decline');
-            Route::post('/bookings/{booking}/check-in', [HostRequestController::class, 'checkIn'])->name('bookings.check-in');
+            Route::get('/bookings/{booking}/check-out', [HostRequestController::class, 'checkOutForm'])->name('bookings.check-out');
+            Route::post('/bookings/{booking}/check-out', [HostRequestController::class, 'checkOut'])->middleware('throttle:10,1')->name('bookings.check-out.store');
             Route::post('/bookings/{booking}/deposit-claim', [HostRequestController::class, 'claimDeposit'])->name('bookings.deposit-claim');
 
             Route::get('/listings', [HostListingController::class, 'index'])->name('listings');

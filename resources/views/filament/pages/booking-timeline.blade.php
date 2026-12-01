@@ -105,4 +105,25 @@
             </div>
         </aside>
     </div>
+    {{-- What the guest found at check-in and the host found at check-out. --}}
+    @foreach ($record->inspections()->with('user')->get() as $inspection)
+        <div class="mt-6 rounded-lg bg-white p-4 text-sm ring-1 ring-gray-200 dark:bg-gray-800 dark:ring-gray-700">
+            <p class="font-semibold">{{ $inspection->kind === 'check_in' ? 'Check-in (room check by guest)' : 'Check-out (inspection by host)' }}
+                · {{ $inspection->user?->name }} · {{ $inspection->created_at?->timezone('Asia/Kolkata')->format('j M Y, g:i a') }}
+                · <span class="{{ $inspection->all_ok ? 'text-success-600' : 'text-danger-600' }}">{{ $inspection->all_ok ? 'All in order' : 'Problems reported' }}</span></p>
+            <ul class="mt-2 space-y-1">
+                @foreach ($inspection->checklist as $item)
+                    <li>{{ $item['ok'] ? '✓' : '✗' }} {{ $item['label'] }}</li>
+                @endforeach
+            </ul>
+            @if ($inspection->notes) <p class="mt-2 text-gray-600 dark:text-gray-300">Note: {{ $inspection->notes }}</p> @endif
+            @if ($urls = $inspection->photoUrls())
+                <div class="mt-2 flex flex-wrap gap-2">
+                    @foreach ($urls as $url)
+                        <a href="{{ $url }}" target="_blank" rel="noopener"><img src="{{ $url }}" alt="Inspection photo" class="h-20 w-28 rounded object-cover"></a>
+                    @endforeach
+                </div>
+            @endif
+        </div>
+    @endforeach
 </x-filament-panels::page>

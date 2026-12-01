@@ -19,7 +19,8 @@ trait BuildsMarketplace
 {
     protected function makeUser(array $attrs = [], UserRole $role = UserRole::Customer): User
     {
-        $user = User::factory()->create($attrs);
+        // Test guests have given their ID (booking needs it); pass is_identity_verified => false to test without.
+        $user = User::factory()->create($attrs + ['is_identity_verified' => true]);
         $user->forceFill(['role' => $role])->save();
 
         return $user->refresh();

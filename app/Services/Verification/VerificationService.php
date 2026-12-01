@@ -105,6 +105,9 @@ final class VerificationService
         $items = [];
 
         foreach (VerificationDocumentType::cases() as $type) {
+            if ($type->isGuestId()) {
+                continue;   // guest ID is asked for at booking, not on the host checklist
+            }
             $latest = $documents->get($type->value)?->first();
 
             $items[] = [

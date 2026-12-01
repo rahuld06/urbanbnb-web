@@ -35,6 +35,12 @@ class CheckoutController extends Controller
                     .'invoice are sent there, so a wrong address means you never receive them.');
         }
 
+        if (! $request->user()->hasSubmittedKyc()) {
+            session()->put('kyc.return', url()->previous());
+
+            return redirect()->route('kyc')->with('warning', 'Add your ID once before your first booking. It takes a minute.');
+        }
+
         $data = $request->validate([
             'check_in' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
             'check_out' => ['required', 'date_format:Y-m-d', 'after:check_in'],

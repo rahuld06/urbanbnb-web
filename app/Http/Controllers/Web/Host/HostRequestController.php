@@ -34,6 +34,13 @@ class HostRequestController extends Controller
                 ->with(['listing', 'customer', 'escrowTransaction'])
                 ->orderBy('check_in_date')
                 ->get(),
+            // Guests in the house: the host checks them out.
+            'staying' => $request->user()->hostedBookings()
+                ->where('status', BookingStatus::CheckedIn)->whereNull('checked_out_at')
+                ->with(['listing', 'customer', 'inspections'])
+                ->orderBy('check_out_date')
+                ->get(),
+            'bookingService' => $this->bookings,
             // Stays that have started and still hold a deposit the host could claim against.
             'deposits' => $request->user()->hostedBookings()
                 ->whereHas('escrowTransaction', fn ($q) => $q->whereIn('deposit_status', ['held', 'claimed']))
@@ -72,22 +79,41 @@ class HostRequestController extends Controller
         return back()->with('status', 'Request declined. The guest is not charged.');
     }
 
-    /** Arrival check: starts the 24h dispute window before payout. */
-    public function checkIn(Request $request, Booking $booking): RedirectResponse
+    /** Check-out inspection form: the guest's code (from their QR) and the room checklist. */
+    public function checkOutForm(Request $request, Booking $booking): View
     {
         abort_unless($booking->host_id === $request->user()->id, 403);
 
-        $input = $request->validate(['code' => ['required', 'string', 'max:60']]);
-        // The guest's screen shows "REFERENCE|CODE"; accept either form.
-        $code = str_contains($input['code'], '|') ? explode('|', $input['code'])[1] : $input['code'];
+        return view('host.check-out', ['booking' => $booking->load(['listing', 'customer'])]);
+    }
+
+    public function checkOut(Request $request, Booking $booking): RedirectResponse
+    {
+        abort_unless($booking->host_id === $request->user()->id, 403);
+        $data = $request->validate([
+            'code' => ['required', 'string', 'max:80'],
+            'check' => ['array'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+            'photos' => ['nullable', 'array', 'max:'.config('stays.check_out_max_photos')],
+            'photos.*' => ['image', 'max:10240'],
+        ]);
 
         try {
-            $this->bookings->checkIn($booking, $request->user(), trim($code));
+            $this->bookings->hostCheckOut($booking, $request->user(), self::codeFrom($data['code'], 'URBANBNB-OUT'),
+                array_map(fn ($v) => (bool) $v, $data['check'] ?? []), $data['notes'] ?? null, $request->file('photos', []));
         } catch (EscrowException $e) {
-            return back()->with('error', $e->getMessage());
+            return back()->withInput()->with('error', $e->getMessage());
         }
 
-        return back()->with('status', 'Guest checked in. Payout unlocks 24 hours from now.');
+        return redirect()->route('host.requests')->with('status', 'Check-out recorded. The guest and our team have a copy.');
+    }
+
+    /** Accepts the bare code or the whole QR text ("URBANBNB-OUT|reference|code"). */
+    public static function codeFrom(string $input, string $prefix): string
+    {
+        $parts = array_map('trim', explode('|', trim($input)));
+
+        return strtoupper(count($parts) === 3 && strtoupper($parts[0]) === $prefix ? $parts[2] : end($parts));
     }
 
     /** The host reports damage against the deposit. An admin decides. */

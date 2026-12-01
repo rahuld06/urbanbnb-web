@@ -86,7 +86,7 @@ class HostToolsController extends Controller
     {
         $this->authorize('manageAsHost', $booking);
 
-        return BookingResource::make($booking->load(['listing.photos', 'customer', 'escrowTransaction']));
+        return BookingResource::make($booking->load(['listing.photos', 'customer', 'escrowTransaction', 'inspections.user']));
     }
 
     // ── Listings: photos ─────────────────────────────────────────────────────

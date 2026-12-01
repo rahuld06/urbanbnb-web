@@ -49,6 +49,7 @@ class Booking extends Model
             'cancelled_at' => 'datetime',
             'scheduled_arrival_at' => 'datetime',
             'checked_in_at' => 'datetime',
+            'checked_out_at' => 'datetime',
             'completed_at' => 'datetime',
             'last_review_reminder_at' => 'datetime',
             'last_guest_review_reminder_at' => 'datetime',
@@ -68,6 +69,11 @@ class Booking extends Model
     public function listing(): BelongsTo
     {
         return $this->belongsTo(Listing::class)->withTrashed();
+    }
+
+    public function inspections(): HasMany
+    {
+        return $this->hasMany(StayInspection::class);
     }
 
     public function escrowTransaction(): HasOne

@@ -46,6 +46,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'identity_verified_at' => 'datetime',
             'is_email_verified' => 'boolean',
             'is_phone_verified' => 'boolean',
+            'whatsapp_opt_in_at' => 'datetime',
             'is_identity_verified' => 'boolean',
             'is_pan_verified' => 'boolean',
             'is_aadhaar_verified' => 'boolean',
@@ -157,6 +158,48 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
      * Does this person take alerts on this channel (push, sms, whatsapp)?
      * Falls back to the site default until they have chosen.
      */
+    /** Signed up by phone and has not given a real email yet. */
+    public function needsEmail(): bool
+    {
+        return str_ends_with((string) $this->email, '@users.urbanbnb.invalid');
+    }
+
+    /** Can be reached on WhatsApp: a verified number, or one they gave and opted in with. */
+    public function reachableOnWhatsApp(): bool
+    {
+        return (bool) $this->phone && ($this->is_phone_verified || $this->whatsapp_opt_in_at !== null)
+            && $this->wantsChannel('whatsapp');
+    }
+
+    /**
+     * Guest KYC: approved | pending | rejected | missing. Booking needs approved or
+     * pending (submitted); an admin reviews pending ones in the Verification Queue.
+     */
+    public function guestKycState(): string
+    {
+        if ($this->is_identity_verified) {
+            return 'approved';
+        }
+        $latest = $this->verificationDocuments()
+            ->whereIn('type', array_merge(
+                array_map(fn ($t) => $t->value, \App\Enums\VerificationDocumentType::guestIdTypes()),
+                [\App\Enums\VerificationDocumentType::GovernmentId->value],
+            ))
+            ->latest('id')->first();
+
+        return match ($latest?->status) {
+            \App\Enums\VerificationStatus::Approved => 'approved',
+            \App\Enums\VerificationStatus::Pending => 'pending',
+            \App\Enums\VerificationStatus::Rejected => 'rejected',
+            default => 'missing',
+        };
+    }
+
+    public function hasSubmittedKyc(): bool
+    {
+        return in_array($this->guestKycState(), ['approved', 'pending'], true);
+    }
+
     public function wantsChannel(string $channel): bool
     {
         return (bool) ($this->channel_preferences[$channel] ?? config("notify.defaults.{$channel}", false));
