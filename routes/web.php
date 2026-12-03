@@ -54,6 +54,16 @@ Route::get('/admin-files/verification/{document}', [VerificationFileController::
     ->middleware(['auth', 'active'])
     ->name('admin.verification-file');
 
+// Links in admin emails: review one host or one ID. Admin sign-in required; opening a link changes nothing.
+Route::middleware(['panel:admin', \Filament\Http\Middleware\Authenticate::class])
+    ->prefix('admin-quick')->name('admin.quick.')
+    ->controller(\App\Http\Controllers\Web\Admin\QuickActionController::class)->group(function () {
+        Route::get('/kyc/{document}', 'kyc')->whereNumber('document')->name('kyc');
+        Route::post('/kyc/{document}', 'decideKyc')->whereNumber('document')->name('kyc.decide');
+        Route::get('/hosts/{profile}', 'host')->whereNumber('profile')->name('host');
+        Route::post('/hosts/{profile}', 'decideHost')->whereNumber('profile')->name('host.decide');
+    });
+
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/stays/{listing}', [ListingController::class, 'show'])->name('stays.show');
 Route::get('/help', [SupportController::class, 'show'])->name('support');

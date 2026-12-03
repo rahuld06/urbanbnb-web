@@ -33,6 +33,13 @@ class AppServiceProvider extends ServiceProvider
             $this->app->make(PaymentManager::class)->defaultPayoutDriver();
         }
 
+        // Notification module: observers send what nothing else does; DeliveryLog records every message.
+        \App\Models\HostProfile::observe(\App\Observers\HostProfileObserver::class);
+        \App\Models\VerificationDocument::observe(\App\Observers\VerificationDocumentObserver::class);
+        Booking::observe(\App\Observers\BookingObserver::class);
+        \App\Models\Invoice::observe(\App\Observers\InvoiceObserver::class);
+        \Illuminate\Support\Facades\Event::subscribe(\App\Services\Notify\DeliveryLog::class);
+
         Gate::policy(Booking::class, BookingPolicy::class);
         Gate::policy(Listing::class, ListingPolicy::class);
 

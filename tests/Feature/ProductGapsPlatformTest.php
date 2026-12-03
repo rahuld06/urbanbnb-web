@@ -320,7 +320,8 @@ final class ProductGapsPlatformTest extends TestCase
 
         $this->artisan('reviews:remind');
 
-        Notification::assertNothingSent();
+        Notification::assertSentTimes(ReviewReminder::class, 0);
+        Notification::assertSentTimes(GuestReviewReminder::class, 0);
     }
 
     // ── notification channels ────────────────────────────────────────────
