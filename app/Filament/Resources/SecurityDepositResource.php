@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Filament\Resources\SecurityDepositResource\Pages;
 use App\Models\EscrowTransaction;
 use App\Services\Deposits\DepositService;
@@ -40,13 +41,13 @@ class SecurityDepositResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-shield-check';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::BOOKINGS;
 
     protected static ?string $navigationLabel = 'Security deposits';
 
     protected static ?string $modelLabel = 'security deposit';
 
-    protected static ?int $navigationSort = 25;
+    protected static ?int $navigationSort = 50;
 
     protected static ?string $recordTitleAttribute = 'reference';
 

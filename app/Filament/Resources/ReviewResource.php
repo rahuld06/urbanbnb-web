@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Filament\Resources\ReviewResource\Pages;
 use App\Models\Review;
 use App\Services\Reviews\ReviewService;
@@ -24,11 +25,11 @@ class ReviewResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-star';
 
-    protected static ?string $navigationGroup = 'Moderation';
+    protected static ?string $navigationGroup = AdminNavigation::SUPPORT;
 
-    protected static ?string $navigationLabel = 'Reviews';
+    protected static ?string $navigationLabel = 'Reviews of stays';
 
-    protected static ?int $navigationSort = 20;
+    protected static ?int $navigationSort = 30;
 
     public static function canCreate(): bool
     {

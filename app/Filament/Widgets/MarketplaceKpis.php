@@ -7,6 +7,7 @@ namespace App\Filament\Widgets;
 use App\Enums\BookingStatus;
 use App\Enums\EscrowStatus;
 use App\Enums\ListingStatus;
+use App\Filament\Resources\BookingResource;
 use App\Models\Booking;
 use App\Models\EscrowTransaction;
 use App\Models\Listing;
@@ -36,7 +37,7 @@ class MarketplaceKpis extends StatsOverviewWidget
 
     protected function getColumns(): int
     {
-        return 5;
+        return 4;
     }
 
     public static function canView(): bool
@@ -80,10 +81,18 @@ class MarketplaceKpis extends StatsOverviewWidget
                 ->count();
             $nightsAvailable = max(1, $liveListings * 30);
 
+            $staying = Booking::query()->where('status', BookingStatus::CheckedIn)->whereNull('checked_out_at')->count();
+            $active = $staying + Booking::query()->where('status', BookingStatus::Confirmed)->count();
+
             return [
-                Stat::make('Total users', number_format(User::query()->count()))
-                    ->description(number_format(User::query()->where('created_at', '>=', $since)->count()).' in 30 days')
-                    ->color('gray'),
+                Stat::make('Revenue', '₹'.number_format($revenue / 100))
+                    ->description('guest fee plus commission')
+                    ->color('success'),
+
+                Stat::make('Active bookings', number_format($active))
+                    ->description(number_format($staying).' staying now')
+                    ->color('success')
+                    ->url(BookingResource::getUrl('index', ['activeTab' => 'upcoming'])),
 
                 Stat::make('Active guests', number_format(
                     Booking::query()->where('created_at', '>=', now()->subDays(90))
@@ -93,6 +102,16 @@ class MarketplaceKpis extends StatsOverviewWidget
                 Stat::make('Active hosts', number_format(
                     Listing::query()->where('status', ListingStatus::Approved)->distinct()->count('host_id')))
                     ->description('with a live listing'),
+
+                Stat::make('Stays ending today', number_format(
+                    Booking::query()->where('status', BookingStatus::CheckedIn)->whereNull('checked_out_at')
+                        ->whereDate('check_out_date', today())->count()))
+                    ->description('not checked out yet')
+                    ->url(BookingResource::getUrl('index', ['activeTab' => 'ongoing'])),
+
+                Stat::make('Total users', number_format(User::query()->count()))
+                    ->description(number_format(User::query()->where('created_at', '>=', $since)->count()).' in 30 days')
+                    ->color('gray'),
 
                 Stat::make('Live properties', number_format($liveListings))
                     ->description(number_format(
@@ -108,10 +127,6 @@ class MarketplaceKpis extends StatsOverviewWidget
 
                 Stat::make('GMV', '₹'.number_format($gmv / 100))
                     ->description('what guests paid, 30 days')
-                    ->color('success'),
-
-                Stat::make('Revenue', '₹'.number_format($revenue / 100))
-                    ->description('guest fee plus commission')
                     ->color('success'),
 
                 Stat::make('Commission', '₹'.number_format((int) $money->commission / 100))

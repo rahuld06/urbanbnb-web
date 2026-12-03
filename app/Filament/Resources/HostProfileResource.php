@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Enums\HostStatus;
 use App\Filament\Resources\HostProfileResource\Pages;
 use App\Filament\Resources\HostProfileResource\RelationManagers;
@@ -27,9 +28,11 @@ class HostProfileResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-shield-check';
 
-    protected static ?string $navigationGroup = 'Moderation';
+    protected static ?string $navigationGroup = AdminNavigation::PEOPLE;
 
-    protected static ?string $navigationLabel = 'Verification Queue';
+    protected static ?string $navigationLabel = 'Host applications';
+
+    protected static ?int $navigationSort = 40;
 
     public static function getNavigationBadge(): ?string
     {

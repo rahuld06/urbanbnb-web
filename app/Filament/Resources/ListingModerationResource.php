@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
+use App\Filament\Concerns\HasTabShortcuts;
 use App\Enums\ListingStatus;
 use App\Filament\Resources\ListingModerationResource\Pages;
 use App\Filament\Resources\ListingModerationResource\RelationManagers;
@@ -36,15 +38,27 @@ use Illuminate\Support\Number;
 /** Review queue: open a listing, check it, then approve or reject with a reason. */
 class ListingModerationResource extends Resource
 {
+    use HasTabShortcuts;
+
     protected static ?string $model = Listing::class;
 
     protected static ?string $slug = 'listing-moderation';
 
     protected static ?string $navigationIcon = 'heroicon-o-home-modern';
 
-    protected static ?string $navigationGroup = 'Moderation';
+    protected static ?string $navigationGroup = AdminNavigation::PROPERTIES;
 
-    protected static ?string $navigationLabel = 'Listings';
+    protected static ?string $navigationLabel = 'Pending approvals';
+
+    protected static ?int $navigationSort = 10;
+
+    protected static function tabShortcuts(): array
+    {
+        return [
+            'live' => ['label' => 'Live listings', 'group' => AdminNavigation::PROPERTIES, 'icon' => 'heroicon-o-check-badge', 'sort' => 20],
+            'all' => ['label' => 'All listings', 'group' => AdminNavigation::PROPERTIES, 'icon' => 'heroicon-o-queue-list', 'sort' => 30],
+        ];
+    }
 
     protected static ?string $recordTitleAttribute = 'title';
 

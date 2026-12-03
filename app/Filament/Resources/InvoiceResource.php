@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Enums\InvoiceType;
 use App\Filament\Resources\InvoiceResource\Pages;
 use App\Models\Invoice;
@@ -21,11 +22,11 @@ class InvoiceResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-document-text';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::FINANCE;
 
-    protected static ?string $navigationLabel = 'Invoices';
+    protected static ?string $navigationLabel = 'Invoices & GST';
 
-    protected static ?int $navigationSort = 50;
+    protected static ?int $navigationSort = 40;
 
     protected static ?string $recordTitleAttribute = 'number';
 

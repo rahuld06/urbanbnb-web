@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminNavigation;
 use App\Enums\HostStatus;
 use App\Enums\ListingCategory;
 use App\Enums\ListingStatus;
@@ -34,11 +35,11 @@ class BulkListingImport extends Page implements HasForms
 
     protected static ?string $navigationIcon = 'heroicon-o-arrow-up-tray';
 
-    protected static ?string $navigationGroup = 'Moderation';
+    protected static ?string $navigationGroup = AdminNavigation::PROPERTIES;
 
     protected static ?string $navigationLabel = 'Bulk import listings';
 
-    protected static ?int $navigationSort = 80;
+    protected static ?int $navigationSort = 60;
 
     protected static string $view = 'filament.pages.bulk-listing-import';
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminNavigation;
 use App\Support\Settings;
 use Filament\Forms\Components\Radio;
 use Filament\Forms\Components\Section;
@@ -25,11 +26,11 @@ class FeeSettings extends Page implements HasForms
 
     protected static ?string $navigationIcon = 'heroicon-o-adjustments-horizontal';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::SETTINGS;
 
     protected static ?string $navigationLabel = 'Fees and timings';
 
-    protected static ?int $navigationSort = 90;
+    protected static ?int $navigationSort = 20;
 
     protected static string $view = 'filament.pages.fee-settings';
 

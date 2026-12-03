@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Enums\DisputeStatus;
 use App\Filament\Resources\DisputeResource\Pages;
 use App\Models\Dispute;
@@ -24,9 +25,11 @@ class DisputeResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-scale';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::BOOKINGS;
 
-    protected static ?string $navigationLabel = 'Dispute Centre';
+    protected static ?string $navigationLabel = 'Disputes';
+
+    protected static ?int $navigationSort = 30;
 
     protected static ?string $recordTitleAttribute = 'reference';
 

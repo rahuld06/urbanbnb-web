@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminNavigation;
 use App\Support\Settings;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\TextInput;
@@ -24,11 +25,11 @@ class ContactSettings extends Page implements HasForms
 
     protected static ?string $navigationIcon = 'heroicon-o-phone';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::SETTINGS;
 
     protected static ?string $navigationLabel = 'Contact and company';
 
-    protected static ?int $navigationSort = 91;
+    protected static ?int $navigationSort = 10;
 
     protected static string $view = 'filament.pages.contact-settings';
 

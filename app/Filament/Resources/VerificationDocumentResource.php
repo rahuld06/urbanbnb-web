@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Enums\VerificationDocumentType;
 use App\Enums\VerificationStatus;
 use App\Filament\Resources\VerificationDocumentResource\Pages;
@@ -27,22 +28,11 @@ class VerificationDocumentResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-identification';
 
-    protected static ?string $navigationGroup = 'Moderation';
+    protected static ?string $navigationGroup = AdminNavigation::PEOPLE;
 
-    protected static ?string $navigationLabel = 'All KYC files';
+    protected static ?string $navigationLabel = 'Verification Queue';
 
-    /**
-     * Hidden from the menu on purpose: a host is reviewed from their own page
-     * in the Verification Queue, where all their documents sit together.
-     * This list stays reachable at /admin/verification-documents for the rare
-     * case of clearing a backlog across hosts.
-     */
-    public static function shouldRegisterNavigation(): bool
-    {
-        return false;
-    }
-
-    protected static ?int $navigationSort = 30;
+    protected static ?int $navigationSort = 20;
 
     public static function canCreate(): bool
     {
@@ -72,7 +62,7 @@ class VerificationDocumentResource extends Resource
             ->defaultSort('created_at')
             ->modifyQueryUsing(fn ($query) => $query->with(['user.hostProfile', 'reviewer']))
             ->columns([
-                TextColumn::make('user.name')->label('Host')->searchable()
+                TextColumn::make('user.name')->label('Person')->searchable()
                     ->description(fn (VerificationDocument $record) => $record->user->email)
                     ->url(fn (VerificationDocument $record) => $record->user->hostProfile
                         ? \App\Filament\Resources\HostProfileResource::getUrl('view', [$record->user->hostProfile])

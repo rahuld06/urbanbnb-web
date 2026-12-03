@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Filament\Resources\PricingRuleResource\Pages;
 use App\Models\Listing;
 use App\Models\PricingRule;
@@ -29,11 +30,11 @@ class PricingRuleResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-currency-rupee';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::PROPERTIES;
 
     protected static ?string $navigationLabel = 'Pricing rules';
 
-    protected static ?int $navigationSort = 8;
+    protected static ?int $navigationSort = 50;
 
     /** Rules decide what guests pay and hosts earn, so this is super admin only. */
     public static function canViewAny(): bool

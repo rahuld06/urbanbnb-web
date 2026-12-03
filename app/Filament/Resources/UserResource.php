@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
+use App\Filament\Concerns\HasTabShortcuts;
 use App\Enums\AdminRole;
 use App\Enums\UserRole;
 use App\Filament\Resources\UserResource\Pages;
@@ -22,13 +24,26 @@ use Filament\Tables\Table;
 /** Accounts: suspend, restore, and decide what other admins may do. */
 class UserResource extends Resource
 {
+    use HasTabShortcuts;
+
     protected static ?string $model = User::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-users';
 
-    protected static ?string $navigationGroup = 'Users';
+    protected static ?string $navigationGroup = AdminNavigation::PEOPLE;
 
-    protected static ?string $navigationLabel = 'Accounts';
+    protected static ?string $navigationLabel = 'All accounts';
+
+    protected static ?int $navigationSort = 60;
+
+    protected static function tabShortcuts(): array
+    {
+        return [
+            'guests' => ['label' => 'Guests', 'group' => AdminNavigation::PEOPLE, 'icon' => 'heroicon-o-user', 'sort' => 10],
+            'hosts' => ['label' => 'Hosts', 'group' => AdminNavigation::PEOPLE, 'icon' => 'heroicon-o-key', 'sort' => 30],
+            'admins' => ['label' => 'Admin team & roles', 'group' => AdminNavigation::SETTINGS, 'icon' => 'heroicon-o-shield-check', 'sort' => 40],
+        ];
+    }
 
     protected static ?string $recordTitleAttribute = 'name';
 

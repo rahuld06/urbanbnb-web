@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Filament\Resources\WebhookEventResource\Pages;
 use App\Models\WebhookEvent;
 use Filament\Infolists\Components\Section;
@@ -31,13 +32,13 @@ class WebhookEventResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-signal';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::FINANCE;
 
-    protected static ?string $navigationLabel = 'Payment messages';
+    protected static ?string $navigationLabel = 'Payment gateway log';
 
     protected static ?string $modelLabel = 'payment message';
 
-    protected static ?int $navigationSort = 95;
+    protected static ?int $navigationSort = 50;
 
     public static function canCreate(): bool
     {

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
+use App\Filament\Concerns\HasTabShortcuts;
 use App\Enums\EscrowStatus;
 use App\Filament\Resources\EscrowTransactionResource\Pages;
 use App\Models\EscrowTransaction;
@@ -26,13 +28,24 @@ use Throwable;
 /** "Escrow Transaction Ledger" admin screen. Read-only except for audited override actions. */
 class EscrowTransactionResource extends Resource
 {
+    use HasTabShortcuts;
+
     protected static ?string $model = EscrowTransaction::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-building-library';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::FINANCE;
 
     protected static ?string $navigationLabel = 'Escrow Ledger';
+
+    protected static ?int $navigationSort = 30;
+
+    protected static function tabShortcuts(): array
+    {
+        return [
+            'refunded' => ['label' => 'Refunds', 'group' => AdminNavigation::BOOKINGS, 'icon' => 'heroicon-o-arrow-uturn-left', 'sort' => 40],
+        ];
+    }
 
     protected static ?string $recordTitleAttribute = 'reference';
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Enums\TicketCategory;
 use App\Enums\TicketStatus;
 use App\Filament\Resources\SupportTicketResource\Pages;
@@ -25,11 +26,11 @@ class SupportTicketResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-lifebuoy';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::SUPPORT;
 
     protected static ?string $navigationLabel = 'Support tickets';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 10;
 
     public static function canCreate(): bool
     {

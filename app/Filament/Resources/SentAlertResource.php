@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Filament\Resources\SentAlertResource\Pages;
 use App\Models\User;
 use Filament\Resources\Resource;
@@ -27,13 +28,13 @@ class SentAlertResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-bell-alert';
 
-    protected static ?string $navigationGroup = 'Users';
+    protected static ?string $navigationGroup = AdminNavigation::SUPPORT;
 
     protected static ?string $navigationLabel = 'Sent alerts';
 
     protected static ?string $modelLabel = 'alert';
 
-    protected static ?int $navigationSort = 30;
+    protected static ?int $navigationSort = 50;
 
     public static function canCreate(): bool
     {

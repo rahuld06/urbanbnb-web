@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Filament\Resources\MessageResource\Pages;
 use App\Models\Message;
 use Filament\Resources\Resource;
@@ -24,11 +25,11 @@ class MessageResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-chat-bubble-left-right';
 
-    protected static ?string $navigationGroup = 'Moderation';
+    protected static ?string $navigationGroup = AdminNavigation::SUPPORT;
 
     protected static ?string $navigationLabel = 'Flagged messages';
 
-    protected static ?int $navigationSort = 25;
+    protected static ?int $navigationSort = 20;
 
     public static function canCreate(): bool
     {

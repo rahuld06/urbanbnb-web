@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
+use App\Filament\Concerns\HasTabShortcuts;
 use App\Enums\BookingStatus;
 use App\Filament\Resources\BookingResource\Pages;
 use App\Models\Booking;
@@ -24,15 +26,24 @@ use Illuminate\Database\Eloquent\Builder;
  */
 class BookingResource extends Resource
 {
+    use HasTabShortcuts;
+
     protected static ?string $model = Booking::class;
 
     protected static ?string $navigationIcon = 'heroicon-o-calendar-days';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::BOOKINGS;
 
-    protected static ?string $navigationLabel = 'Bookings';
+    protected static ?string $navigationLabel = 'All bookings';
 
-    protected static ?int $navigationSort = 2;
+    protected static ?int $navigationSort = 10;
+
+    protected static function tabShortcuts(): array
+    {
+        return [
+            'door_checks' => ['label' => 'Check-in / check-out log', 'group' => AdminNavigation::BOOKINGS, 'icon' => 'heroicon-o-qr-code', 'sort' => 20],
+        ];
+    }
 
     public static function canCreate(): bool
     {

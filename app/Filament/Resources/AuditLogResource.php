@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Filament\Resources\AuditLogResource\Pages;
 use App\Models\AuditLog;
 use Filament\Resources\Resource;
@@ -21,11 +22,11 @@ class AuditLogResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-clipboard-document-list';
 
-    protected static ?string $navigationGroup = 'System';
+    protected static ?string $navigationGroup = AdminNavigation::SETTINGS;
 
     protected static ?string $navigationLabel = 'Audit log';
 
-    protected static ?int $navigationSort = 90;
+    protected static ?int $navigationSort = 50;
 
     public static function canCreate(): bool
     {

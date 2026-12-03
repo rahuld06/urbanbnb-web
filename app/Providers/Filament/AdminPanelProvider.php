@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Providers\Filament;
 
+use App\Filament\AdminNavigation;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
+use Filament\View\PanelsRenderHook;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Cookie\Middleware\EncryptCookies;
 use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
@@ -51,8 +53,9 @@ class AdminPanelProvider extends PanelProvider
                     : '',
             )
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\\Filament\\Pages')
-            ->pages([\Filament\Pages\Dashboard::class])
-            ->navigationGroups(['Operations', 'Moderation', 'Users'])
+            ->navigationGroups(AdminNavigation::groups())
+            ->sidebarCollapsibleOnDesktop()   // also what lets groups and their items both have icons
+            ->renderHook(PanelsRenderHook::BODY_START, fn (): string => AdminNavigation::accordionScript())
             ->maxContentWidth('full')
             ->databaseNotifications()
             ->middleware([

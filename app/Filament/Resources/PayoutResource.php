@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Filament\AdminNavigation;
 use App\Enums\EscrowStatus;
 use App\Enums\PayoutDriver;
 use App\Services\Payments\Data\PayoutResult;
@@ -36,15 +37,15 @@ class PayoutResource extends Resource
 
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::FINANCE;
 
-    protected static ?string $navigationLabel = 'Payouts';
+    protected static ?string $navigationLabel = 'Host payouts';
 
     protected static ?string $modelLabel = 'payout';
 
     protected static ?string $slug = 'payouts';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 20;
 
     /** Money has been taken from the guest from these states on. */
     public const PAID_STATES = [

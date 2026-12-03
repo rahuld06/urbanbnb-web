@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminNavigation;
 use App\Enums\EscrowStatus;
 use App\Enums\InvoiceType;
 use App\Models\EscrowTransaction;
@@ -26,11 +27,11 @@ class FinanceDesk extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-banknotes';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::FINANCE;
 
     protected static ?string $navigationLabel = 'Finance desk';
 
-    protected static ?int $navigationSort = 6;
+    protected static ?int $navigationSort = 10;
 
     protected static string $view = 'filament.pages.finance-desk';
 

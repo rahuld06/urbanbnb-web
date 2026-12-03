@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminNavigation;
 use App\Models\CalendarFeed;
 use App\Models\Listing;
 use App\Models\ListingNight;
@@ -27,11 +28,11 @@ class CalendarAdmin extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-calendar';
 
-    protected static ?string $navigationGroup = 'Operations';
+    protected static ?string $navigationGroup = AdminNavigation::PROPERTIES;
 
     protected static ?string $navigationLabel = 'Calendars';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 40;
 
     protected static string $view = 'filament.pages.calendar-admin';
 

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Filament\AdminNavigation;
 use Filament\Pages\Page;
 use App\Models\HostProfile;
 use App\Models\User;
@@ -11,9 +12,9 @@ use Illuminate\Support\Facades\Schema;
 class HostReviewDashboard extends Page
 {
     protected static ?string $navigationIcon = 'heroicon-o-user-circle';
-    protected static ?string $navigationLabel = 'Host Review';
-    protected static ?string $navigationGroup = 'Moderation';
-    protected static ?int $navigationSort = 1;
+    protected static ?string $navigationLabel = 'Host review & bank checks';
+    protected static ?string $navigationGroup = AdminNavigation::PEOPLE;
+    protected static ?int $navigationSort = 50;
     protected static string $view = 'filament.pages.host-review-dashboard';
 
     public ?int $hostId     = null;
