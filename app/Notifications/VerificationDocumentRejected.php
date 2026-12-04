@@ -11,7 +11,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
 
-/** To the host when one of their KYC files is rejected. */
+/** To the person whose KYC file was rejected: a guest's ID, or one of a host's documents. */
 final class VerificationDocumentRejected extends Notification implements ShouldQueue
 {
     use BuildsUrbanMail, Queueable;
@@ -28,10 +28,19 @@ final class VerificationDocumentRejected extends Notification implements ShouldQ
 
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->mail('Please send your '.$this->document->type->label().' again')
+        $label = $this->document->type->label();
+        $mail = $this->mail('Please send your '.$label.' again')
             ->greeting('One document needs replacing')
-            ->line('We could not accept the '.$this->document->type->label().' you sent.')
-            ->line('**Why:** '.$this->reason)
+            ->line('We could not accept the '.$label.' you sent.')
+            ->line('**Why:** '.$this->reason);
+
+        if ($this->isGuestId()) {
+            return $mail
+                ->line('Upload a clear photo of your Aadhaar, driving licence or passport. You can book again as soon as it is sent.')
+                ->action('Upload my ID', route('kyc'));
+        }
+
+        return $mail
             ->line('Send a new one and we will check it, usually within a day. '
                 .'Your account cannot be approved until all required documents pass.')
             ->action('Send a new file', url('/host/verification'));
@@ -40,8 +49,14 @@ final class VerificationDocumentRejected extends Notification implements ShouldQ
     public function toArray(object $notifiable): array
     {
         return [
-            'title' => 'Document rejected',
+            'title' => $this->isGuestId() ? 'Your ID was not accepted' : 'Document rejected',
             'body' => $this->document->type->label().' — '.$this->reason,
+            'url' => $this->isGuestId() ? route('kyc') : url('/host/verification'),
         ];
+    }
+
+    private function isGuestId(): bool
+    {
+        return $this->document->type->isGuestId();
     }
 }

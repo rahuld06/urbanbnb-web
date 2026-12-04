@@ -116,6 +116,14 @@ final class NotificationModuleTest extends TestCase
         $other = $this->makeUser();
         app(VerificationService::class)->reject($this->idFrom($other), $this->admin, 'The photo is too blurry to read.');
         Notification::assertSentToTimes($other, VerificationDocumentRejected::class, 1);
+        // It sends a guest to "Your ID", not to the host documents page.
+        $mail = Notification::sent($other, VerificationDocumentRejected::class)->first()->toMail($other);
+        $this->assertSame(route('kyc'), $mail->actionUrl);
+        $this->assertStringNotContainsString('account cannot be approved', implode(' ', $mail->outroLines));
+        $hostDoc = app(VerificationService::class)->submit($booking->host, VerificationDocumentType::Pan, UploadedFile::fake()->image('p.jpg'));
+        app(VerificationService::class)->reject($hostDoc, $this->admin, 'The PAN number is not readable.');
+        $this->assertSame(url('/host/verification'),
+            Notification::sent($booking->host, VerificationDocumentRejected::class)->first()->toMail($booking->host)->actionUrl);
         Notification::assertNotSentTo($other, KycUpdate::class);
         Notification::assertSentTo($this->admin, KycUpdate::class, fn ($n) => $n->event === 'rejected'
             && str_contains(implode(' ', $n->toMail($this->admin)->introLines), 'too blurry'));
