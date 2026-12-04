@@ -41,10 +41,11 @@ class BackupDatabase extends Command
 
         // The password goes through the environment, not the command line, so it
         // does not appear in the process list for every user on the box.
+        // Symfony only fills in placeholders written inside double quotes: "${:NAME}".
         $process = Process::fromShellCommandline(
-            'mysqldump --host=${:DB_HOST} --port=${:DB_PORT} --user=${:DB_USER} '
+            'mysqldump --host="${:DB_HOST}" --port="${:DB_PORT}" --user="${:DB_USER}" '
             .'--single-transaction --quick --routines --events --no-tablespaces '
-            .'${:DB_NAME} | gzip > ${:OUT}',
+            .'"${:DB_NAME}" | gzip > "${:OUT}"',
             null,
             [
                 'MYSQL_PWD' => $db['password'] ?? '',
