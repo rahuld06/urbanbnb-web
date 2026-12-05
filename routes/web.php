@@ -13,6 +13,7 @@ use App\Http\Controllers\Web\MessageController;
 use App\Http\Controllers\Web\SupportController;
 use App\Http\Controllers\Web\TicketController;
 use App\Http\Controllers\Web\Host\HostDashboardController;
+use App\Http\Controllers\Web\Host\HostLandingController;
 use App\Http\Controllers\Web\Host\HostGuestReviewController;
 use App\Http\Controllers\Web\Host\HostListingController;
 use App\Http\Controllers\Web\Host\HostPricingController;
@@ -67,6 +68,10 @@ Route::middleware(['panel:admin', \Filament\Http\Middleware\Authenticate::class]
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/stays/{listing}', [ListingController::class, 'show'])->name('stays.show');
 Route::get('/help', [SupportController::class, 'show'])->name('support');
+
+// Public page for people thinking about hosting. The host app opens /host?source=app,
+// so the controller sends that (and signed-in hosts) straight on to the dashboard.
+Route::get('/host', [HostLandingController::class, 'show'])->name('host.landing');
 Route::get('/robots.txt', RobotsController::class);
 
 // Android apps (guest + host): manifests and the asset links that remove the address bar.
@@ -235,7 +240,8 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/payout-account', [PayoutAccountController::class, 'update'])->name('payout-account.update');
 
         Route::middleware('host.web')->group(function () {
-            Route::get('/', [HostDashboardController::class, 'index'])->name('dashboard');
+            // /host itself is the public landing page; the desk moved here.
+            Route::get('/dashboard', [HostDashboardController::class, 'index'])->name('dashboard');
             Route::get('/requests', [HostRequestController::class, 'index'])->name('requests');
             Route::post('/requests/{booking}/approve', [HostRequestController::class, 'approve'])->name('requests.approve');
             Route::post('/requests/{booking}/decline', [HostRequestController::class, 'decline'])->name('requests.decline');

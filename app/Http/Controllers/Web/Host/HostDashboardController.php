@@ -43,7 +43,7 @@ class HostDashboardController extends Controller
         $profile = $request->user()->hostProfile;
 
         if ($profile === null) {
-            return redirect()->route('home')->with('error', 'Apply to become a host first.');
+            return redirect()->route('host.apply.form');
         }
         if ($profile->status->value === 'approved') {
             return redirect()->route('host.dashboard');

@@ -28,6 +28,12 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
         ]);
 
+        // Signed-out visitors to host pages get /login?redirect=/host/..., so
+        // whichever way they sign in they land back where they were going.
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('host/*')
+            ? route('login', ['redirect' => $request->getRequestUri()])
+            : route('login'));
+
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         // Nginx (FastPanel) terminates TLS; trust it so URLs and rate limiting use real client IPs.

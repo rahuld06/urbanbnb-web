@@ -52,8 +52,12 @@ class FirebaseLoginController extends Controller
         // A fresh session id after sign-in, so a fixated one is useless.
         $request->session()->regenerate();
 
+        // Same rule as the password form: the page they were heading to
+        // (e.g. /host/dashboard) wins, otherwise hosts go to their desk.
+        $fallback = $user->isHost() ? route('host.dashboard') : route('home');
+
         return response()->json([
-            'redirect' => $user->isHost() ? route('host.dashboard') : route('home'),
+            'redirect' => $request->session()->pull('url.intended', $fallback),
         ]);
     }
 }

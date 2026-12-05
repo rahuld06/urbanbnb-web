@@ -53,10 +53,10 @@
                 @if ($user->isHost())
                     <a href="{{ route('host.dashboard') }}" class="btn btn-quiet hidden text-sm font-semibold sm:inline-flex">Switch to hosting</a>
                 @elseif (! $user->isAdmin())
-                    <a href="{{ route('host.apply.form') }}" class="btn btn-quiet hidden text-sm font-semibold sm:inline-flex">Become a host</a>
+                    <a href="{{ route('host.landing') }}" class="btn btn-quiet hidden text-sm font-semibold sm:inline-flex">Become a host</a>
                 @endif
             @else
-                <a href="{{ route('host.apply.form') }}" class="btn btn-quiet hidden text-sm font-semibold sm:inline-flex">Become a host</a>
+                <a href="{{ route('host.landing') }}" class="btn btn-quiet hidden text-sm font-semibold sm:inline-flex">Become a host</a>
             @endauth
 
             <div class="relative">
@@ -94,7 +94,7 @@
                             <a href="{{ route('host.verification') }}" class="block px-4 py-3 text-sm hover:bg-shell">Verification</a>
                             <a href="{{ route('host.payout-account') }}" class="block px-4 py-3 text-sm hover:bg-shell">Payout account</a>
                         @else
-                            <a href="{{ route('host.apply.form') }}" class="block px-4 py-3 text-sm hover:bg-shell">Become a host</a>
+                            <a href="{{ route('host.landing') }}" class="block px-4 py-3 text-sm hover:bg-shell">Become a host</a>
                         @endif
                         @if ($user->isAdmin())
                             <a href="/admin" class="block px-4 py-3 text-sm hover:bg-shell">Admin</a>
@@ -127,7 +127,7 @@
                         <a href="{{ route('login') }}" class="block px-4 py-3 text-sm font-semibold hover:bg-shell">Log in</a>
                         <a href="{{ route('register') }}" class="block px-4 py-3 text-sm hover:bg-shell">Sign up</a>
                         <hr class="my-2 border-line">
-                        <a href="{{ route('host.apply.form') }}" class="block px-4 py-3 text-sm hover:bg-shell">Become a host</a>
+                        <a href="{{ route('host.landing') }}" class="block px-4 py-3 text-sm hover:bg-shell">Become a host</a>
                     @endauth
                 </div>
             </div>

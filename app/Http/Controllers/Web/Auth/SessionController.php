@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Web\Auth;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\SafeRedirect;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,8 +17,10 @@ use Illuminate\Validation\ValidationException;
 
 class SessionController extends Controller
 {
-    public function showLogin(): View
+    public function showLogin(Request $request): View
     {
+        $this->rememberReturnPath($request);
+
         return view('auth.login');
     }
 
@@ -47,8 +50,10 @@ class SessionController extends Controller
         });
     }
 
-    public function showRegister(): View
+    public function showRegister(Request $request): View
     {
+        $this->rememberReturnPath($request);
+
         return view('auth.register');
     }
 
@@ -72,7 +77,8 @@ class SessionController extends Controller
         $user->sendEmailVerificationNotification();
         $request->session()->regenerate();
 
-        return redirect()->route('home')->with('status', 'Welcome to UrbanBNB!');
+        // Back to where they were heading (e.g. the host desk), otherwise home.
+        return redirect()->intended(route('home'))->with('status', 'Welcome to UrbanBNB!');
     }
 
     public function logout(Request $request): RedirectResponse
@@ -82,5 +88,19 @@ class SessionController extends Controller
         $request->session()->regenerateToken();
 
         return redirect()->route('home');
+    }
+
+    /**
+     * /login?redirect=/host/dashboard: after signing in by any method, the
+     * user lands there. Stored as Laravel's "intended" URL, the same place the
+     * auth middleware puts it, so all sign-in paths read it the same way.
+     */
+    private function rememberReturnPath(Request $request): void
+    {
+        $path = SafeRedirect::path($request->query('redirect'));
+
+        if ($path !== null) {
+            $request->session()->put('url.intended', url($path));
+        }
     }
 }

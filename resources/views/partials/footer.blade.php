@@ -30,7 +30,7 @@
                     <h2 class="text-sm font-bold uppercase tracking-wider text-white/65">{{ $columns[$key] }}</h2>
                     <ul class="mt-4 space-y-3 text-sm">
                         @if ($key === 'hosting')
-                            <li><a href="{{ route('host.apply.form') }}" class="transition-colors hover:text-white">Become a host</a></li>
+                            <li><a href="{{ route('host.landing') }}" class="transition-colors hover:text-white">Become a host</a></li>
                         @endif
                         @foreach ($groups[$key] ?? [] as $page)
                             <li><a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a></li>

@@ -38,7 +38,7 @@ final class PayoutSent extends Notification implements ShouldQueue
             ->when($this->escrow->payout_utr !== null,
                 fn (MailMessage $message) => $message->line('**Bank reference:** '.$this->escrow->payout_utr))
             ->line('Most payouts land the same day. Your statement is on the host desk.')
-            ->action('Open host desk', url('/host'));
+            ->action('Open host desk', route('host.dashboard'));
     }
 
     public function toAlert(object $notifiable): Alert
@@ -48,7 +48,7 @@ final class PayoutSent extends Notification implements ShouldQueue
             title: 'Payout sent',
             body: $this->inr($this->escrow->payableToHostMinor()).' is on its way to your bank.',
             vars: [$this->inr($this->escrow->payableToHostMinor()), $this->escrow->booking->listing->title],
-            url: url('/host'),
+            url: route('host.dashboard'),
         );
     }
 

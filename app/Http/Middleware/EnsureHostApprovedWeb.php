@@ -17,7 +17,8 @@ class EnsureHostApprovedWeb
         $profile = $request->user()?->hostProfile;
 
         if ($profile === null) {
-            return redirect()->route('home')->with('error', 'Apply to become a host first.');
+            // Not a host yet: the short application form is the next step.
+            return redirect()->route('host.apply.form');
         }
 
         if ($profile->status !== HostStatus::Approved) {
