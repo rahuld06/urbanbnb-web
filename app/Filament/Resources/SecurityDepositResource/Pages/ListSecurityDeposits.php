@@ -13,7 +13,14 @@ use Illuminate\Database\Eloquent\Builder;
 /** One tab per question: what needs a decision, what we owe hosts, what is still held. */
 class ListSecurityDeposits extends ListRecords
 {
+    use \App\Filament\Concerns\DownloadsCsv;
+
     protected static string $resource = SecurityDepositResource::class;
+
+    protected function csvHoldsMoney(): bool
+    {
+        return true;
+    }
 
     public function getTabs(): array
     {

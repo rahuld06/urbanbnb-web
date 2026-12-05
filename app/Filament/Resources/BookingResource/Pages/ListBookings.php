@@ -9,6 +9,8 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListBookings extends ListRecords
 {
+    use \App\Filament\Concerns\DownloadsCsv;
+
     protected static string $resource = BookingResource::class;
 
     public function getTabs(): array

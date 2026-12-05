@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Filament\Pages;
 
 use App\Filament\AdminNavigation;
+use App\Filament\Concerns\UploadsCsv;
+use App\Support\Csv;
 use App\Models\CalendarFeed;
 use App\Models\Listing;
 use App\Models\ListingNight;
@@ -14,6 +16,10 @@ use Carbon\CarbonImmutable;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Validator;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
@@ -26,6 +32,10 @@ use Throwable;
  */
 class CalendarAdmin extends Page
 {
+    use UploadsCsv;
+
+    public const UPLOAD_COLUMNS = ['listing_id', 'from', 'to', 'reason'];
+
     protected static ?string $navigationIcon = 'heroicon-o-calendar';
 
     protected static ?string $navigationGroup = AdminNavigation::PROPERTIES;
@@ -141,6 +151,25 @@ class CalendarAdmin extends Page
             return;
         }
 
+        [$blocked, $skipped] = self::blockNights($listing, $start, $end, $this->reason);
+
+        Notification::make()
+            ->title("{$blocked} nights blocked")
+            ->body($skipped > 0 ? "{$skipped} were already unavailable and were left alone." : null)
+            ->success()
+            ->send();
+
+        $this->reason = '';
+    }
+
+    /**
+     * Blocks each free night from $start to $end. A night that is already
+     * taken, by a guest or anything else, is left exactly as it is.
+     *
+     * @return array{0: int, 1: int} [blocked, skipped]
+     */
+    public static function blockNights(Listing $listing, CarbonImmutable $start, CarbonImmutable $end, string $reason): array
+    {
         $blocked = 0;
         $skipped = 0;
 
@@ -165,16 +194,84 @@ class CalendarAdmin extends Page
         }
 
         Audit::record('calendar.force_blocked', $listing,
-            new: ['from' => $this->from, 'to' => $this->to, 'nights' => $blocked],
-            reason: $this->reason);
+            new: ['from' => $start->toDateString(), 'to' => $end->toDateString(), 'nights' => $blocked],
+            reason: $reason);
 
-        Notification::make()
-            ->title("{$blocked} nights blocked")
-            ->body($skipped > 0 ? "{$skipped} were already unavailable and were left alone." : null)
-            ->success()
-            ->send();
+        return [$blocked, $skipped];
+    }
 
-        $this->reason = '';
+    protected function getHeaderActions(): array
+    {
+        return [
+            \Filament\Actions\Action::make('downloadCsv')
+                ->label('Download CSV')
+                ->icon('heroicon-o-arrow-down-tray')
+                ->color('gray')
+                ->visible(fn () => Csv::canDownload(false))
+                ->action(fn () => $this->downloadCsv()),
+            $this->csvUploadAction(
+                name: 'uploadBlockedDates',
+                label: 'Upload blocked dates',
+                help: 'One row per date range to close: listing_id, from and to (YYYY-MM-DD, both nights included, '
+                    .'a year at most) and the reason. Nights already taken, by a guest or anything else, are left '
+                    .'as they are. This can only close nights; it never opens one.',
+                columns: self::UPLOAD_COLUMNS,
+                example: [[(string) ($this->listingId ?? 1), now()->addDays(7)->toDateString(),
+                    now()->addDays(9)->toDateString(), 'Owner using the house']],
+                canUse: fn () => static::canAccess(),
+                saveRow: fn (array $row) => self::blockRow($row),
+            ),
+        ];
+    }
+
+    /** Every taken night from today for a year, across live listings. */
+    public function downloadCsv(): StreamedResponse
+    {
+        abort_unless(Csv::canDownload(false), 403);
+
+        $nights = ListingNight::query()
+            ->whereBetween('night', [now()->toDateString(), now()->addYear()->toDateString()])
+            ->whereHas('listing', fn ($q) => $q->approved())
+            ->with(['listing:id,title,city', 'booking:id,reference', 'calendarFeed:id,name'])
+            ->orderBy('listing_id')->orderBy('night')
+            ->limit(Csv::MAX_ROWS)
+            ->get();
+
+        Audit::record('export.csv', label: 'Calendars', new: ['rows' => $nights->count()]);
+
+        return Csv::download('calendars-'.now()->format('Y-m-d-His').'.csv',
+            ['listing_id', 'listing', 'city', 'night', 'taken_by', 'booking', 'calendar_feed'],
+            $nights->map(fn (ListingNight $n) => [
+                $n->listing_id, $n->listing?->title, $n->listing?->city,
+                CarbonImmutable::parse($n->night)->toDateString(), $n->source,
+                $n->booking?->reference, $n->calendarFeed?->name,
+            ]));
+    }
+
+    /** @param array<string, string> $row */
+    public static function blockRow(array $row): void
+    {
+        $data = Validator::make($row, [
+            'listing_id' => ['required', 'integer', Rule::exists('listings', 'id')],
+            'from' => ['required', 'date_format:Y-m-d', 'after_or_equal:today'],
+            'to' => ['required', 'date_format:Y-m-d', 'after_or_equal:from'],
+            'reason' => ['required', 'string', 'min:5', 'max:200'],
+        ])->validate();
+
+        $listing = Listing::query()->approved()->find((int) $data['listing_id']);
+
+        if ($listing === null) {
+            throw ValidationException::withMessages(['listing_id' => "Listing {$data['listing_id']} is not live."]);
+        }
+
+        $start = CarbonImmutable::parse($data['from']);
+        $end = CarbonImmutable::parse($data['to']);
+
+        if ($start->diffInDays($end) > 365) {
+            throw ValidationException::withMessages(['to' => 'A year at most per row.']);
+        }
+
+        self::blockNights($listing, $start, $end, $data['reason']);
     }
 
     /** Removes a block. Refuses on a night held by a paid booking. */

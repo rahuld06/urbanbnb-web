@@ -10,7 +10,22 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListPendingListings extends ListRecords
 {
+    use \App\Filament\Concerns\DownloadsCsv;
+
     protected static string $resource = ListingModerationResource::class;
+
+    protected function getHeaderActions(): array
+    {
+        return [
+            $this->downloadCsvAction(),
+            \Filament\Actions\Action::make('bulkImport')
+                ->label('Upload CSV (bulk import)')
+                ->icon('heroicon-o-arrow-up-tray')
+                ->color('gray')
+                ->visible(fn () => \App\Filament\Pages\BulkListingImport::canAccess())
+                ->url(fn () => \App\Filament\Pages\BulkListingImport::getUrl()),
+        ];
+    }
 
     public function getTabs(): array
     {

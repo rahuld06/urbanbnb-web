@@ -9,5 +9,12 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListWebhookEvents extends ListRecords
 {
+    use \App\Filament\Concerns\DownloadsCsv;
+
     protected static string $resource = WebhookEventResource::class;
+
+    protected function csvHoldsMoney(): bool
+    {
+        return true;
+    }
 }

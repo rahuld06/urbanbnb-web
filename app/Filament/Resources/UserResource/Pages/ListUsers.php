@@ -10,6 +10,8 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListUsers extends ListRecords
 {
+    use \App\Filament\Concerns\DownloadsCsv;
+
     protected static string $resource = UserResource::class;
 
     public function getTabs(): array

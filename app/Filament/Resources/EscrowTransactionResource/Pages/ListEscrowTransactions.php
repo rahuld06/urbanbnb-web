@@ -14,7 +14,14 @@ use Filament\Resources\Pages\ListRecords;
  */
 class ListEscrowTransactions extends ListRecords
 {
+    use \App\Filament\Concerns\DownloadsCsv;
+
     protected static string $resource = EscrowTransactionResource::class;
+
+    protected function csvHoldsMoney(): bool
+    {
+        return true;
+    }
 
     public function getTabs(): array
     {

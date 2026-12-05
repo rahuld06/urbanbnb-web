@@ -171,18 +171,9 @@ class PayoutResource extends Resource
                             ->helperText('From your bank app after the IMPS/NEFT/UPI transfer.'),
                         DatePicker::make('paid_on')->label('Paid on')->default(now())->maxDate(now())->required(),
                     ])
-                    ->action(fn (EscrowTransaction $e, array $data) => self::run(function () use ($e, $data) {
-                        $utr = strtoupper(trim((string) $data['utr']));
-                        app(EscrowService::class)->syncPayout($e, new PayoutResult(
-                            state: PayoutResult::PROCESSED,
-                            reference: (string) $e->payout_reference,
-                            rawStatus: ManualPayoutGateway::PAID,
-                            utr: $utr,
-                            mode: 'manual',
-                        ));
-                        \App\Support\Audit::record('escrow.paid_manually', $e,
-                            new: ['utr' => $utr, 'paid_on' => (string) $data['paid_on'], 'amount_minor' => $e->payableToHostMinor()]);
-                    }, 'Marked as paid. The host has been told.')),
+                    ->action(fn (EscrowTransaction $e, array $data) => self::run(
+                        fn () => self::markPaid($e, (string) $data['utr'], (string) $data['paid_on']),
+                        'Marked as paid. The host has been told.')),
                 Action::make('hold')
                     ->label('Hold / freeze payout')
                     ->icon('heroicon-o-hand-raised')->color('danger')
@@ -207,6 +198,27 @@ class PayoutResource extends Resource
     public static function getPages(): array
     {
         return ['index' => Pages\ListPayouts::route('/')];
+    }
+
+    /** True when this payout is a manual one waiting for the company bank transfer. */
+    public static function isToPay(EscrowTransaction $e): bool
+    {
+        return $e->status === EscrowStatus::PayoutProcessing && $e->payout_driver === PayoutDriver::Manual;
+    }
+
+    /** Records a manual bank transfer. Used by "Mark as paid" and the CSV upload. */
+    public static function markPaid(EscrowTransaction $e, string $utr, string $paidOn): void
+    {
+        $utr = strtoupper(trim($utr));
+        app(EscrowService::class)->syncPayout($e, new PayoutResult(
+            state: PayoutResult::PROCESSED,
+            reference: (string) $e->payout_reference,
+            rawStatus: ManualPayoutGateway::PAID,
+            utr: $utr,
+            mode: 'manual',
+        ));
+        \App\Support\Audit::record('escrow.paid_manually', $e,
+            new: ['utr' => $utr, 'paid_on' => $paidOn, 'amount_minor' => $e->payableToHostMinor()]);
     }
 
     private static function run(callable $fn, string $ok): void

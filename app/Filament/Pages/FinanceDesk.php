@@ -188,6 +188,8 @@ class FinanceDesk extends Page
 
         $filename = 'urbanbnb-tax-'.$from->format('Y-m').'.csv';
 
+        \App\Support\Audit::record('export.csv', label: 'Tax invoices', new: ['month' => $from->format('Y-m')]);
+
         return response()->streamDownload(function () use ($from, $to) {
             $out = fopen('php://output', 'w');
 

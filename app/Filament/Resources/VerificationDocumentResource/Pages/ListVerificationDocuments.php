@@ -10,6 +10,8 @@ use Filament\Resources\Pages\ListRecords;
 
 class ListVerificationDocuments extends ListRecords
 {
+    use \App\Filament\Concerns\DownloadsCsv;
+
     protected static string $resource = VerificationDocumentResource::class;
 
     public function getTabs(): array

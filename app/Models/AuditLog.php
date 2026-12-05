@@ -58,6 +58,8 @@ class AuditLog extends Model
             'settings.changed' => 'Changed platform settings',
             'ticket.status_changed' => 'Changed a ticket status',
             'calendar.blocked' => 'Blocked calendar dates',
+            'export.csv' => 'Downloaded a CSV',
+            'import.csv' => 'Uploaded a CSV',
             default => str($this->action)->replace('.', ' ')->headline()->toString(),
         };
     }
