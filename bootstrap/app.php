@@ -28,6 +28,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
         ]);
 
+        $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
+
         // Nginx (FastPanel) terminates TLS; trust it so URLs and rate limiting use real client IPs.
         $middleware->trustProxies(at: ['127.0.0.1']);
     })

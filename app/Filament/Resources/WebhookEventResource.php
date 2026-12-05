@@ -107,8 +107,10 @@ class WebhookEventResource extends Resource
                 TextEntry::make('created_at')->label('Received')->dateTime('j M Y, H:i:s'),
                 TextEntry::make('processed_at')->label('Handled at')->dateTime('j M Y, H:i:s')->placeholder('Not handled'),
                 TextEntry::make('error')->label('Error')->placeholder('None')->color('danger')->columnSpan(2),
+                // state(), not formatStateUsing(): the payload is an array, and Filament
+                // would render an array entry item by item and crash on the nested ones.
                 TextEntry::make('payload')->label('What was received')->columnSpanFull()
-                    ->formatStateUsing(fn ($state, WebhookEvent $r) => new HtmlString('<pre class="text-xs whitespace-pre-wrap">'
+                    ->state(fn (WebhookEvent $r) => new HtmlString('<pre class="text-xs whitespace-pre-wrap">'
                         .e(json_encode(self::redacted($r->payload ?? []), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))
                         .'</pre>')),
             ]),
