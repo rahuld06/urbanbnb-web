@@ -70,6 +70,9 @@ class BackupDatabase extends Command
             return self::FAILURE;
         }
 
+        // Holds users' details and password hashes: readable by this account only.
+        chmod($file, 0600);
+
         $size = round(filesize($file) / 1048576, 2);
         $this->info("Written: {$file} ({$size} MB)");
 
@@ -80,7 +83,7 @@ class BackupDatabase extends Command
         $this->line('Restore with:');
         $this->line("  gunzip < {$file} | mysql -u {$db['username']} -p {$db['database']}");
         $this->newLine();
-        $this->warn('A backup on the same server is not a backup. Copy these off the machine.');
+        $this->warn('A backup on the same server is not a backup: backup:offsite copies these off the machine.');
 
         return self::SUCCESS;
     }

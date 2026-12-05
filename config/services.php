@@ -28,6 +28,14 @@ return [
         'key' => env('RESEND_KEY'),
     ],
 
+    // Off-server copy of storage/app/backups (backup:offsite). The remote is an
+    // rclone remote set up on the server with `rclone config`.
+    'backup_offsite' => [
+        'rclone' => env('BACKUP_RCLONE_BIN'),
+        'remote' => env('BACKUP_REMOTE', 'gdrive:urbanbnb-backups'),
+        'keep_days' => (int) env('BACKUP_REMOTE_KEEP_DAYS', 30),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

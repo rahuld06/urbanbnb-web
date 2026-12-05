@@ -19,6 +19,18 @@ Schedule::command('backup:database')
     ->withoutOverlapping()
     ->onFailure(fn () => \Illuminate\Support\Facades\Log::critical('Nightly database backup failed'));
 
+// Photos, avatars and private documents (IDs, chat photos, dispute evidence).
+Schedule::command('backup:files')
+    ->dailyAt('02:40')
+    ->withoutOverlapping()
+    ->onFailure(fn () => \Illuminate\Support\Facades\Log::critical('Nightly files backup failed'));
+
+// Copies both backups off the server (Google Drive through rclone).
+Schedule::command('backup:offsite')
+    ->dailyAt('03:00')
+    ->withoutOverlapping()
+    ->onFailure(fn () => \Illuminate\Support\Facades\Log::critical('Nightly off-server backup copy failed'));
+
 // Runs every 15 minutes; each feed decides from its own interval whether it is due,
 // and failing feeds back off on their own.
 Schedule::command('calendar:sync')
