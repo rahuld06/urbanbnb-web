@@ -20,9 +20,12 @@ use Filament\Forms\Form;
 use Filament\Notifications\Notification;
 use Filament\Pages\Page;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Throwable;
+use ZipArchive;
 
 /**
  * Bulk import of listings from a CSV, for onboarding a property manager with
@@ -55,8 +58,32 @@ class BulkListingImport extends Page implements HasForms
         'title', 'description', 'category', 'address_line1', 'locality', 'city', 'state',
         'postal_code', 'latitude', 'longitude', 'max_guests', 'bedrooms', 'beds', 'bathrooms',
         'nightly_price_rupees', 'cleaning_fee_rupees', 'min_nights', 'max_nights',
+        'instant_book', 'amenities', 'photos',
+    ];
+
+    /** Files older than the photos column: the same without it, still accepted. */
+    public const COLUMNS_WITHOUT_PHOTOS = [
+        'title', 'description', 'category', 'address_line1', 'locality', 'city', 'state',
+        'postal_code', 'latitude', 'longitude', 'max_guests', 'bedrooms', 'beds', 'bathrooms',
+        'nightly_price_rupees', 'cleaning_fee_rupees', 'min_nights', 'max_nights',
         'instant_book', 'amenities',
     ];
+
+    /** Same rules as a host's own photo upload. */
+    public const PHOTO_MAX_BYTES = 10 * 1024 * 1024;
+
+    public const PHOTO_MIN_WIDTH = 1024;
+
+    public const PHOTOS_PER_LISTING = 30;
+
+    private const PHOTO_TYPES = [IMAGETYPE_JPEG => 'jpg', IMAGETYPE_PNG => 'png', IMAGETYPE_WEBP => 'webp'];
+
+    /** @var array<string, int> lower-case file name => index in the ZIP */
+    private array $zipIndex = [];
+
+    private ?ZipArchive $zip = null;
+
+    private ?string $zipCopy = null;
 
     public static function canAccess(): bool
     {
@@ -97,6 +124,14 @@ class BulkListingImport extends Page implements HasForms
                             ->acceptedFileTypes(['text/csv', 'text/plain', 'application/csv', 'application/vnd.ms-excel'])
                             ->storeFiles(false)
                             ->required(),
+                        FileUpload::make('photos_zip')
+                            ->label('Photos (ZIP, optional)')
+                            ->helperText('One ZIP with every photo, up to 100 MB. In the CSV\'s photos column, list each '
+                                .'listing\'s file names separated by | (e.g. pine-1.jpg|pine-2.jpg). The first is the cover. '
+                                .'JPG, PNG or WEBP, at least 1024 px wide, 10 MB each at most.')
+                            ->acceptedFileTypes(['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'multipart/x-zip'])
+                            ->maxSize(102400)
+                            ->storeFiles(false),
                     ]),
             ]);
     }
@@ -109,7 +144,7 @@ class BulkListingImport extends Page implements HasForms
             'A two-bedroom stone cottage on the pine slope, with a living room looking down the valley.',
             'cabin', 'Pine Hollow, Dhankheti Road', 'Laitumkhrah', 'Shillong', 'Meghalaya', '793003',
             '25.5744', '91.8930', '5', '2', '3', '2', '5200', '1200', '1', '30', 'no',
-            'wifi|kitchen|heating|parking',
+            'wifi|kitchen|heating|parking', 'pine-1.jpg|pine-2.jpg|pine-3.jpg',
         ];
 
         return response()->streamDownload(function () use ($example) {
@@ -129,9 +164,23 @@ class BulkListingImport extends Page implements HasForms
         $handle = fopen($state['file']->getRealPath(), 'rb');
         $header = fgetcsv($handle);
 
-        if ($header === false || array_map('trim', $header) !== self::COLUMNS) {
+        $header = $header === false ? false : array_map(fn ($h) => trim(preg_replace('/^\xEF\xBB\xBF/', '', (string) $h)), $header);
+        $columns = match ($header) {
+            self::COLUMNS => self::COLUMNS,
+            self::COLUMNS_WITHOUT_PHOTOS => self::COLUMNS_WITHOUT_PHOTOS,
+            default => null,
+        };
+
+        if ($columns === null) {
             fclose($handle);
             $this->errors[] = 'The header row does not match the template. Download the template and use its columns unchanged.';
+
+            return;
+        }
+
+        if (! empty($state['photos_zip']) && ($error = $this->openZip($state['photos_zip']->getRealPath())) !== null) {
+            fclose($handle);
+            $this->errors[] = $error;
 
             return;
         }
@@ -146,7 +195,7 @@ class BulkListingImport extends Page implements HasForms
                 continue; // blank line
             }
 
-            $values = array_combine(self::COLUMNS, array_pad(array_slice($row, 0, count(self::COLUMNS)), count(self::COLUMNS), null));
+            $values = array_combine($columns, array_pad(array_slice($row, 0, count($columns)), count($columns), null));
 
             try {
                 $this->createListing($values, (int) $state['host_id'], (bool) $state['submit_for_review']);
@@ -157,6 +206,13 @@ class BulkListingImport extends Page implements HasForms
         }
 
         fclose($handle);
+        $this->zip?->close();
+        $this->zip = null;
+        $this->zipIndex = [];
+        if ($this->zipCopy !== null) {
+            @unlink($this->zipCopy);
+            $this->zipCopy = null;
+        }
 
         $this->summary = $created.' '.str('listing')->plural($created).' imported'
             .($this->errors === [] ? '.' : ', '.count($this->errors).' skipped.');
@@ -197,40 +253,147 @@ class BulkListingImport extends Page implements HasForms
             'amenities' => ['nullable', 'string'],
         ])->validate();
 
-        DB::transaction(function () use ($data, $hostId, $submit) {
-            $listing = new Listing([
-                'title' => $data['title'],
-                'description' => $data['description'],
-                'category' => $data['category'],
-                'address_line1' => $data['address_line1'],
-                'locality' => $data['locality'] ?: null,
-                'city' => $data['city'],
-                'state' => $data['state'] ?: null,
-                'country_code' => 'IN',
-                'postal_code' => $data['postal_code'] ?: null,
-                'latitude' => (float) $data['latitude'],
-                'longitude' => (float) $data['longitude'],
-                'timezone' => 'Asia/Kolkata',
-                'max_guests' => (int) $data['max_guests'],
-                'bedrooms' => (int) ($data['bedrooms'] ?: 1),
-                'beds' => (int) ($data['beds'] ?: 1),
-                'bathrooms' => (float) ($data['bathrooms'] ?: 1),
-                'amenities' => collect(explode('|', (string) $data['amenities']))
-                    ->map(fn ($a) => trim($a))->filter()
-                    ->intersect(array_keys(config('listings.amenities')))->values()->all(),
-                'currency' => 'INR',
-                'nightly_price_minor' => (int) round(((float) $data['nightly_price_rupees']) * 100),
-                'cleaning_fee_minor' => (int) round(((float) ($data['cleaning_fee_rupees'] ?: 0)) * 100),
-                'min_nights' => (int) ($data['min_nights'] ?: 1),
-                'max_nights' => (int) ($data['max_nights'] ?: 30),
-                'instant_book' => in_array(strtolower(trim((string) $data['instant_book'])), ['1', 'yes', 'true'], true),
-            ]);
+        // Every photo is checked before anything is saved, so a bad photo
+        // skips the whole row instead of leaving a half-made listing.
+        $photos = $this->photosFor((string) ($values['photos'] ?? ''));
+        $stored = [];
 
-            $listing->slug = Str::slug($data['title']).'-'.Str::lower(Str::random(6));
-            $listing->host_id = $hostId;
-            $listing->status = $submit ? ListingStatus::PendingApproval : ListingStatus::Draft;
-            $listing->submitted_at = $submit ? now() : null;
-            $listing->save();
-        });
+        try {
+            DB::transaction(function () use ($data, $hostId, $submit, $photos, &$stored) {
+                $listing = new Listing([
+                    'title' => $data['title'],
+                    'description' => $data['description'],
+                    'category' => $data['category'],
+                    'address_line1' => $data['address_line1'],
+                    'locality' => $data['locality'] ?: null,
+                    'city' => $data['city'],
+                    'state' => $data['state'] ?: null,
+                    'country_code' => 'IN',
+                    'postal_code' => $data['postal_code'] ?: null,
+                    'latitude' => (float) $data['latitude'],
+                    'longitude' => (float) $data['longitude'],
+                    'timezone' => 'Asia/Kolkata',
+                    'max_guests' => (int) $data['max_guests'],
+                    'bedrooms' => (int) ($data['bedrooms'] ?: 1),
+                    'beds' => (int) ($data['beds'] ?: 1),
+                    'bathrooms' => (float) ($data['bathrooms'] ?: 1),
+                    'amenities' => collect(explode('|', (string) $data['amenities']))
+                        ->map(fn ($a) => trim($a))->filter()
+                        ->intersect(array_keys(config('listings.amenities')))->values()->all(),
+                    'currency' => 'INR',
+                    'nightly_price_minor' => (int) round(((float) $data['nightly_price_rupees']) * 100),
+                    'cleaning_fee_minor' => (int) round(((float) ($data['cleaning_fee_rupees'] ?: 0)) * 100),
+                    'min_nights' => (int) ($data['min_nights'] ?: 1),
+                    'max_nights' => (int) ($data['max_nights'] ?: 30),
+                    'instant_book' => in_array(strtolower(trim((string) $data['instant_book'])), ['1', 'yes', 'true'], true),
+                ]);
+
+                $listing->slug = Str::slug($data['title']).'-'.Str::lower(Str::random(6));
+                $listing->host_id = $hostId;
+                $listing->status = $submit ? ListingStatus::PendingApproval : ListingStatus::Draft;
+                $listing->submitted_at = $submit ? now() : null;
+                $listing->save();
+
+                foreach ($photos as $position => [$zipIndex, $ext]) {
+                    $path = "listings/{$listing->public_id}/".Str::uuid().'.'.$ext;
+                    Storage::disk('public')->put($path, (string) $this->zip->getFromIndex($zipIndex));
+                    $stored[] = $path;
+                    $listing->photos()->create(['path' => $path, 'position' => $position + 1]);
+                }
+            });
+        } catch (Throwable $e) {
+            Storage::disk('public')->delete($stored);
+
+            throw $e;
+        }
+    }
+
+    /** @return string|null why the ZIP cannot be used */
+    private function openZip(string $path): ?string
+    {
+        // Opened from a short temporary copy: the upload's own path can be too
+        // long for the ZIP library on some systems (Windows' 260-character limit).
+        $this->zipCopy = (string) tempnam(sys_get_temp_dir(), 'bulkzip');
+        copy($path, $this->zipCopy);
+
+        $zip = new ZipArchive();
+        if ($zip->open($this->zipCopy, ZipArchive::RDONLY) !== true) {
+            @unlink($this->zipCopy);
+            $this->zipCopy = null;
+
+            return 'The photos file is not a ZIP that can be opened.';
+        }
+
+        $index = [];
+        $dupes = [];
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $name = (string) $zip->getNameIndex($i);
+            if (str_ends_with($name, '/') || str_contains($name, '__MACOSX/') || str_starts_with(basename($name), '.')) {
+                continue;
+            }
+            $key = strtolower(basename($name));
+            isset($index[$key]) ? $dupes[] = basename($name) : $index[$key] = $i;
+        }
+
+        if ($dupes !== []) {
+            $zip->close();
+            @unlink($this->zipCopy);
+            $this->zipCopy = null;
+
+            return 'The ZIP has more than one file called '.implode(', ', array_unique($dupes)).'. Give each photo its own name.';
+        }
+
+        $this->zip = $zip;
+        $this->zipIndex = $index;
+
+        return null;
+    }
+
+    /**
+     * The row's photos, read from the ZIP and checked.
+     *
+     * Only the ZIP position is kept, not the bytes, so a listing with many
+     * large photos never holds them all in memory at once.
+     *
+     * @return list<array{0: int, 1: string}> [index in the ZIP, extension], cover first
+     */
+    private function photosFor(string $cell): array
+    {
+        $names = collect(explode('|', $cell))->map(fn ($n) => trim($n))->filter()->values();
+
+        if ($names->isEmpty()) {
+            return [];
+        }
+        if ($this->zip === null) {
+            throw ValidationException::withMessages(['photos' => 'Photos are listed but no ZIP was uploaded.']);
+        }
+        if ($names->count() > self::PHOTOS_PER_LISTING) {
+            throw ValidationException::withMessages(['photos' => 'At most '.self::PHOTOS_PER_LISTING.' photos per listing.']);
+        }
+
+        return $names->map(function (string $name) {
+            $i = $this->zipIndex[strtolower(basename($name))] ?? null;
+            if ($i === null) {
+                throw ValidationException::withMessages(['photos' => "{$name} is not in the ZIP."]);
+            }
+            // Size from the ZIP's own index, before anything is unpacked.
+            if (($this->zip->statIndex($i)['size'] ?? PHP_INT_MAX) > self::PHOTO_MAX_BYTES) {
+                throw ValidationException::withMessages(['photos' => "{$name} is over 10 MB."]);
+            }
+
+            $bytes = (string) $this->zip->getFromIndex($i);
+            $info = @getimagesizefromstring($bytes);
+            unset($bytes);
+            $ext = $info ? (self::PHOTO_TYPES[$info[2]] ?? null) : null;
+
+            if ($ext === null) {
+                throw ValidationException::withMessages(['photos' => "{$name} is not a JPG, PNG or WEBP photo."]);
+            }
+            if ($info[0] < self::PHOTO_MIN_WIDTH) {
+                throw ValidationException::withMessages(['photos' => "{$name} is {$info[0]} px wide; photos need at least ".self::PHOTO_MIN_WIDTH.' px.']);
+            }
+
+            return [$i, $ext];
+        })->all();
     }
 }

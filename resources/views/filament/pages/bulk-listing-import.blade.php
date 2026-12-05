@@ -8,7 +8,7 @@
                 Download CSV template
             </x-filament::button>
             <span class="text-sm text-gray-500 dark:text-gray-400">
-                Photos are not part of the import. Hosts add those before a listing can go live.
+                Photos are optional: add a ZIP and list each listing's file names in the photos column. Without them, hosts add photos before a listing can go live.
             </span>
         </div>
     </form>
