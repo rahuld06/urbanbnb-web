@@ -165,6 +165,42 @@ class UserResource extends Resource
                         Notification::make()->title('Account restored')->success()->send();
                     }),
 
+                Action::make('deleteUser')
+                    ->label('Delete')
+                    ->icon('heroicon-o-trash')
+                    ->color('danger')
+                    ->visible(fn (User $record) => $manages() && ! $record->isAdmin() && $record->id !== auth()->id())
+                    ->modalHeading(fn (User $record) => 'Delete '.$record->name.'?')
+                    ->modalDescription(fn (User $record) => app(\App\Services\Users\DeleteUser::class)->hasHistory($record)
+                        ? 'They have bookings or payments, which we must keep. Their name, email, phone, photo and sign-ins '
+                            .'are erased, their listings are archived and they can no longer sign in. This cannot be undone.'
+                        : 'They have no bookings or payments. The account, its documents and everything linked to it '
+                            .'are removed for good. This cannot be undone.')
+                    ->form([
+                        \Filament\Forms\Components\TextInput::make('confirm')
+                            ->label('Type DELETE to confirm')
+                            ->required()
+                            ->in(['DELETE'])
+                            ->validationMessages(['in' => 'Type DELETE in capitals.']),
+                        Textarea::make('reason')->label('Reason')->required()->minLength(5)->maxLength(500),
+                    ])
+                    ->modalSubmitActionLabel('Delete account')
+                    ->action(function (User $record, array $data, Action $action) {
+                        $service = app(\App\Services\Users\DeleteUser::class);
+                        if ($why = $service->blocker($record, auth()->user())) {
+                            Notification::make()->title('Not deleted')->body($why)->danger()->send();
+                            $action->halt();
+                        }
+
+                        $label = $record->name.' ('.($record->email ?? $record->phone ?? '#'.$record->id).')';
+                        \App\Support\Audit::record('user.deleted', $record, label: $label, reason: $data['reason']);
+                        $how = $service->delete($record);
+
+                        Notification::make()
+                            ->title($how === 'removed' ? 'Account removed' : 'Account closed and personal details erased')
+                            ->success()->send();
+                    }),
+
                 Action::make('adminRole')
                     ->label('Admin access')
                     ->icon('heroicon-o-key')
