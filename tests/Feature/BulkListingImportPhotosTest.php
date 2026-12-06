@@ -135,6 +135,30 @@ final class BulkListingImportPhotosTest extends TestCase
         $this->assertStringContainsString('"Treehouse" is not a category. Use one of: homestay,', $errors);
     }
 
+    public function test_photo_names_without_extension_match_the_zip(): void
+    {
+        $page = Livewire::test(BulkListingImport::class)
+            ->fillForm([
+                'host_id' => $this->host->id,
+                'file' => $this->csv([
+                    $this->row('Sunlight Homestays Divine Grace in Malki', 'SUNLIGHT HOMESTAYS|SUNLIGHT HOMESTAYS1', 'City apartments'),
+                    $this->row('Cottage whose photo name is ambiguous', 'twin'),
+                ]),
+                'photos_zip' => $this->zip([
+                    'Sunlight/SUNLIGHT HOMESTAYS.jpg' => $this->image(1600),
+                    'Sunlight/SUNLIGHT HOMESTAYS1.png' => $this->image(1200, 'png'),
+                    'twin.jpg' => $this->image(1200),
+                    'twin.png' => $this->image(1200, 'png'),
+                ]),
+            ])
+            ->call('import');
+
+        $listing = Listing::query()->sole();
+        $this->assertSame('city_apartment', $listing->category->value ?? $listing->category);
+        $this->assertSame(2, $listing->photos()->count());
+        $this->assertStringContainsString('more than one file called twin', implode("\n", $page->get('errors')));
+    }
+
     public function test_old_files_without_a_photos_column_still_import(): void
     {
         Livewire::test(BulkListingImport::class)

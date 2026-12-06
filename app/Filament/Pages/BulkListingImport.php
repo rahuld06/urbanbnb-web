@@ -81,6 +81,9 @@ class BulkListingImport extends Page implements HasForms
     /** @var array<string, int> lower-case file name => index in the ZIP */
     private array $zipIndex = [];
 
+    /** @var array<string, int|null> lower-case name without extension => index; null when two files share it */
+    private array $zipStems = [];
+
     private ?ZipArchive $zip = null;
 
     private ?string $zipCopy = null;
@@ -127,7 +130,7 @@ class BulkListingImport extends Page implements HasForms
                         FileUpload::make('photos_zip')
                             ->label('Photos (ZIP, optional)')
                             ->helperText('One ZIP with every photo, up to 100 MB. In the CSV\'s photos column, list each '
-                                .'listing\'s file names separated by | (e.g. pine-1.jpg|pine-2.jpg). The first is the cover. '
+                                .'listing\'s file names separated by | (e.g. pine-1.jpg|pine-2.jpg; the .jpg ending may be left off). The first is the cover. '
                                 .'JPG, PNG or WEBP, at least 1024 px wide, 10 MB each at most.')
                             ->acceptedFileTypes(['application/zip', 'application/x-zip-compressed', 'application/x-zip', 'multipart/x-zip'])
                             ->maxSize(102400)
@@ -209,6 +212,7 @@ class BulkListingImport extends Page implements HasForms
         $this->zip?->close();
         $this->zip = null;
         $this->zipIndex = [];
+        $this->zipStems = [];
         if ($this->zipCopy !== null) {
             @unlink($this->zipCopy);
             $this->zipCopy = null;
@@ -349,6 +353,11 @@ class BulkListingImport extends Page implements HasForms
 
         $this->zip = $zip;
         $this->zipIndex = $index;
+        // Lets the sheet say "pine-1" for pine-1.jpg, as spreadsheets often do.
+        foreach ($index as $key => $i) {
+            $stem = pathinfo($key, PATHINFO_FILENAME);
+            $this->zipStems[$stem] = array_key_exists($stem, $this->zipStems) ? null : $i;
+        }
 
         return null;
     }
@@ -376,9 +385,12 @@ class BulkListingImport extends Page implements HasForms
         }
 
         return $names->map(function (string $name) {
-            $i = $this->zipIndex[strtolower(basename($name))] ?? null;
+            $key = strtolower(basename($name));
+            $i = $this->zipIndex[$key] ?? $this->zipStems[$key] ?? null;
             if ($i === null) {
-                throw ValidationException::withMessages(['photos' => "{$name} is not in the ZIP."]);
+                throw ValidationException::withMessages(['photos' => array_key_exists($key, $this->zipStems)
+                    ? "The ZIP has more than one file called {$name} (with different endings). Write the full name, e.g. {$name}.jpg."
+                    : "{$name} is not in the ZIP."]);
             }
             // Size from the ZIP's own index, before anything is unpacked.
             if (($this->zip->statIndex($i)['size'] ?? PHP_INT_MAX) > self::PHOTO_MAX_BYTES) {
