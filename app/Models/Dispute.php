@@ -34,11 +34,11 @@ class Dispute extends Model
 
     public function raisedBy(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'raised_by');
+        return $this->belongsTo(User::class, 'raised_by')->withTrashed();
     }
 
     public function resolver(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'resolved_by');
+        return $this->belongsTo(User::class, 'resolved_by')->withTrashed();
     }
 }

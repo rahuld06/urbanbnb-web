@@ -51,7 +51,7 @@ class HostProfile extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed();
     }
 
     /** The host's KYC files, reachable straight from the profile. */
@@ -62,7 +62,7 @@ class HostProfile extends Model
 
     public function reviewer(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'reviewed_by');
+        return $this->belongsTo(User::class, 'reviewed_by')->withTrashed();
     }
 
     /** Approved AND payable through the given (or configured) payout driver. */

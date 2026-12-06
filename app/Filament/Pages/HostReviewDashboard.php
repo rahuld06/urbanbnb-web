@@ -32,6 +32,7 @@ class HostReviewDashboard extends Page
         try {
             $this->allHosts = DB::table('host_profiles')
                 ->join('users', 'host_profiles.user_id', '=', 'users.id')
+                ->whereNull('users.deleted_at')
                 ->select(
                     'host_profiles.id as hp_id',
                     'host_profiles.user_id',

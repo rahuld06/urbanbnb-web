@@ -31,7 +31,7 @@ class AuditLog extends Model
 
     public function actor(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'actor_id');
+        return $this->belongsTo(User::class, 'actor_id')->withTrashed();
     }
 
     /** Human wording for the action, falling back to the raw key. */

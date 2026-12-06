@@ -150,6 +150,12 @@ class HostProfileResource extends Resource
         ]);
     }
 
+    /** Deleted accounts keep their records but are not shown here. */
+    public static function getEloquentQuery(): \Illuminate\Database\Eloquent\Builder
+    {
+        return parent::getEloquentQuery()->whereHas('user', fn ($q) => $q->whereNull('users.deleted_at'));
+    }
+
     public static function table(Table $table): Table
     {
         return $table

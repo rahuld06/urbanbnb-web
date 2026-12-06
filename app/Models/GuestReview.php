@@ -29,12 +29,12 @@ class GuestReview extends Model
 
     public function host(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'host_id');
+        return $this->belongsTo(User::class, 'host_id')->withTrashed();
     }
 
     public function guest(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'guest_id');
+        return $this->belongsTo(User::class, 'guest_id')->withTrashed();
     }
 
     public function scopePublished(Builder $query): Builder

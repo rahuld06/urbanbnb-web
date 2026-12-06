@@ -143,6 +143,18 @@ final class EveryPageOpensTest extends TestCase
             }
         }
 
+        // After deleting the host and the guest (their bookings and payments stay),
+        // no admin page that shows those records may crash.
+        app(\App\Services\Users\DeleteUser::class)->delete($host->fresh());
+        app(\App\Services\Users\DeleteUser::class)->delete($guest->fresh());
+        $this->actingAs($admin);
+        foreach ($adminPages as $url) {
+            $res = $this->get($url);
+            if ($res->status() >= 500) {
+                $this->failures[] = "[after delete] {$url} → {$res->status()} ".mb_substr((string) $res->exception?->getMessage(), 0, 220);
+            }
+        }
+
         fwrite(STDERR, "\n".($this->failures ? implode("\n", $this->failures) : 'ALL PAGES OPEN')."\n");
         $this->assertSame([], $this->failures);
     }

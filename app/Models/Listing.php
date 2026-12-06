@@ -89,7 +89,7 @@ class Listing extends Model
 
     public function host(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'host_id');
+        return $this->belongsTo(User::class, 'host_id')->withTrashed();
     }
 
     /** Weekday names for the days a stay may start, or null when any day is fine. */

@@ -30,12 +30,12 @@ class MessageThread extends Model
 
     public function guest(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'guest_id');
+        return $this->belongsTo(User::class, 'guest_id')->withTrashed();
     }
 
     public function host(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'host_id');
+        return $this->belongsTo(User::class, 'host_id')->withTrashed();
     }
 
     public function messages(): HasMany
