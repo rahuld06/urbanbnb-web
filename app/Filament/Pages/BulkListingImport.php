@@ -225,9 +225,10 @@ class BulkListingImport extends Page implements HasForms
 
     private function createListing(array $values, int $hostId, bool $submit): void
     {
-        // Older import sheets still use the retired category names.
+        // Accept the category as people write it ("Cabins & cottages", "Homestay"),
+        // and old sheets' retired names.
         if (isset($values['category']) && is_string($values['category'])) {
-            $values['category'] = ListingCategory::RENAMED[trim($values['category'])] ?? trim($values['category']);
+            $values['category'] = ListingCategory::fromImport($values['category'])?->value ?? trim($values['category']);
         }
 
         $data = Validator::make($values, [
@@ -251,6 +252,9 @@ class BulkListingImport extends Page implements HasForms
             'max_nights' => ['nullable', 'integer', 'min:1', 'max:365'],
             'instant_book' => ['nullable', 'string'],
             'amenities' => ['nullable', 'string'],
+        ], [
+            'category.in' => '"'.$values['category'].'" is not a category. Use one of: '
+                .implode(', ', array_column(ListingCategory::cases(), 'value')).'.',
         ])->validate();
 
         // Every photo is checked before anything is saved, so a bad photo

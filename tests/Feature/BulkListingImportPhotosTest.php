@@ -34,9 +34,9 @@ final class BulkListingImportPhotosTest extends TestCase
         $this->host = $this->makeHost();
     }
 
-    private function row(string $title, string $photos): array
+    private function row(string $title, string $photos, string $category = 'cabin'): array
     {
-        return [$title, str_repeat('A calm stone cottage above the valley. ', 2), 'cabin', 'Pine Hollow Road',
+        return [$title, str_repeat('A calm stone cottage above the valley. ', 2), $category, 'Pine Hollow Road',
             'Laitumkhrah', 'Shillong', 'Meghalaya', '793003', '25.5744', '91.8930', '4', '2', '2', '1',
             '4200', '800', '1', '30', 'no', 'wifi|kitchen', $photos];
     }
@@ -116,6 +116,23 @@ final class BulkListingImportPhotosTest extends TestCase
         $this->assertStringContainsString('notes.jpg is not a JPG, PNG or WEBP photo', $errors);
         // Only the good listing's two photos were written.
         $this->assertCount(2, Storage::disk('public')->allFiles());
+    }
+
+    public function test_categories_written_the_everyday_way_are_understood(): void
+    {
+        $rows = [];
+        foreach (['Cabins & cottages', 'Homestay', ' Private Villa ', 'tea-estate', 'COTTAGE', 'Treehouse'] as $i => $category) {
+            $rows[] = $this->row("Category check cottage number {$i}", '', $category);
+        }
+
+        $page = Livewire::test(BulkListingImport::class)
+            ->fillForm(['host_id' => $this->host->id, 'file' => $this->csv($rows)])
+            ->call('import');
+
+        $this->assertSame(['cabin', 'homestay', 'private_villa', 'tea_estate', 'cabin'],
+            Listing::query()->orderBy('id')->get()->map(fn ($l) => $l->category->value ?? $l->category)->all());
+        $errors = implode("\n", $page->get('errors'));
+        $this->assertStringContainsString('"Treehouse" is not a category. Use one of: homestay,', $errors);
     }
 
     public function test_old_files_without_a_photos_column_still_import(): void

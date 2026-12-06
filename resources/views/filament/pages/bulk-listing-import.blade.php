@@ -11,6 +11,13 @@
                 Photos are optional: add a ZIP and list each listing's file names in the photos column. Without them, hosts add photos before a listing can go live.
             </span>
         </div>
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+            Category is one of:
+            @foreach (\App\Enums\ListingCategory::cases() as $c)
+                <code>{{ $c->value }}</code> ({{ $c->label() }}){{ $loop->last ? '.' : ',' }}
+            @endforeach
+            The names in brackets work too.
+        </p>
     </form>
 
     @if ($summary)

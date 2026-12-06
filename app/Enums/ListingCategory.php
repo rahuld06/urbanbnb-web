@@ -74,6 +74,35 @@ enum ListingCategory: string
         return self::tryFrom(self::RENAMED[$value] ?? $value);
     }
 
+    /**
+     * Reads a category the way people type it in a spreadsheet: any capitals,
+     * spaces or hyphens, the name shown on the site ("Cabins & cottages"), or a
+     * plain word ("Cottage", "Villa"). Null when nothing matches.
+     */
+    public static function fromImport(?string $value): ?self
+    {
+        $key = trim((string) preg_replace('/[^a-z0-9]+/', '_', str_replace('&', ' and ', strtolower((string) $value))), '_');
+        if ($key === '') {
+            return null;
+        }
+
+        $words = [
+            'homestays' => self::Homestay, 'home_stay' => self::Homestay, 'home_stays' => self::Homestay,
+            'heritage' => self::HeritageHome, 'heritage_homes' => self::HeritageHome,
+            'tea_estates' => self::TeaEstate, 'tea_garden' => self::TeaEstate,
+            'hill_views' => self::HillView, 'hills' => self::HillView, 'hill' => self::HillView,
+            'lakes_and_rivers' => self::Riverside, 'lake' => self::Riverside, 'river' => self::Riverside,
+            'lakeside' => self::Riverside, 'river_side' => self::Riverside,
+            'villa' => self::PrivateVilla, 'villas' => self::PrivateVilla, 'private_villas' => self::PrivateVilla,
+            'apartment' => self::CityApartment, 'apartments' => self::CityApartment, 'city_apartments' => self::CityApartment,
+            'flat' => self::CityApartment,
+            'cabins' => self::Cabin, 'cottage' => self::Cabin, 'cottages' => self::Cabin, 'cabins_and_cottages' => self::Cabin,
+            'workation' => self::WorkationReady, 'work_friendly' => self::WorkationReady,
+        ];
+
+        return self::tryFrom(self::RENAMED[$key] ?? $key) ?? $words[$key] ?? null;
+    }
+
     /** @return array<string, string> value => label */
     public static function options(): array
     {
