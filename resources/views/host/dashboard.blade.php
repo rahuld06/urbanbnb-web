@@ -25,6 +25,8 @@
     </div>
 </header>
 
+@include('host.partials.phone-missing')
+
 <section class="card mt-8 grid gap-px overflow-hidden bg-line sm:grid-cols-2 lg:grid-cols-4">
     <div class="bg-white p-6">
         <p class="text-sm text-muted">In safekeeping</p>

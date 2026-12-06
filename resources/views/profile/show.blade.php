@@ -38,7 +38,7 @@
                 </label>
                 <label class="block">
                     <span class="label mb-1">Phone</span>
-                    <input name="phone" value="{{ old('phone', $user->phone) }}" placeholder="+919876543210" class="field num">
+                    <input id="phone" name="phone" value="{{ old('phone', $user->phone) }}" placeholder="+919876543210" class="field num">
                 </label>
                 <label class="block">
                     <span class="label mb-1">Date of birth</span>

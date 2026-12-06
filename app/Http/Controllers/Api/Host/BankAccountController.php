@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\Host;
 
 use App\Http\Controllers\Controller;
+use App\Services\Payments\Payouts\ManualPayoutGateway;
 use App\Services\Payments\Payouts\RazorpayXPayoutGateway;
-use App\Services\Payments\Razorpay\PayoutBeneficiaryService;
-use App\Services\Payments\Razorpay\RazorpayException;
+use App\Services\Host\PayoutAccountSetup;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -30,19 +30,16 @@ class BankAccountController extends Controller
             'vpa' => ['required_if:method,vpa', 'nullable', 'regex:/^[\w.\-]{2,256}@[a-zA-Z]{2,64}$/'],
         ]);
 
-        try {
-            $profile = PayoutBeneficiaryService::make()->register(
-                $request->user()->hostProfile()->firstOrFail(),
-                $data,
-            );
-        } catch (RazorpayException $e) {
-            return response()->json([
-                'code' => 'PAYOUT_ACCOUNT_REJECTED',
-                'message' => $e->getMessage(),
-            ], 422);
+        // Same path as the website's payout page, so manual payouts (no RazorpayX
+        // keys) save the details for an admin to check instead of failing.
+        $profile = $request->user()->hostProfile()->firstOrFail();
+        $result = app(PayoutAccountSetup::class)->save($profile, $data);
+
+        if (! $result['ok']) {
+            return response()->json(['code' => 'PAYOUT_ACCOUNT_REJECTED', 'message' => $result['message']], 422);
         }
 
-        return response()->json($this->present($profile), 201);
+        return response()->json($this->present($profile->refresh()) + ['message' => $result['message']], 201);
     }
 
     private function present($p): array
@@ -51,13 +48,14 @@ class BankAccountController extends Controller
 
         return [
             'method' => $p->payout_method,
-            'label' => $p->razorpayx_fund_account_id ? RazorpayXPayoutGateway::label($p) : null,
+            'label' => $p->razorpayx_fund_account_id ? RazorpayXPayoutGateway::label($p)
+                : ($p->payout_method ? ManualPayoutGateway::label($p) : null),
             'account_holder' => $p->bank_account_holder,
             'ifsc' => $p->bank_ifsc,
             'verification' => match (true) {
                 $p->bank_validated_at !== null => 'verified',
                 $p->bank_registered_name !== null => 'name_mismatch',   // admin review
-                $p->bank_validation_id !== null => 'pending',
+                $p->bank_validation_id !== null, $p->payout_method !== null => 'pending',
                 default => 'not_added',
             },
             'payouts_paused_until' => $p->payout_destination_changed_at?->copy()->addHours($cooldown)->isFuture()

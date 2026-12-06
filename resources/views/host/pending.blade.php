@@ -17,6 +17,8 @@
         <p class="mt-4 rounded-xl border border-[#F0D2CE] bg-[#FDF3F1] px-4 py-3 text-sm text-[#9F2C1E]">{{ $profile->rejection_reason }}</p>
     @endif
 
+    @include('host.partials.phone-missing')
+
     <div class="card mt-7 p-6">
         <h2 class="font-bold text-ink">What we need from you</h2>
         <p class="mt-1.5 text-sm">Send your documents and add a payout account. We cannot approve the account until the documents are in.</p>

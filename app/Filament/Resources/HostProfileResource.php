@@ -19,6 +19,7 @@ use Filament\Tables\Actions\Action;
 use Filament\Tables\Columns\IconColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
 
 /** "Verification Queue": approving a host unlocks the host.approved middleware. */
@@ -158,6 +159,10 @@ class HostProfileResource extends Resource
             ->columns([
                 TextColumn::make('display_name')->searchable(),
                 TextColumn::make('user.email')->searchable(),
+                TextColumn::make('user.phone')->label('Phone')->searchable()->copyable()
+                    ->placeholder('No phone')
+                    ->description(fn (HostProfile $record) => $record->user?->phone
+                        ? ($record->user->is_phone_verified ? 'Verified' : 'Not verified') : null),
                 TextColumn::make('status')->badge()->color(fn (HostStatus $state) => match ($state) {
                     HostStatus::Approved => 'success',
                     HostStatus::PendingReview => 'warning',
@@ -192,6 +197,14 @@ class HostProfileResource extends Resource
                 SelectFilter::make('status')
                     ->options(collect(HostStatus::cases())->mapWithKeys(fn ($c) => [$c->value => str($c->value)->headline()]))
                     ->default(HostStatus::PendingReview->value),
+                TernaryFilter::make('phone')
+                    ->label('Phone number')
+                    ->trueLabel('Has a phone number')
+                    ->falseLabel('No phone number')
+                    ->queries(
+                        true: fn ($query) => $query->whereHas('user', fn ($u) => $u->whereNotNull('phone')->where('phone', '!=', '')),
+                        false: fn ($query) => $query->whereHas('user', fn ($u) => $u->whereNull('phone')->orWhere('phone', '')),
+                    ),
             ])
             ->actions([
                 Action::make('review')->label('Review documents')->icon('heroicon-o-eye')
