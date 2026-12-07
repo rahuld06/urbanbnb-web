@@ -190,6 +190,7 @@ class BulkListingImport extends Page implements HasForms
 
         $created = 0;
         $line = 1;
+        $photosNamed = false;
 
         while (($row = fgetcsv($handle)) !== false) {
             $line++;
@@ -199,6 +200,7 @@ class BulkListingImport extends Page implements HasForms
             }
 
             $values = array_combine($columns, array_pad(array_slice($row, 0, count($columns)), count($columns), null));
+            $photosNamed = $photosNamed || trim((string) ($values['photos'] ?? '')) !== '';
 
             try {
                 $this->createListing($values, (int) $state['host_id'], (bool) $state['submit_for_review']);
@@ -209,6 +211,7 @@ class BulkListingImport extends Page implements HasForms
         }
 
         fclose($handle);
+        $zipUnused = $this->zip !== null && ! $photosNamed;
         $this->zip?->close();
         $this->zip = null;
         $this->zipIndex = [];
@@ -219,7 +222,8 @@ class BulkListingImport extends Page implements HasForms
         }
 
         $this->summary = $created.' '.str('listing')->plural($created).' imported'
-            .($this->errors === [] ? '.' : ', '.count($this->errors).' skipped.');
+            .($this->errors === [] ? '.' : ', '.count($this->errors).' skipped.')
+            .($zipUnused ? ' The photos ZIP was not used: no row lists photo names in the photos column.' : '');
 
         Notification::make()
             ->title($this->summary)
@@ -260,6 +264,16 @@ class BulkListingImport extends Page implements HasForms
             'category.in' => '"'.$values['category'].'" is not a category. Use one of: '
                 .implode(', ', array_column(ListingCategory::cases(), 'value')).'.',
         ])->validate();
+
+        // Importing the same sheet twice must not make a second copy.
+        $same = Listing::query()->where('host_id', $hostId)
+            ->where('status', '!=', ListingStatus::Archived)
+            ->whereRaw('LOWER(TRIM(title)) = ?', [mb_strtolower(trim($data['title']))])
+            ->exists();
+        if ($same) {
+            throw ValidationException::withMessages(['title' => 'This host already has a listing called "'
+                .trim($data['title']).'". Skipped so it is not added twice; edit the existing one instead.']);
+        }
 
         // Every photo is checked before anything is saved, so a bad photo
         // skips the whole row instead of leaving a half-made listing.

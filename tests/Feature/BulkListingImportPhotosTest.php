@@ -159,6 +159,37 @@ final class BulkListingImportPhotosTest extends TestCase
         $this->assertStringContainsString('more than one file called twin', implode("\n", $page->get('errors')));
     }
 
+    public function test_importing_the_same_sheet_again_does_not_make_copies(): void
+    {
+        $sheet = fn () => $this->csv([$this->row('Sunlight Homestays Divine Grace', '')]);
+
+        Livewire::test(BulkListingImport::class)->fillForm(['host_id' => $this->host->id, 'file' => $sheet()])->call('import');
+        $again = Livewire::test(BulkListingImport::class)
+            ->fillForm(['host_id' => $this->host->id, 'file' => $this->csv([$this->row('  sunlight homestays divine grace ', '')])])
+            ->call('import');
+
+        $this->assertSame(1, Listing::query()->count());
+        $this->assertStringContainsString('already has a listing called', implode("\n", $again->get('errors')));
+
+        // An archived copy does not block a fresh import.
+        Listing::query()->update(['status' => 'archived']);
+        Livewire::test(BulkListingImport::class)->fillForm(['host_id' => $this->host->id, 'file' => $sheet()])->call('import');
+        $this->assertSame(2, Listing::query()->count());
+    }
+
+    public function test_a_zip_that_no_row_uses_is_pointed_out(): void
+    {
+        $page = Livewire::test(BulkListingImport::class)
+            ->fillForm([
+                'host_id' => $this->host->id,
+                'file' => $this->csv([$this->row('Cottage whose sheet names no photos', '')]),
+                'photos_zip' => $this->zip(['a.jpg' => $this->image(1200)]),
+            ])
+            ->call('import');
+
+        $this->assertStringContainsString('The photos ZIP was not used', (string) $page->get('summary'));
+    }
+
     public function test_old_files_without_a_photos_column_still_import(): void
     {
         Livewire::test(BulkListingImport::class)
