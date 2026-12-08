@@ -19,6 +19,6 @@
 </div>
 @if ($profile->status === \App\Enums\HostStatus::PendingReview && $canDecide)
     @include('admin-quick.decide', ['action' => route('admin.quick.host.decide', $profile), 'approveLabel' => 'Approve this host',
-        'blocked' => $complete ? null : 'Photo ID, PAN and property proof must all be verified first.'])
+        'blocked' => $complete ? null : 'Still needed: '.implode(', ', $missing).'.'])
 @endif
 @endsection

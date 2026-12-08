@@ -43,6 +43,30 @@ class HostProfile extends Model
         ];
     }
 
+    /** Photo ID kinds a host may give; only the last 4 characters of its number are kept. */
+    public const ID_TYPES = [
+        'aadhaar' => 'Aadhaar', 'passport' => 'Passport', 'voter_id' => 'Voter ID', 'driving_licence' => 'Driving licence',
+    ];
+
+    /**
+     * Tax and legal details still missing, as words for the host and the admin.
+     * Needed for TDS (PAN), invoices (legal name, address) and the host agreement.
+     *
+     * @return list<string>
+     */
+    public function legalDetailsMissing(): array
+    {
+        return array_keys(array_filter([
+            'legal name as on PAN' => blank($this->legal_name),
+            'PAN number' => blank($this->pan_last4),
+            'date of birth' => blank($this->user?->date_of_birth),
+            'home address' => blank($this->residence_address) || blank($this->residence_pincode)
+                || blank($this->residence_city) || blank($this->residence_state),
+            'photo ID type and last 4 digits' => blank($this->id_document_type) || blank($this->id_number_last4),
+            'host agreement' => $this->agreement_accepted_at === null,
+        ]));
+    }
+
     /** Admin-verified GSTIN: the host pays their own room GST and UrbanBnB collects TCS. */
     public function isGstRegistered(): bool
     {

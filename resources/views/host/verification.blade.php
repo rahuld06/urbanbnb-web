@@ -16,7 +16,7 @@
 
     <div class="mt-6 rounded-xl border p-5 {{ $complete ? 'border-brand/40 bg-brand-wash' : 'border-vault/30 bg-vault-wash' }}">
         <p class="font-bold {{ $complete ? 'text-brand-on' : 'text-vault' }}">
-            {{ $complete ? 'All required documents verified' : "{$requiredDone} of {$requiredTotal} required documents verified" }}
+            {{ $complete ? 'Everything required is verified' : "{$requiredDone} of {$requiredTotal} required documents verified" }}
         </p>
         <p class="mt-1 text-sm {{ $complete ? 'text-brand-on' : 'text-vault' }}">
             @if ($complete)
@@ -31,7 +31,26 @@
         </p>
     </div>
 
-    <div class="mt-6 space-y-4">
+    <section class="card mt-6 flex flex-wrap items-center gap-4 p-5">
+        <div class="min-w-[16rem] flex-1">
+            <h2 class="font-bold text-ink">
+                Tax and legal details
+                <span class="ml-1 text-sm font-semibold text-vault">Required</span>
+            </h2>
+            <p class="mt-1 text-sm text-muted">
+                @if ($legalMissing === [])
+                    Saved: PAN, legal name, date of birth, home address, photo ID number and host agreement.
+                @else
+                    Still needed: {{ implode(', ', $legalMissing) }}.
+                @endif
+            </p>
+        </div>
+        <a href="{{ route('host.legal-details') }}" class="btn {{ $legalMissing === [] ? 'btn-outline' : 'btn-primary' }}">
+            {{ $legalMissing === [] ? 'Review' : 'Add details' }}
+        </a>
+    </section>
+
+    <div class="mt-4 space-y-4">
         @foreach ($items as $item)
             @php $doc = $item['document']; @endphp
             @php $status = $item['status']?->value; @endphp
@@ -80,8 +99,27 @@
                           class="mt-4 flex flex-wrap items-center gap-3">
                         @csrf
                         <input type="hidden" name="type" value="{{ $item['type']->value }}">
-                        <input type="file" name="document" accept=".jpg,.jpeg,.png,.webp,.pdf" required class="text-sm">
-                        <button class="btn btn-outline">{{ $status === 'rejected' ? 'Send a new file' : 'Send file' }}</button>
+                        @if ($item['type']->isLivePhoto())
+                            {{-- Taken here with the camera (no gallery), stamped with the GPS position. --}}
+                            <div data-live-photo class="w-full">
+                                <video playsinline muted class="hidden w-full max-w-xs rounded-xl bg-black" data-video></video>
+                                <img alt="Your live photo" class="hidden w-full max-w-xs rounded-xl" data-preview>
+                                <input type="file" name="document" class="hidden" data-file>
+                                <input type="hidden" name="latitude" data-lat>
+                                <input type="hidden" name="longitude" data-lng>
+                                <input type="hidden" name="accuracy" data-acc>
+                                <input type="hidden" name="captured_at" data-at>
+                                <p class="mt-2 text-sm text-muted" data-msg>Uses your camera and location. Allow both when your browser asks.</p>
+                                <div class="mt-3 flex flex-wrap gap-3">
+                                    <button type="button" class="btn btn-outline" data-start>Open camera</button>
+                                    <button type="button" class="btn btn-outline hidden" data-snap>Take photo</button>
+                                    <button class="btn btn-primary hidden" data-send>Send photo</button>
+                                </div>
+                            </div>
+                        @else
+                            <input type="file" name="document" accept=".jpg,.jpeg,.png,.webp,.pdf" required class="text-sm">
+                            <button class="btn btn-outline">{{ $status === 'rejected' ? 'Send a new file' : 'Send file' }}</button>
+                        @endif
                     </form>
                 @endif
             </section>
@@ -93,3 +131,63 @@
     </p>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+document.querySelectorAll('[data-live-photo]').forEach((box) => {
+    const $ = (sel) => box.querySelector(sel);
+    const video = $('[data-video]'), preview = $('[data-preview]'), start = $('[data-start]'), snap = $('[data-snap]'), send = $('[data-send]');
+    const say = (text) => { $('[data-msg]').textContent = text; };
+    const show = (el, on) => el.classList.toggle('hidden', !on);
+    let stream = null;
+
+    start.addEventListener('click', async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            return say('This browser cannot open the camera. Open this page on your phone in Chrome or Safari.');
+        }
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user' }, audio: false });
+        } catch (e) {
+            return say('The camera is blocked. Allow camera access for this site in your browser settings, then try again.');
+        }
+        video.srcObject = stream;
+        await video.play();
+        show(video, true); show(preview, false); show(start, false); show(snap, true); show(send, false);
+        say('Face the camera in good light, no sunglasses or cap, then take the photo.');
+    });
+
+    snap.addEventListener('click', () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        canvas.getContext('2d').drawImage(video, 0, 0);
+        stream.getTracks().forEach((t) => t.stop());
+        show(video, false); show(snap, false);
+        start.textContent = 'Retake';
+        canvas.toBlob((blob) => {
+            const files = new DataTransfer();
+            files.items.add(new File([blob], 'live-photo.jpg', { type: 'image/jpeg' }));
+            $('[data-file]').files = files.files;
+            $('[data-at]').value = new Date().toISOString();
+            preview.src = URL.createObjectURL(blob);
+            show(preview, true);
+            if (!navigator.geolocation) {
+                show(start, true);
+                return say('This browser cannot share your location. Open this page on your phone.');
+            }
+            say('Getting your location…');
+            navigator.geolocation.getCurrentPosition((pos) => {
+                $('[data-lat]').value = pos.coords.latitude;
+                $('[data-lng]').value = pos.coords.longitude;
+                $('[data-acc]').value = Math.round(pos.coords.accuracy);
+                say('Photo and location ready. Send it, or retake.');
+                show(start, true); show(send, true);
+            }, () => {
+                say('Location is blocked. Allow location for this site in your browser settings, then retake the photo.');
+                show(start, true);
+            }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+        }, 'image/jpeg', 0.85);
+    });
+});
+</script>
+@endpush

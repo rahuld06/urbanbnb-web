@@ -24,9 +24,35 @@ final class VerificationService
 {
     private const DISK = 'local'; // private; files are streamed by an admin-only route
 
-    public function submit(User $host, VerificationDocumentType $type, UploadedFile $file): VerificationDocument
+    /**
+     * The live photo must be taken just now, with the phone's GPS position.
+     * Merged into the upload rules of the website and the app.
+     */
+    public static function liveCaptureRules(): array
     {
-        return DB::transaction(function () use ($host, $type, $file) {
+        return [
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'accuracy' => ['nullable', 'numeric', 'min:0', 'max:100000'],
+            'captured_at' => ['required', 'date', 'after:-10 minutes', 'before:+2 minutes'],
+        ];
+    }
+
+    public static function liveCaptureMessages(): array
+    {
+        return [
+            'latitude.required' => 'Allow location so we can see where the live photo was taken.',
+            'longitude.required' => 'Allow location so we can see where the live photo was taken.',
+            'captured_at.required' => 'Take the live photo with your camera just now.',
+            'captured_at.after' => 'Take the live photo with your camera just now.',
+            'captured_at.before' => 'Take the live photo with your camera just now.',
+        ];
+    }
+
+    /** @param  array{latitude?: mixed, longitude?: mixed, accuracy?: mixed, captured_at?: mixed}  $capture  for live photos */
+    public function submit(User $host, VerificationDocumentType $type, UploadedFile $file, array $capture = []): VerificationDocument
+    {
+        return DB::transaction(function () use ($host, $type, $file, $capture) {
             // A fresh upload replaces any earlier attempt of the same type.
             $this->discardExisting($host, $type);
 
@@ -38,6 +64,10 @@ final class VerificationService
                 'mime' => $file->getMimeType() ?? 'application/octet-stream',
                 'size_bytes' => $file->getSize() ?: 0,
                 'status' => VerificationStatus::Pending,
+                'latitude' => $capture['latitude'] ?? null,
+                'longitude' => $capture['longitude'] ?? null,
+                'location_accuracy_m' => isset($capture['accuracy']) ? (int) round((float) $capture['accuracy']) : null,
+                'captured_at' => $capture['captured_at'] ?? null,
             ]);
 
             $this->audit($host->id, null, $document->id, 'document_submitted', $type->value);
@@ -129,20 +159,40 @@ final class VerificationService
      */
     public function isComplete(User $host): bool
     {
-        if ($host->is_identity_verified && $host->is_pan_verified && $host->hostProfile?->is_property_docs_verified) {
-            return true;
-        }
+        return $this->missing($host) === [];
+    }
+
+    /**
+     * What still stands between this host and approval, in plain words.
+     *
+     * @return list<string>
+     */
+    public function missing(User $host): array
+    {
+        $profile = $host->relationLoaded('hostProfile') ? $host->hostProfile : $host->hostProfile()->first();
+        $profile?->setRelation('user', $host);
+        $missing = $profile?->legalDetailsMissing() ?? ['host profile'];
 
         $approved = $host->verificationDocuments()
             ->where('status', VerificationStatus::Approved)
             ->pluck('type')
             ->map(fn ($type) => $type instanceof VerificationDocumentType ? $type : VerificationDocumentType::from($type));
 
-        $hasProperty = $approved->contains(fn ($t) => $t->isPropertyProof());
+        // Flags set by an external KYC provider or an earlier system also count.
+        if (! $host->is_identity_verified && ! $approved->contains(VerificationDocumentType::GovernmentId)) {
+            $missing[] = 'verified photo ID';
+        }
+        if (! $approved->contains(VerificationDocumentType::Selfie)) {
+            $missing[] = 'verified live photo';
+        }
+        if (! $host->is_pan_verified && ! $approved->contains(VerificationDocumentType::Pan)) {
+            $missing[] = 'verified PAN card';
+        }
+        if (! $profile?->is_property_docs_verified && ! $approved->contains(fn ($t) => $t->isPropertyProof())) {
+            $missing[] = 'verified property proof';
+        }
 
-        return $approved->contains(VerificationDocumentType::GovernmentId)
-            && $approved->contains(VerificationDocumentType::Pan)
-            && $hasProperty;
+        return $missing;
     }
 
     public function fileResponse(VerificationDocument $document)

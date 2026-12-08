@@ -25,20 +25,24 @@ class VerificationController extends Controller
             'items' => $this->verification->checklist($host),
             'complete' => $this->verification->isComplete($host),
             'profile' => $host->hostProfile,
+            'legalMissing' => $host->hostProfile?->legalDetailsMissing() ?? [],
         ]);
     }
 
     public function store(Request $request): RedirectResponse
     {
+        $live = (bool) VerificationDocumentType::tryFrom((string) $request->input('type'))?->isLivePhoto();
         $data = $request->validate([
             'type' => ['required', Rule::enum(VerificationDocumentType::class)],
-            'document' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
-        ], [], ['document' => 'file']);
+            'document' => ['required', 'file', $live ? 'mimes:jpg,jpeg,png,webp' : 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
+        ] + ($live ? VerificationService::liveCaptureRules() : []),
+            $live ? VerificationService::liveCaptureMessages() : [], ['document' => 'file']);
 
         $this->verification->submit(
             $request->user(),
             VerificationDocumentType::from($data['type']),
             $request->file('document'),
+            $live ? $data : [],
         );
 
         return back()->with('status', 'Uploaded. Our team checks documents within a day.');

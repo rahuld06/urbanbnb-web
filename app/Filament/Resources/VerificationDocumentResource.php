@@ -86,6 +86,11 @@ class VerificationDocumentResource extends Resource
                     }),
                 TextColumn::make('user.hostProfile.status')->label('Host account')->badge()
                     ->formatStateUsing(fn ($state) => $state ? str($state->value)->headline() : '—'),
+                TextColumn::make('where_taken')->label('Where taken')
+                    ->state(fn (VerificationDocument $record) => $record->locationLabel())
+                    ->description(fn (VerificationDocument $record) => $record->captured_at?->format('j M Y, H:i'))
+                    ->url(fn (VerificationDocument $record) => $record->mapsUrl())->openUrlInNewTab()
+                    ->color('primary')->placeholder('—')->toggleable(),
                 TextColumn::make('created_at')->label('Waiting')->since()->sortable(),
                 TextColumn::make('reviewer.name')->label('Reviewed by')->placeholder('—')->toggleable(),
             ])

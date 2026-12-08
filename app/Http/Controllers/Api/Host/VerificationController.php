@@ -42,15 +42,18 @@ class VerificationController extends Controller
 
     public function store(Request $request): JsonResponse
     {
+        $live = (bool) VerificationDocumentType::tryFrom((string) $request->input('type'))?->isLivePhoto();
         $data = $request->validate([
             'type' => ['required', Rule::enum(VerificationDocumentType::class)],
-            'document' => ['required', 'file', 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
-        ]);
+            'document' => ['required', 'file', $live ? 'mimes:jpg,jpeg,png,webp' : 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
+        ] + ($live ? VerificationService::liveCaptureRules() : []),
+            $live ? VerificationService::liveCaptureMessages() : []);
 
         $this->verification->submit(
             $request->user(),
             VerificationDocumentType::from($data['type']),
             $request->file('document'),
+            $live ? $data : [],
         );
 
         return $this->index($request);

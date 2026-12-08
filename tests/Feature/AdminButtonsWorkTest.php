@@ -44,7 +44,8 @@ final class AdminButtonsWorkTest extends TestCase
         $host = $this->makeHost();
         $host->hostProfile->forceFill(['status' => HostStatus::PendingReview])->save();
         $verify = app(VerificationService::class);
-        foreach (['government_id', 'pan', 'property_ownership'] as $type) {
+        $this->giveLegalDetails($host);
+        foreach (['government_id', 'selfie', 'pan', 'property_ownership'] as $type) {
             $verify->submit($host, \App\Enums\VerificationDocumentType::from($type), UploadedFile::fake()->create("{$type}.pdf", 100, 'application/pdf'));
         }
 
@@ -52,7 +53,7 @@ final class AdminButtonsWorkTest extends TestCase
         Livewire::withQueryParams(['host_id' => $host->id])->test(HostReviewDashboard::class)->call('approveHost');
         $this->assertSame(HostStatus::PendingReview, $host->hostProfile->refresh()->status);
 
-        // Verification Queue: approve all three.
+        // Verification Queue: approve all four.
         foreach ($host->verificationDocuments()->get() as $doc) {
             Livewire::test(ListVerificationDocuments::class)->callTableAction('approve', $doc);
             $this->assertSame(VerificationStatus::Approved, $doc->refresh()->status);

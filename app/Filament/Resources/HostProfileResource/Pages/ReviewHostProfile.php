@@ -29,7 +29,7 @@ class ReviewHostProfile extends ViewRecord
                 ->disabled(fn () => ! app(\App\Services\Verification\VerificationService::class)->isComplete($this->record->user))
                 ->tooltip(fn () => app(\App\Services\Verification\VerificationService::class)->isComplete($this->record->user)
                     ? null
-                    : 'Photo ID, PAN and property proof must all be verified first')
+                    : 'Still needed: '.implode(', ', app(\App\Services\Verification\VerificationService::class)->missing($this->record->user)))
                 ->visible(fn () => $this->record->status !== HostStatus::Approved)
                 ->action(function () {
                     $this->record->forceFill([

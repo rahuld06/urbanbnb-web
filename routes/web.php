@@ -237,6 +237,9 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::delete('/calendar/feed/{feed}', [CalendarFeedController::class, 'destroy'])->name('calendar.destroy');
 
         Route::get('/payout-account', [PayoutAccountController::class, 'edit'])->name('payout-account');
+        Route::get('/legal-details', [\App\Http\Controllers\Web\Host\LegalDetailsController::class, 'edit'])->name('legal-details');
+        Route::post('/legal-details', [\App\Http\Controllers\Web\Host\LegalDetailsController::class, 'update'])
+            ->middleware('throttle:20,1')->name('legal-details.update');
         Route::post('/payout-account', [PayoutAccountController::class, 'update'])->name('payout-account.update');
 
         Route::middleware('host.web')->group(function () {

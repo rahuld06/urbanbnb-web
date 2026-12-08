@@ -48,6 +48,7 @@ class AuditLog extends Model
             'document.rejected' => 'Rejected a document',
             'user.suspended' => 'Suspended an account',
             'user.deleted' => 'Deleted an account',
+            'host.legal_details_saved' => 'Saved tax and legal details',
             'user.restored' => 'Restored an account',
             'escrow.released' => 'Released a payout',
             'escrow.refunded' => 'Refunded a guest',

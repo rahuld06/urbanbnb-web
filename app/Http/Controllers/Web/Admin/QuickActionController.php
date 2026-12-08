@@ -54,6 +54,7 @@ final class QuickActionController extends Controller
         return view('admin-quick.host', [
             'profile' => $profile->load(['user.verificationDocuments']),
             'complete' => $this->verification->isComplete($profile->user),
+            'missing' => $this->verification->missing($profile->user),
             'canDecide' => $this->mayModerate(),
         ]);
     }
@@ -67,7 +68,7 @@ final class QuickActionController extends Controller
 
         $approve = $data['decision'] === 'approve';
         if ($approve && ! $this->verification->isComplete($profile->user)) {
-            return back()->withErrors(['decision' => 'Photo ID, PAN and property proof must all be verified first.']);
+            return back()->withErrors(['decision' => 'Still needed: '.implode(', ', $this->verification->missing($profile->user)).'.']);
         }
 
         // The same steps as the Approve and Reject buttons on Host applications.

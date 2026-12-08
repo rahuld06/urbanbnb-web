@@ -44,6 +44,19 @@ trait BuildsMarketplace
         return $host;
     }
 
+    /** The tax and legal details a host must give before approval (documents are separate). */
+    protected function giveLegalDetails(User $host): void
+    {
+        $host->forceFill(['date_of_birth' => '1990-04-12'])->save();
+        $host->hostProfile()->firstOrFail()->forceFill([
+            'legal_name' => 'Test Host', 'pan_encrypted' => 'ABCPE1234F', 'pan_last4' => '234F',
+            'residence_address' => '12 Test Road', 'residence_city' => 'Shillong',
+            'residence_state' => 'Meghalaya', 'residence_pincode' => '793001',
+            'id_document_type' => 'aadhaar', 'id_number_last4' => '4321',
+            'agreement_name' => 'Test Host', 'agreement_accepted_at' => now(), 'agreement_version' => '2026-11',
+        ])->save();
+    }
+
     protected function makeListing(User $host, array $attrs = []): Listing
     {
         $listing = Listing::query()->forceCreate(array_merge([

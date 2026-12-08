@@ -88,7 +88,7 @@ class HostReviewDashboard extends Page
      * Each required check, from the host's documents (or flags set by an
      * external KYC provider). Documents are reviewed in the Verification Queue.
      *
-     * @return list<array{name: string, state: string, date: ?string}> state: approved | pending | rejected | missing | optional
+     * @return list<array{name: string, state: string, date: ?string, map: ?string, where: ?string}> state: approved | pending | rejected | missing | optional
      */
     public function kycRows(): array
     {
@@ -105,11 +105,13 @@ class HostReviewDashboard extends Page
                 default => 'missing',
             };
 
-            return ['name' => $name, 'state' => $state, 'date' => $doc?->updated_at?->format('d M Y H:i')];
+            return ['name' => $name, 'state' => $state, 'date' => $doc?->updated_at?->format('d M Y H:i'),
+                'map' => $doc?->mapsUrl(), 'where' => $doc?->locationLabel()];
         };
 
         return [
             $row('Government photo ID', ['government_id'], (bool) $this->host->is_identity_verified),
+            $row('Live photo', ['selfie'], false),
             $row('PAN card', ['pan'], (bool) $this->host->is_pan_verified),
             $row('Property ownership or NOC', ['property_ownership', 'noc'], (bool) $this->hostProfile?->is_property_docs_verified),
             $row('GSTIN certificate', ['gstin_certificate'], (bool) $this->hostProfile?->is_gstin_verified, optional: true),
@@ -128,8 +130,8 @@ class HostReviewDashboard extends Page
         abort_unless($this->canModerate() && $profile, 403);
 
         if (! app(\App\Services\Verification\VerificationService::class)->isComplete($this->host)) {
-            \Filament\Notifications\Notification::make()->title('Not yet: photo ID, PAN and property proof must all be verified first.')
-                ->body('Review the documents in the Verification Queue.')->danger()->send();
+            \Filament\Notifications\Notification::make()->title('Not yet: some details are still needed.')
+                ->body('Still needed: '.implode(', ', app(\App\Services\Verification\VerificationService::class)->missing($this->host)).'.')->danger()->send();
 
             return;
         }

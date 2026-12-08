@@ -145,6 +145,9 @@ Route::prefix('v1')->name('api.')->group(function () {
                 Route::post('verification', [VerificationController::class, 'store'])
                     ->middleware('throttle:auth')->name('verification.store');
                 Route::delete('verification/{document}', [VerificationController::class, 'destroy'])->name('verification.destroy');
+                Route::get('legal-details', [\App\Http\Controllers\Api\Host\LegalDetailsController::class, 'show'])->name('legal-details.show');
+                Route::put('legal-details', [\App\Http\Controllers\Api\Host\LegalDetailsController::class, 'update'])
+                    ->middleware('throttle:auth')->name('legal-details.update');
 
                 Route::get('dashboard', [HostToolsController::class, 'dashboard'])->name('dashboard');
                 Route::get('guest-reviews/pending', [HostGuestReviewController::class, 'pending'])->name('guest-reviews.pending');

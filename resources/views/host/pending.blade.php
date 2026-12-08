@@ -21,9 +21,10 @@
 
     <div class="card mt-7 p-6">
         <h2 class="font-bold text-ink">What we need from you</h2>
-        <p class="mt-1.5 text-sm">Send your documents and add a payout account. We cannot approve the account until the documents are in.</p>
+        <p class="mt-1.5 text-sm">Add your tax and legal details, send your documents and a live photo, and add a payout account. We cannot approve the account until these are in.</p>
         <div class="mt-5 flex flex-wrap gap-3">
-            <a href="{{ route('host.verification') }}" class="btn btn-primary">Send documents</a>
+            <a href="{{ route('host.legal-details') }}" class="btn btn-primary">Tax and legal details</a>
+            <a href="{{ route('host.verification') }}" class="btn btn-outline">Send documents</a>
             <a href="{{ route('host.payout-account') }}" class="btn btn-outline">Add payout account</a>
         </div>
     </div>

@@ -107,6 +107,21 @@ class HostProfileResource extends Resource
                     ->helperText('Once verified, this host gets the room GST with their payout, less TCS.'),
                 TextEntry::make('is_gstin_verified')->label('GSTIN checked')->formatStateUsing($yesNo)->color($tone),
                 TextEntry::make('is_property_docs_verified')->label('Property documents')->formatStateUsing($yesNo)->color($tone),
+                TextEntry::make('user.date_of_birth')->label('Date of birth')->date('j M Y')->placeholder('Not given'),
+                TextEntry::make('residence_address')->label('Home address')->placeholder('Not given')
+                    ->formatStateUsing(fn ($state, $record) => implode(', ', array_filter([$state, $record->residence_city, $record->residence_state, $record->residence_pincode]))),
+                TextEntry::make('id_document_type')->label('Photo ID')->placeholder('Not given')
+                    ->formatStateUsing(fn (?string $state, $record) => (HostProfile::ID_TYPES[$state] ?? $state).' ending '.$record->id_number_last4),
+                TextEntry::make('live_photo')->label('Live photo')
+                    ->state(fn ($record) => optional($record->verificationDocuments()->where('type', 'selfie')->latest()->first())->status)
+                    ->helperText(fn ($record) => $record->verificationDocuments()->where('type', 'selfie')->latest()->first()?->locationLabel())
+                    ->url(fn ($record) => $record->verificationDocuments()->where('type', 'selfie')->latest()->first()?->mapsUrl())
+                    ->openUrlInNewTab()
+                    ->formatStateUsing(fn ($state) => $state ? str($state instanceof \BackedEnum ? $state->value : $state)->headline() : null)
+                    ->placeholder('Not sent'),
+                TextEntry::make('still_missing')->label('Still needed before approval')->columnSpanFull()
+                    ->state(fn ($record) => ($m = app(\App\Services\Verification\VerificationService::class)->missing($record->user)) ? ucfirst(implode(', ', $m)) : 'Nothing — ready to approve')
+                    ->color(fn ($record) => app(\App\Services\Verification\VerificationService::class)->missing($record->user) ? 'danger' : 'success'),
             ]),
 
             Section::make('Where payouts would go')->columns(3)->schema([
@@ -180,7 +195,7 @@ class HostProfileResource extends Resource
                     ->label('KYC')
                     ->badge()
                     ->state(function (HostProfile $record) {
-                        $required = ['government_id', 'pan'];
+                        $required = ['government_id', 'selfie', 'pan'];
                         $approved = $record->verificationDocuments()
                             ->where('status', 'approved')->pluck('type')
                             ->map(fn ($t) => is_string($t) ? $t : $t->value);
@@ -188,9 +203,9 @@ class HostProfileResource extends Resource
                             + ($approved->contains('property_ownership') || $approved->contains('noc') ? 1 : 0);
                         $waiting = $record->verificationDocuments()->where('status', 'pending')->count();
 
-                        return $done.' of 3 verified'.($waiting ? ", {$waiting} waiting" : '');
+                        return $done.' of 4 verified'.($waiting ? ", {$waiting} waiting" : '');
                     })
-                    ->color(fn (string $state) => str_starts_with($state, '3 of 3') ? 'success'
+                    ->color(fn (string $state) => str_starts_with($state, '4 of 4') ? 'success'
                         : (str_contains($state, 'waiting') ? 'warning' : 'gray')),
                 TextColumn::make('bank_account_last4')->label('Payout account')
                     ->formatStateUsing(fn ($state, HostProfile $record) => \App\Services\Payments\Payouts\RazorpayXPayoutGateway::label($record))
@@ -222,7 +237,7 @@ class HostProfileResource extends Resource
                     ->disabled(fn (HostProfile $record) => ! app(\App\Services\Verification\VerificationService::class)->isComplete($record->user))
                     ->tooltip(fn (HostProfile $record) => app(\App\Services\Verification\VerificationService::class)->isComplete($record->user)
                         ? null
-                        : 'Photo ID, PAN and property proof must all be verified first')
+                        : 'Still needed: '.implode(', ', app(\App\Services\Verification\VerificationService::class)->missing($record->user)))
                     ->action(function (HostProfile $record) {
                         $record->forceFill([
                             'status' => HostStatus::Approved,

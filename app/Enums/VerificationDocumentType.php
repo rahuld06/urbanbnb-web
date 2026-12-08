@@ -15,6 +15,7 @@ namespace App\Enums;
 enum VerificationDocumentType: string
 {
     case GovernmentId = 'government_id';
+    case Selfie = 'selfie';
     case Pan = 'pan';
     case AddressProof = 'address_proof';
     case PropertyOwnership = 'property_ownership';
@@ -30,6 +31,7 @@ enum VerificationDocumentType: string
     {
         return match ($this) {
             self::GovernmentId => 'Government photo ID',
+            self::Selfie => 'Live photo of you',
             self::Pan => 'PAN card',
             self::AddressProof => 'Address proof',
             self::PropertyOwnership => 'Proof you own the property',
@@ -45,6 +47,7 @@ enum VerificationDocumentType: string
     {
         return match ($this) {
             self::GovernmentId => 'Passport, driving licence, voter ID or Aadhaar. Mask the first 8 digits of an Aadhaar number before uploading.',
+            self::Selfie => 'Take it now with your front camera: face clearly visible, good light, no sunglasses or cap. We compare it with your photo ID.',
             self::Pan => 'A clear photo of the card. The name must match your payout account.',
             self::AddressProof => 'A utility bill or bank statement from the last three months.',
             self::PropertyOwnership => 'Sale deed, property tax receipt or electricity bill in your name.',
@@ -59,7 +62,7 @@ enum VerificationDocumentType: string
     /** Required before a host can be approved. */
     public function isRequired(): bool
     {
-        return in_array($this, [self::GovernmentId, self::Pan, self::PropertyOwnership], true);
+        return in_array($this, [self::GovernmentId, self::Selfie, self::Pan, self::PropertyOwnership], true);
     }
 
     /** The ID a guest gives before booking. */
@@ -85,10 +88,16 @@ enum VerificationDocumentType: string
         return match ($this) {
             self::GovernmentId => ['user', ['is_identity_verified']],
             self::Pan => ['user', ['is_pan_verified']],
-            self::AddressProof => ['user', []],
+            self::AddressProof, self::Selfie => ['user', []],
             self::PropertyOwnership, self::Noc => ['profile', ['is_property_docs_verified']],
             self::GstinCertificate => ['profile', ['is_gstin_verified']],
             self::Aadhaar, self::DrivingLicence, self::Passport => ['user', ['is_identity_verified']],
         };
+    }
+
+    /** Must be a photo taken on the spot, not a scan or PDF. */
+    public function isLivePhoto(): bool
+    {
+        return $this === self::Selfie;
     }
 }

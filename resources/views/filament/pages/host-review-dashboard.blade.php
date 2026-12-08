@@ -268,6 +268,9 @@
         <div class="hrd-kyc-info">
           <div class="hrd-kyc-n">{{ $row['name'] }}</div>
           <div class="hrd-kyc-d">{{ $text }}{{ $row['date'] ? ' · '.$row['date'] : '' }}</div>
+          @if($row['map'] ?? null)
+            <div class="hrd-kyc-d"><a href="{{ $row['map'] }}" target="_blank" rel="noopener" style="color:var(--primary,#2563eb)">📍 {{ $row['where'] }}</a></div>
+          @endif
         </div>
         <div class="hrd-kyc-a"><span class="pill {{ $pill }}">{{ $text }}</span></div>
       </div>
