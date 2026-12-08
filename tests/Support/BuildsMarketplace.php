@@ -47,14 +47,26 @@ trait BuildsMarketplace
     /** The tax and legal details a host must give before approval (documents are separate). */
     protected function giveLegalDetails(User $host): void
     {
-        $host->forceFill(['date_of_birth' => '1990-04-12'])->save();
+        $host->forceFill(['date_of_birth' => '1990-04-12', 'phone' => '+9198'.random_int(10000000, 99999999),
+            'is_phone_verified' => true, 'is_email_verified' => true, 'email_verified_at' => now()])->save();
         $host->hostProfile()->firstOrFail()->forceFill([
             'legal_name' => 'Test Host', 'pan_encrypted' => 'ABCPE1234F', 'pan_last4' => '234F',
             'residence_address' => '12 Test Road', 'residence_city' => 'Shillong',
             'residence_state' => 'Meghalaya', 'residence_pincode' => '793001',
             'id_document_type' => 'aadhaar', 'id_number_last4' => '4321',
             'agreement_name' => 'Test Host', 'agreement_accepted_at' => now(), 'agreement_version' => '2026-11',
+            'host_relationship' => 'owner', 'property_address_line1' => 'House 4', 'property_locality' => 'Laitumkhrah',
+            'property_city' => 'Shillong', 'property_state' => 'Meghalaya', 'property_pincode' => '793003',
+            'property_landmark' => 'Near the museum', 'property_latitude' => 25.5729, 'property_longitude' => 91.8968,
+            'property_location_source' => 'gps',
         ])->save();
+    }
+
+    /** Every document approval needs, as [type, side]. */
+    protected function kycDocumentsForApproval(): array
+    {
+        return [['government_id', 'front'], ['government_id', 'back'], ['selfie', 'front'], ['pan', 'front'],
+            ['property_ownership', 'front'], ['bank_proof', 'front']];
     }
 
     protected function makeListing(User $host, array $attrs = []): Listing

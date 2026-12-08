@@ -31,6 +31,9 @@
         </p>
     </div>
 
+    @include('host.partials.verify-contacts', ['user' => auth()->user()])
+
+    @if (! auth()->user()->contactsMissing())
     <section class="card mt-6 flex flex-wrap items-center gap-4 p-5">
         <div class="min-w-[16rem] flex-1">
             <h2 class="font-bold text-ink">
@@ -39,7 +42,7 @@
             </h2>
             <p class="mt-1 text-sm text-muted">
                 @if ($legalMissing === [])
-                    Saved: PAN, legal name, date of birth, home address, photo ID number and host agreement.
+                    Saved: PAN, legal name, role, date of birth, home and property address, property location, photo ID number and host agreement.
                 @else
                     Still needed: {{ implode(', ', $legalMissing) }}.
                 @endif
@@ -58,7 +61,7 @@
                 <div class="flex flex-wrap items-start gap-3">
                     <div class="min-w-[16rem] flex-1">
                         <h2 class="font-bold text-ink">
-                            {{ $item['type']->label() }}
+                            {{ $item['type']->label() }}{{ $item['sides'] > 1 ? ' ('.\App\Enums\VerificationDocumentType::sideLabel($item['side'], $profile?->id_document_type).')' : '' }}
                             @if ($item['required'])
                                 <span class="ml-1 text-sm font-semibold text-vault">Required</span>
                             @else
@@ -99,6 +102,7 @@
                           class="mt-4 flex flex-wrap items-center gap-3">
                         @csrf
                         <input type="hidden" name="type" value="{{ $item['type']->value }}">
+                        <input type="hidden" name="side" value="{{ $item['side'] }}">
                         @if ($item['type']->isLivePhoto())
                             {{-- Taken here with the camera (no gallery), stamped with the GPS position. --}}
                             <div data-live-photo class="w-full">
@@ -125,6 +129,7 @@
             </section>
         @endforeach
     </div>
+    @endif
 
     <p class="mt-6 text-sm text-muted">
         Do not send your full Aadhaar number. Mask the first eight digits, or send a different photo ID.

@@ -34,6 +34,7 @@ class VerificationController extends Controller
         $live = (bool) VerificationDocumentType::tryFrom((string) $request->input('type'))?->isLivePhoto();
         $data = $request->validate([
             'type' => ['required', Rule::enum(VerificationDocumentType::class)],
+            'side' => ['nullable', Rule::in(['front', 'back'])],
             'document' => ['required', 'file', $live ? 'mimes:jpg,jpeg,png,webp' : 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
         ] + ($live ? VerificationService::liveCaptureRules() : []),
             $live ? VerificationService::liveCaptureMessages() : [], ['document' => 'file']);
@@ -43,6 +44,7 @@ class VerificationController extends Controller
             VerificationDocumentType::from($data['type']),
             $request->file('document'),
             $live ? $data : [],
+            $data['side'] ?? null,
         );
 
         return back()->with('status', 'Uploaded. Our team checks documents within a day.');

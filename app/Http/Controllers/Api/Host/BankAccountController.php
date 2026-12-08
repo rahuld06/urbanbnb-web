@@ -27,6 +27,8 @@ class BankAccountController extends Controller
             'account_holder' => ['required', 'string', 'min:3', 'max:120'],
             'ifsc' => ['required_if:method,bank_account', 'nullable', 'regex:/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/'],
             'account_number' => ['required_if:method,bank_account', 'nullable', 'digits_between:9,18', 'confirmed'],
+            'bank_name' => ['nullable', 'string', 'max:100'],
+            'account_type' => ['nullable', Rule::in(['savings', 'current'])],
             'vpa' => ['required_if:method,vpa', 'nullable', 'regex:/^[\w.\-]{2,256}@[a-zA-Z]{2,64}$/'],
         ]);
 
@@ -52,6 +54,8 @@ class BankAccountController extends Controller
                 : ($p->payout_method ? ManualPayoutGateway::label($p) : null),
             'account_holder' => $p->bank_account_holder,
             'ifsc' => $p->bank_ifsc,
+            'bank_name' => $p->bank_name,
+            'account_type' => $p->bank_account_type,
             'verification' => match (true) {
                 $p->bank_validated_at !== null => 'verified',
                 $p->bank_registered_name !== null => 'name_mismatch',   // admin review

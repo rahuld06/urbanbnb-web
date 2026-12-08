@@ -30,6 +30,20 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
 
     protected $hidden = ['password', 'remember_token', 'kyc_provider_reference'];
 
+    /**
+     * A host needs both a verified mobile number and a verified email before KYC.
+     *
+     * @return list<string>
+     */
+    public function contactsMissing(): array
+    {
+        return array_keys(array_filter([
+            'verified mobile number' => blank($this->phone) || ! $this->is_phone_verified,
+            'verified email' => str_ends_with((string) $this->email, '@users.urbanbnb.invalid')
+                || ! ($this->is_email_verified || $this->email_verified_at !== null),
+        ]));
+    }
+
     protected function casts(): array
     {
         return [

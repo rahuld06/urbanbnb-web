@@ -69,6 +69,9 @@ Route::prefix('v1')->name('api.')->group(function () {
     Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function () {
         Route::get('me', [AuthController::class, 'me'])->name('me');
         Route::post('auth/logout', [AuthController::class, 'logout'])->name('auth.logout');
+        // Add a verified Gmail or mobile number (Firebase token) to this account.
+        Route::post('auth/link', \App\Http\Controllers\Api\Auth\LinkContactController::class)
+            ->middleware('throttle:10,1')->name('auth.link');
 
         // Account (both apps)
         Route::post('auth/refresh', [AccountController::class, 'refreshToken'])->middleware('throttle:10,1')->name('auth.refresh');

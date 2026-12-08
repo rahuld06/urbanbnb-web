@@ -50,15 +50,18 @@ final class VerificationService
     }
 
     /** @param  array{latitude?: mixed, longitude?: mixed, accuracy?: mixed, captured_at?: mixed}  $capture  for live photos */
-    public function submit(User $host, VerificationDocumentType $type, UploadedFile $file, array $capture = []): VerificationDocument
+    public function submit(User $host, VerificationDocumentType $type, UploadedFile $file, array $capture = [], ?string $side = null): VerificationDocument
     {
-        return DB::transaction(function () use ($host, $type, $file, $capture) {
-            // A fresh upload replaces any earlier attempt of the same type.
-            $this->discardExisting($host, $type);
+        $side = in_array($side, $type->sides(), true) ? $side : 'front';
+
+        return DB::transaction(function () use ($host, $type, $file, $capture, $side) {
+            // A fresh upload replaces any earlier attempt of the same type and side.
+            $this->discardExisting($host, $type, $side);
 
             $document = VerificationDocument::query()->create([
                 'user_id' => $host->id,
                 'type' => $type,
+                'side' => $side,
                 'path' => $file->store("verification/{$host->id}", self::DISK),
                 'original_name' => mb_substr($file->getClientOriginalName(), 0, 180),
                 'mime' => $file->getMimeType() ?? 'application/octet-stream',
@@ -125,12 +128,15 @@ final class VerificationService
     /**
      * What the host still owes us.
      *
-     * @return list<array{type: VerificationDocumentType, status: ?VerificationStatus, document: ?VerificationDocument, required: bool, satisfied: bool}>
+     * One item per type, and per side for the photo ID (front and back).
+     *
+     * @return list<array{type: VerificationDocumentType, side: string, sides: int, status: ?VerificationStatus, document: ?VerificationDocument, required: bool, satisfied: bool}>
      */
     public function checklist(User $host): array
     {
         /** @var Collection<int, VerificationDocument> $documents */
-        $documents = $host->verificationDocuments()->get()->groupBy(fn ($d) => $d->type->value);
+        $documents = $host->verificationDocuments()->latest('id')->get()
+            ->groupBy(fn ($d) => $d->type->value.'|'.($d->side ?? 'front'));
 
         $items = [];
 
@@ -138,15 +144,19 @@ final class VerificationService
             if ($type->isGuestId()) {
                 continue;   // guest ID is asked for at booking, not on the host checklist
             }
-            $latest = $documents->get($type->value)?->first();
+            foreach ($type->sides() as $side) {
+                $latest = $documents->get($type->value.'|'.$side)?->first();
 
-            $items[] = [
-                'type' => $type,
-                'status' => $latest?->status,
-                'document' => $latest,
-                'required' => $type->isRequired(),
-                'satisfied' => $latest?->status === VerificationStatus::Approved,
-            ];
+                $items[] = [
+                    'type' => $type,
+                    'side' => $side,
+                    'sides' => count($type->sides()),
+                    'status' => $latest?->status,
+                    'document' => $latest,
+                    'required' => $type->isRequired(),
+                    'satisfied' => $latest?->status === VerificationStatus::Approved,
+                ];
+            }
         }
 
         return $items;
@@ -171,16 +181,18 @@ final class VerificationService
     {
         $profile = $host->relationLoaded('hostProfile') ? $host->hostProfile : $host->hostProfile()->first();
         $profile?->setRelation('user', $host);
-        $missing = $profile?->legalDetailsMissing() ?? ['host profile'];
+        $missing = [...$host->contactsMissing(), ...($profile?->legalDetailsMissing() ?? ['host profile'])];
 
-        $approved = $host->verificationDocuments()
-            ->where('status', VerificationStatus::Approved)
-            ->pluck('type')
-            ->map(fn ($type) => $type instanceof VerificationDocumentType ? $type : VerificationDocumentType::from($type));
+        $approvedDocs = $host->verificationDocuments()->where('status', VerificationStatus::Approved)->get(['type', 'side']);
+        $approved = $approvedDocs->pluck('type');
 
         // Flags set by an external KYC provider or an earlier system also count.
-        if (! $host->is_identity_verified && ! $approved->contains(VerificationDocumentType::GovernmentId)) {
-            $missing[] = 'verified photo ID';
+        if (! $host->is_identity_verified) {
+            foreach (VerificationDocumentType::GovernmentId->sides() as $side) {
+                if (! $approvedDocs->contains(fn ($d) => $d->type === VerificationDocumentType::GovernmentId && ($d->side ?? 'front') === $side)) {
+                    $missing[] = 'verified photo ID ('.$side.')';
+                }
+            }
         }
         if (! $approved->contains(VerificationDocumentType::Selfie)) {
             $missing[] = 'verified live photo';
@@ -190,6 +202,9 @@ final class VerificationService
         }
         if (! $profile?->is_property_docs_verified && ! $approved->contains(fn ($t) => $t->isPropertyProof())) {
             $missing[] = 'verified property proof';
+        }
+        if (! $approved->contains(VerificationDocumentType::BankProof)) {
+            $missing[] = 'verified cancelled cheque or passbook';
         }
 
         return $missing;
@@ -221,6 +236,16 @@ final class VerificationService
 
         $user = $document->user;
         $record = $target === 'profile' ? $user->hostProfile : $user;
+
+        // A two-sided photo ID counts once both sides are approved. Older uploads have no side and count alone.
+        if ($value && $document->side !== null && count($document->type->sides()) > 1) {
+            $others = array_diff($document->type->sides(), [$document->side]);
+            $approvedSides = $user->verificationDocuments()->where('type', $document->type)
+                ->where('status', VerificationStatus::Approved)->whereIn('side', $others)->count();
+            if ($approvedSides < count($others)) {
+                return [];
+            }
+        }
 
         if ($record === null) {
             return [];
@@ -257,9 +282,10 @@ final class VerificationService
         return $changed;
     }
 
-    private function discardExisting(User $host, VerificationDocumentType $type): void
+    private function discardExisting(User $host, VerificationDocumentType $type, string $side): void
     {
-        foreach ($host->verificationDocuments()->where('type', $type)->get() as $old) {
+        $sameSide = fn ($q) => $side === 'front' ? $q->where('side', 'front')->orWhereNull('side') : $q->where('side', $side);
+        foreach ($host->verificationDocuments()->where('type', $type)->where($sameSide)->get() as $old) {
             Storage::disk(self::DISK)->delete($old->path);
             $old->delete();
         }

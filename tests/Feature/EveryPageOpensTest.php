@@ -129,7 +129,7 @@ final class EveryPageOpensTest extends TestCase
         $adminPages = ['/admin', '/admin/audit-logs', '/admin/bookings', "/admin/bookings/{$confirmed->id}", '/admin/bulk-listing-import',
             '/admin/calendar-admin', '/admin/contact-settings', '/admin/disputes', "/admin/disputes/{$dispute->id}",
             '/admin/escrow-transactions', "/admin/escrow-transactions/{$e->id}", '/admin/fee-settings', '/admin/finance-desk',
-            '/admin/guest-reviews', '/admin/host-profiles', "/admin/host-profiles/{$host->hostProfile->id}",
+            '/admin/guest-reviews', '/admin/host-ledger', '/admin/host-ledger?tableFilters[period][from]=2026-01-01&tableFilters[period][until]=2026-12-31', '/admin/host-profiles', "/admin/host-profiles/{$host->hostProfile->id}?tab=host-dossier-kyc-documents-tab", "/admin/host-profiles/{$host->hostProfile->id}",
             '/admin/host-review-dashboard', "/admin/host-review-dashboard?host_id={$host->id}", '/admin/invoices',
             '/admin/listing-moderation', "/admin/listing-moderation/{$listing->public_id}", "/admin/listing-moderation/{$listing->public_id}/edit",
             '/admin/messages', '/admin/pages', '/admin/pages/create', "/admin/pages/{$page->id}/edit", '/admin/payment-webhooks',

@@ -96,8 +96,9 @@ class HostReviewDashboard extends Page
             return [];
         }
         $docs = $this->host->verificationDocuments()->latest()->get();
-        $row = function (string $name, array $types, bool $flag = false, bool $optional = false) use ($docs) {
-            $doc = $docs->first(fn ($d) => in_array($d->type instanceof \BackedEnum ? $d->type->value : $d->type, $types, true));
+        $row = function (string $name, array $types, bool $flag = false, bool $optional = false, string $side = 'front') use ($docs) {
+            $doc = $docs->first(fn ($d) => in_array($d->type instanceof \BackedEnum ? $d->type->value : $d->type, $types, true)
+                && ($d->side ?? 'front') === $side);
             $state = match (true) {
                 $flag => 'approved',
                 $doc !== null => $doc->status instanceof \BackedEnum ? $doc->status->value : (string) $doc->status,
@@ -110,10 +111,13 @@ class HostReviewDashboard extends Page
         };
 
         return [
-            $row('Government photo ID', ['government_id'], (bool) $this->host->is_identity_verified),
+            $row('Government photo ID (front)', ['government_id'], (bool) $this->host->is_identity_verified),
+            $row('Government photo ID (back)', ['government_id'], (bool) $this->host->is_identity_verified, side: 'back'),
             $row('Live photo', ['selfie'], false),
             $row('PAN card', ['pan'], (bool) $this->host->is_pan_verified),
             $row('Property ownership or NOC', ['property_ownership', 'noc'], (bool) $this->hostProfile?->is_property_docs_verified),
+            $row('Cancelled cheque or passbook', ['bank_proof']),
+            $row('Address proof', ['address_proof'], optional: true),
             $row('GSTIN certificate', ['gstin_certificate'], (bool) $this->hostProfile?->is_gstin_verified, optional: true),
         ];
     }

@@ -45,15 +45,15 @@ final class AdminButtonsWorkTest extends TestCase
         $host->hostProfile->forceFill(['status' => HostStatus::PendingReview])->save();
         $verify = app(VerificationService::class);
         $this->giveLegalDetails($host);
-        foreach (['government_id', 'selfie', 'pan', 'property_ownership'] as $type) {
-            $verify->submit($host, \App\Enums\VerificationDocumentType::from($type), UploadedFile::fake()->create("{$type}.pdf", 100, 'application/pdf'));
+        foreach ($this->kycDocumentsForApproval() as [$type, $side]) {
+            $verify->submit($host, \App\Enums\VerificationDocumentType::from($type), UploadedFile::fake()->create("{$type}.pdf", 100, 'application/pdf'), side: $side);
         }
 
         // Host Review refuses to approve before the documents are checked.
         Livewire::withQueryParams(['host_id' => $host->id])->test(HostReviewDashboard::class)->call('approveHost');
         $this->assertSame(HostStatus::PendingReview, $host->hostProfile->refresh()->status);
 
-        // Verification Queue: approve all four.
+        // Verification Queue: approve them all.
         foreach ($host->verificationDocuments()->get() as $doc) {
             Livewire::test(ListVerificationDocuments::class)->callTableAction('approve', $doc);
             $this->assertSame(VerificationStatus::Approved, $doc->refresh()->status);

@@ -7,8 +7,10 @@ namespace App\Services\Auth;
 use App\Enums\UserRole;
 use App\Models\SocialAccount;
 use App\Models\User;
+use App\Support\Audit;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Turns a verified Firebase identity into one of our accounts.
@@ -36,6 +38,44 @@ final class SocialAuthService
 
             $this->rememberProvider($user, $identity);
             $this->markVerified($user, $identity);
+
+            return $user->refresh();
+        });
+    }
+
+    /**
+     * Adds a contact the provider proved to an account that is already signed in:
+     * a Google-verified email, or a phone number that received the SMS code.
+     * Refused when it belongs to someone else, so nobody can take over an account.
+     */
+    public function link(User $user, FirebaseIdentity $identity): User
+    {
+        return DB::transaction(function () use ($user, $identity) {
+            $owner = $this->findByProviderUid($identity);
+            if ($owner && $owner->id !== $user->id) {
+                throw ValidationException::withMessages(['id_token' => 'This '.($identity->isPhone() ? 'number' : 'Google account')
+                    .' is already used by another UrbanBnB account. Sign in with it, or contact support.']);
+            }
+
+            if ($identity->isGoogle()) {
+                if (! $identity->emailVerified || $identity->email === null) {
+                    throw ValidationException::withMessages(['id_token' => 'Google did not confirm this email address.']);
+                }
+                if (User::withTrashed()->where('email', $identity->email)->whereKeyNot($user->id)->exists()) {
+                    throw ValidationException::withMessages(['id_token' => 'This email is already used by another UrbanBnB account. Sign in with it, or contact support.']);
+                }
+                $user->forceFill(['email' => $identity->email, 'is_email_verified' => true, 'email_verified_at' => now()])->save();
+            } elseif ($identity->isPhone() && $identity->phone !== null) {
+                if (User::withTrashed()->where('phone', $identity->phone)->whereKeyNot($user->id)->exists()) {
+                    throw ValidationException::withMessages(['id_token' => 'This number is already used by another UrbanBnB account. Sign in with it, or contact support.']);
+                }
+                $user->forceFill(['phone' => $identity->phone, 'is_phone_verified' => true])->save();
+            } else {
+                throw ValidationException::withMessages(['id_token' => 'Use Google or an SMS code to verify.']);
+            }
+
+            $this->rememberProvider($user, $identity);
+            Audit::record('account.contact_verified', $user, new: ['via' => $identity->provider]);
 
             return $user->refresh();
         });

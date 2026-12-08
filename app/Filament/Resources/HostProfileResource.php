@@ -9,6 +9,8 @@ use App\Enums\HostStatus;
 use App\Filament\Resources\HostProfileResource\Pages;
 use App\Filament\Resources\HostProfileResource\RelationManagers;
 use Filament\Infolists\Components\Section;
+use Filament\Infolists\Components\Tabs;
+use Filament\Infolists\Components\ViewEntry;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Infolists\Infolist;
 use App\Models\HostProfile;
@@ -53,114 +55,159 @@ class HostProfileResource extends Resource
         $tone = fn (?bool $state) => $state ? 'success' : 'danger';
 
         return $infolist->schema([
-            Section::make('Applicant')->columns(3)->schema([
-                TextEntry::make('display_name')->label('Name guests see'),
-                TextEntry::make('user.name')->label('Legal name'),
-                TextEntry::make('user.email')->copyable(),
-                TextEntry::make('user.phone')->label('Phone')->placeholder('Not provided'),
-                TextEntry::make('created_at')->label('Applied')->since(),
-                TextEntry::make('status')->badge()->formatStateUsing(fn ($state) => str($state->value)->headline()),
-                TextEntry::make('bio')->label('About')->placeholder('Not provided')->columnSpanFull()->prose(),
-            ]),
-
-            // Filled when the host used the multi-step onboarding form.
-            Section::make('Onboarding application')->columns(3)
-                ->visible(fn ($record) => $record->agreement_accepted_at !== null)
-                ->schema([
-                    TextEntry::make('host_relationship')->label('Relationship to the property')
-                        ->formatStateUsing(fn (?string $state) => \App\Http\Requests\HostOnboardingRequest::RELATIONSHIPS[$state] ?? $state),
-                    TextEntry::make('residence_city')->label('Lives in')
-                        ->formatStateUsing(fn ($state, $record) => trim($state.', '.$record->residence_state, ', ')),
-                    TextEntry::make('property_type')->label('Property type')
-                        ->state(fn ($record) => \App\Http\Requests\HostOnboardingRequest::PROPERTY_TYPES[$record->onboarding['property_type'] ?? ''][0] ?? '—'),
-                    TextEntry::make('first_listing')->label('Property listed')
-                        ->state(fn ($record) => $record->user->listings()->oldest()->first()?->title ?? '—')
-                        ->url(fn ($record) => ($l = $record->user->listings()->oldest()->first())
-                            ? ListingModerationResource::getUrl('view', ['record' => $l]) : null)
-                        ->color('primary'),
-                    TextEntry::make('location_note')->label('Map location')
-                        ->state(fn ($record) => ($record->onboarding['location_approximate'] ?? false)
-                            ? 'Approximate — check and correct the pin' : 'From the host')
-                        ->color(fn ($record) => ($record->onboarding['location_approximate'] ?? false) ? 'warning' : null),
-                    TextEntry::make('maps_link')->label('Google Maps link')
-                        ->state(fn ($record) => $record->onboarding['maps_url'] ?? null)
-                        ->url(fn ($record) => $record->onboarding['maps_url'] ?? null)->openUrlInNewTab()
-                        ->placeholder('Not given'),
-                    TextEntry::make('bank_name')->label('Bank name (as typed)')
-                        ->state(fn ($record) => $record->onboarding['bank_name'] ?? null)->placeholder('—'),
-                    TextEntry::make('agreement_name')->label('Signed as')
-                        ->helperText(fn ($record) => 'Terms version '.$record->agreement_version),
-                    TextEntry::make('agreement_accepted_at')->label('Signed on')->dateTime('j M Y, H:i')
-                        ->helperText(fn ($record) => 'From IP '.$record->agreement_ip),
+            Tabs::make('Host dossier')->columnSpanFull()->persistTabInQueryString()->tabs([
+                Tabs\Tab::make('Overview')->icon('heroicon-o-user')->schema([
+                        Section::make('Applicant')->columns(3)->schema([
+                            TextEntry::make('display_name')->label('Name guests see'),
+                            TextEntry::make('user.name')->label('Legal name'),
+                            TextEntry::make('user.email')->copyable(),
+                            TextEntry::make('user.phone')->label('Phone')->placeholder('Not provided'),
+                            TextEntry::make('created_at')->label('Applied')->since(),
+                            TextEntry::make('status')->badge()->formatStateUsing(fn ($state) => str($state->value)->headline()),
+                            TextEntry::make('bio')->label('About')->placeholder('Not provided')->columnSpanFull()->prose(),
+                        ]),
+                        Section::make('Contact details')->columns(2)->schema([
+                            TextEntry::make('user.phone')->label('Mobile')->placeholder('Not given')->badge()->copyable()
+                                ->color(fn ($record) => $record->user->is_phone_verified ? 'success' : 'danger')
+                                ->helperText(fn ($record) => $record->user->is_phone_verified ? 'Verified by SMS code' : 'Not verified'),
+                            TextEntry::make('user.email')->label('Email')->badge()->copyable()
+                                ->color(fn ($record) => ($record->user->is_email_verified || $record->user->email_verified_at) ? 'success' : 'danger')
+                                ->helperText(fn ($record) => ($record->user->is_email_verified || $record->user->email_verified_at)
+                                    ? 'Verified' : 'Not verified'),
+                        ]),
+                        Section::make('Activity')->columns(3)->schema([
+                            TextEntry::make('user.listings_count')->label('Listings')
+                                ->state(fn ($record) => $record->user->listings()->count()),
+                            TextEntry::make('trust_score')->label('Trust score')->suffix('%'),
+                            TextEntry::make('reviewer.name')->label('Last reviewed by')->placeholder('Nobody yet'),
+                            TextEntry::make('rejection_reason')->label('Previous rejection')->placeholder('—')->columnSpanFull(),
+                        ]),
                 ]),
-
-            Section::make('Identity and tax')->columns(3)->schema([
-                TextEntry::make('user.is_identity_verified')->label('KYC')->formatStateUsing($yesNo)->color($tone),
-                TextEntry::make('user.is_pan_verified')->label('PAN')->formatStateUsing($yesNo)->color($tone),
-                TextEntry::make('user.is_aadhaar_verified')->label('Aadhaar')->formatStateUsing($yesNo)->color($tone),
-                TextEntry::make('legal_name')->label('Legal name')->placeholder('Not given'),
-                TextEntry::make('business_type')->label('Business type')->placeholder('Not given')
-                    ->formatStateUsing(fn (?string $state) => $state === 'proprietorship' ? 'Sole proprietorship' : 'Individual'),
-                TextEntry::make('pan_last4')->label('PAN')->placeholder('Not given')
-                    ->formatStateUsing(fn (?string $state) => $state ? '••••••'.$state : null),
-                TextEntry::make('gstin')->label('GSTIN')->placeholder('Not provided')
-                    ->helperText('Once verified, this host gets the room GST with their payout, less TCS.'),
-                TextEntry::make('is_gstin_verified')->label('GSTIN checked')->formatStateUsing($yesNo)->color($tone),
-                TextEntry::make('is_property_docs_verified')->label('Property documents')->formatStateUsing($yesNo)->color($tone),
-                TextEntry::make('user.date_of_birth')->label('Date of birth')->date('j M Y')->placeholder('Not given'),
-                TextEntry::make('residence_address')->label('Home address')->placeholder('Not given')
-                    ->formatStateUsing(fn ($state, $record) => implode(', ', array_filter([$state, $record->residence_city, $record->residence_state, $record->residence_pincode]))),
-                TextEntry::make('id_document_type')->label('Photo ID')->placeholder('Not given')
-                    ->formatStateUsing(fn (?string $state, $record) => (HostProfile::ID_TYPES[$state] ?? $state).' ending '.$record->id_number_last4),
-                TextEntry::make('live_photo')->label('Live photo')
-                    ->state(fn ($record) => optional($record->verificationDocuments()->where('type', 'selfie')->latest()->first())->status)
-                    ->helperText(fn ($record) => $record->verificationDocuments()->where('type', 'selfie')->latest()->first()?->locationLabel())
-                    ->url(fn ($record) => $record->verificationDocuments()->where('type', 'selfie')->latest()->first()?->mapsUrl())
-                    ->openUrlInNewTab()
-                    ->formatStateUsing(fn ($state) => $state ? str($state instanceof \BackedEnum ? $state->value : $state)->headline() : null)
-                    ->placeholder('Not sent'),
-                TextEntry::make('still_missing')->label('Still needed before approval')->columnSpanFull()
-                    ->state(fn ($record) => ($m = app(\App\Services\Verification\VerificationService::class)->missing($record->user)) ? ucfirst(implode(', ', $m)) : 'Nothing — ready to approve')
-                    ->color(fn ($record) => app(\App\Services\Verification\VerificationService::class)->missing($record->user) ? 'danger' : 'success'),
-            ]),
-
-            Section::make('Where payouts would go')->columns(3)->schema([
-                TextEntry::make('payout_method')->label('Method')->placeholder('Not added')
-                    ->formatStateUsing(fn (?string $state) => $state === 'vpa' ? 'UPI' : 'Bank transfer'),
-                TextEntry::make('bank_account_holder')->label('Account name')->placeholder('—'),
-                TextEntry::make('bank_ifsc')->label('IFSC')->placeholder('—'),
-                TextEntry::make('bank_account_last4')->label('Account ending')->placeholder('—'),
-                TextEntry::make('bank_registered_name')->label('Name at the bank')->placeholder('Not checked yet')
-                    ->helperText('From the ₹1 penny-drop. Should match the account name.'),
-                TextEntry::make('bank_validated_at')->label('Penny drop passed')->dateTime()->placeholder('Not yet'),
-            ]),
-
-            Section::make('Razorpay Route account')
-                ->description('Holds this host\'s share of each booking until release. Listings cannot go live until it is activated.')
-                ->visible(fn () => config('payments.payout_driver') === \App\Enums\PayoutDriver::RazorpayRoute->value)
-                ->columns(3)->schema([
-                    TextEntry::make('razorpay_linked_account_id')->label('Linked account')->placeholder('Not opened')->copyable(),
-                    TextEntry::make('razorpay_route_status')->label('Status')->badge()->placeholder('Not requested')
-                        ->formatStateUsing(fn (?string $state) => $state ? str($state)->headline() : null)
-                        ->color(fn (?string $state) => match ($state) {
-                            'activated' => 'success',
-                            'under_review', 'created' => 'warning',
-                            null => 'gray',
-                            default => 'danger',
-                        }),
-                    TextEntry::make('razorpay_route_updated_at')->label('Updated')->since()->placeholder('—'),
-                    TextEntry::make('razorpay_route_note')->label('Razorpay says')->placeholder('—')->columnSpanFull(),
-                    TextEntry::make('route_missing')->label('Still needed before it can be opened')->columnSpanFull()
-                        ->state(fn (HostProfile $record) => implode(', ', \App\Services\Payments\Razorpay\RouteAccountService::missing($record)) ?: 'Nothing')
-                        ->visible(fn (HostProfile $record) => ! $record->razorpay_route_active),
+                Tabs\Tab::make('KYC documents')->icon('heroicon-o-identification')->schema([
+                        Section::make('KYC documents')
+                            ->description('Live photo first, then PAN, photo ID front and back, address proof, bank proof and property papers. Click a photo to enlarge it, click again to zoom.')
+                            ->schema([
+                                ViewEntry::make('kyc_gallery')->view('filament.infolists.kyc-gallery')->columnSpanFull(),
+                            ]),
                 ]),
-
-            Section::make('Activity')->columns(3)->schema([
-                TextEntry::make('user.listings_count')->label('Listings')
-                    ->state(fn ($record) => $record->user->listings()->count()),
-                TextEntry::make('trust_score')->label('Trust score')->suffix('%'),
-                TextEntry::make('reviewer.name')->label('Last reviewed by')->placeholder('Nobody yet'),
-                TextEntry::make('rejection_reason')->label('Previous rejection')->placeholder('—')->columnSpanFull(),
+                Tabs\Tab::make('Address and location')->icon('heroicon-o-map-pin')->schema([
+                        Section::make('Property address and location')->columns(3)->schema([
+                            TextEntry::make('property_address')->label('Address')->columnSpan(2)->placeholder('Not given')
+                                ->state(fn (HostProfile $record) => implode(', ', array_filter([$record->property_address_line1,
+                                    $record->property_locality, $record->property_city, $record->property_state, $record->property_pincode])) ?: null),
+                            TextEntry::make('property_landmark')->label('Landmark')->placeholder('Not given'),
+                            TextEntry::make('property_map')->label('Location')->placeholder('Not captured')->color('primary')
+                                ->state(fn (HostProfile $record) => $record->propertyMapsUrl() ? 'Open in Google Maps ↗' : null)
+                                ->url(fn (HostProfile $record) => $record->propertyMapsUrl())->openUrlInNewTab()
+                                ->helperText(fn (HostProfile $record) => $record->property_latitude === null ? null
+                                    : sprintf('%.6f, %.6f · %s%s', $record->property_latitude, $record->property_longitude,
+                                        $record->property_location_source === 'pin' ? 'placed on the map' : 'phone GPS',
+                                        $record->property_location_accuracy_m ? ' · ±'.$record->property_location_accuracy_m.' m' : '')),
+                            TextEntry::make('property_location_captured_at')->label('Captured')->dateTime('j M Y, H:i')->placeholder('—'),
+                            TextEntry::make('first_listing_address')->label('First listing address')->placeholder('No listing yet')
+                                ->state(fn (HostProfile $record) => ($l = $record->user->listings()->oldest()->first())
+                                    ? implode(', ', array_filter([$l->address_line1, $l->city, $l->state])) : null),
+                        ]),
+                ]),
+                Tabs\Tab::make('Tax and legal')->icon('heroicon-o-scale')->schema([
+                        Section::make('Identity and tax')->columns(3)->schema([
+                            TextEntry::make('user.is_identity_verified')->label('KYC')->formatStateUsing($yesNo)->color($tone),
+                            TextEntry::make('user.is_pan_verified')->label('PAN')->formatStateUsing($yesNo)->color($tone),
+                            TextEntry::make('user.is_aadhaar_verified')->label('Aadhaar')->formatStateUsing($yesNo)->color($tone),
+                            TextEntry::make('legal_name')->label('Legal name')->placeholder('Not given'),
+                            TextEntry::make('host_relationship')->label('Role')->placeholder('Not given')
+                                ->formatStateUsing(fn (?string $state) => \App\Http\Requests\HostOnboardingRequest::RELATIONSHIPS[$state] ?? $state),
+                            TextEntry::make('business_type')->label('Business type')->placeholder('Not given')
+                                ->formatStateUsing(fn (?string $state) => $state === 'proprietorship' ? 'Sole proprietorship' : 'Individual'),
+                            TextEntry::make('pan_last4')->label('PAN')->placeholder('Not given')
+                                ->formatStateUsing(fn (?string $state) => $state ? '••••••'.$state : null),
+                            TextEntry::make('gstin')->label('GSTIN')->placeholder('Not provided')
+                                ->helperText('Once verified, this host gets the room GST with their payout, less TCS.'),
+                            TextEntry::make('is_gstin_verified')->label('GSTIN checked')->formatStateUsing($yesNo)->color($tone),
+                            TextEntry::make('is_property_docs_verified')->label('Property documents')->formatStateUsing($yesNo)->color($tone),
+                            TextEntry::make('user.date_of_birth')->label('Date of birth')->date('j M Y')->placeholder('Not given'),
+                            TextEntry::make('residence_address')->label('Home address')->placeholder('Not given')
+                                ->formatStateUsing(fn ($state, $record) => implode(', ', array_filter([$state, $record->residence_city, $record->residence_state, $record->residence_pincode]))),
+                            TextEntry::make('id_document_type')->label('Photo ID')->placeholder('Not given')
+                                ->formatStateUsing(fn (?string $state, $record) => (HostProfile::ID_TYPES[$state] ?? $state).' ending '.$record->id_number_last4),
+                            TextEntry::make('live_photo')->label('Live photo')
+                                ->state(fn ($record) => optional($record->verificationDocuments()->where('type', 'selfie')->latest()->first())->status)
+                                ->helperText(fn ($record) => $record->verificationDocuments()->where('type', 'selfie')->latest()->first()?->locationLabel())
+                                ->url(fn ($record) => $record->verificationDocuments()->where('type', 'selfie')->latest()->first()?->mapsUrl())
+                                ->openUrlInNewTab()
+                                ->formatStateUsing(fn ($state) => $state ? str($state instanceof \BackedEnum ? $state->value : $state)->headline() : null)
+                                ->placeholder('Not sent'),
+                            TextEntry::make('still_missing')->label('Still needed before approval')->columnSpanFull()
+                                ->state(fn ($record) => ($m = app(\App\Services\Verification\VerificationService::class)->missing($record->user)) ? ucfirst(implode(', ', $m)) : 'Nothing — ready to approve')
+                                ->color(fn ($record) => app(\App\Services\Verification\VerificationService::class)->missing($record->user) ? 'danger' : 'success'),
+                        ]),
+                ]),
+                Tabs\Tab::make('Bank and payouts')->icon('heroicon-o-banknotes')->schema([
+                        Section::make('Where payouts would go')->columns(3)->schema([
+                            TextEntry::make('payout_method')->label('Method')->placeholder('Not added')
+                                ->formatStateUsing(fn (?string $state) => $state === 'vpa' ? 'UPI' : 'Bank transfer'),
+                            TextEntry::make('bank_account_holder')->label('Account name')->placeholder('—'),
+                            TextEntry::make('bank_name')->label('Bank')->placeholder('—'),
+                            TextEntry::make('bank_account_type')->label('Account type')->placeholder('—')
+                                ->formatStateUsing(fn (?string $state) => $state ? ucfirst($state) : null),
+                            TextEntry::make('bank_ifsc')->label('IFSC')->placeholder('—'),
+                            TextEntry::make('bank_account_last4')->label('Account ending')->placeholder('—'),
+                            TextEntry::make('bank_registered_name')->label('Name at the bank')->placeholder('Not checked yet')
+                                ->helperText('From the ₹1 penny-drop. Should match the account name.'),
+                            TextEntry::make('bank_validated_at')->label('Penny drop passed')->dateTime()->placeholder('Not yet'),
+                        ]),
+                        Section::make('Razorpay Route account')
+                            ->description('Holds this host\'s share of each booking until release. Listings cannot go live until it is activated.')
+                            ->visible(fn () => config('payments.payout_driver') === \App\Enums\PayoutDriver::RazorpayRoute->value)
+                            ->columns(3)->schema([
+                                TextEntry::make('razorpay_linked_account_id')->label('Linked account')->placeholder('Not opened')->copyable(),
+                                TextEntry::make('razorpay_route_status')->label('Status')->badge()->placeholder('Not requested')
+                                    ->formatStateUsing(fn (?string $state) => $state ? str($state)->headline() : null)
+                                    ->color(fn (?string $state) => match ($state) {
+                                        'activated' => 'success',
+                                        'under_review', 'created' => 'warning',
+                                        null => 'gray',
+                                        default => 'danger',
+                                    }),
+                                TextEntry::make('razorpay_route_updated_at')->label('Updated')->since()->placeholder('—'),
+                                TextEntry::make('razorpay_route_note')->label('Razorpay says')->placeholder('—')->columnSpanFull(),
+                                TextEntry::make('route_missing')->label('Still needed before it can be opened')->columnSpanFull()
+                                    ->state(fn (HostProfile $record) => implode(', ', \App\Services\Payments\Razorpay\RouteAccountService::missing($record)) ?: 'Nothing')
+                                    ->visible(fn (HostProfile $record) => ! $record->razorpay_route_active),
+                            ]),
+                ]),
+                Tabs\Tab::make('Onboarding form')->icon('heroicon-o-clipboard-document-list')->schema([
+                        // Filled when the host used the multi-step onboarding form.
+                        Section::make('Onboarding application')->columns(3)
+                            ->visible(fn ($record) => $record->agreement_accepted_at !== null)
+                            ->schema([
+                                TextEntry::make('host_relationship')->label('Relationship to the property')
+                                    ->formatStateUsing(fn (?string $state) => \App\Http\Requests\HostOnboardingRequest::RELATIONSHIPS[$state] ?? $state),
+                                TextEntry::make('residence_city')->label('Lives in')
+                                    ->formatStateUsing(fn ($state, $record) => trim($state.', '.$record->residence_state, ', ')),
+                                TextEntry::make('property_type')->label('Property type')
+                                    ->state(fn ($record) => \App\Http\Requests\HostOnboardingRequest::PROPERTY_TYPES[$record->onboarding['property_type'] ?? ''][0] ?? '—'),
+                                TextEntry::make('first_listing')->label('Property listed')
+                                    ->state(fn ($record) => $record->user->listings()->oldest()->first()?->title ?? '—')
+                                    ->url(fn ($record) => ($l = $record->user->listings()->oldest()->first())
+                                        ? ListingModerationResource::getUrl('view', ['record' => $l]) : null)
+                                    ->color('primary'),
+                                TextEntry::make('location_note')->label('Map location')
+                                    ->state(fn ($record) => ($record->onboarding['location_approximate'] ?? false)
+                                        ? 'Approximate — check and correct the pin' : 'From the host')
+                                    ->color(fn ($record) => ($record->onboarding['location_approximate'] ?? false) ? 'warning' : null),
+                                TextEntry::make('maps_link')->label('Google Maps link')
+                                    ->state(fn ($record) => $record->onboarding['maps_url'] ?? null)
+                                    ->url(fn ($record) => $record->onboarding['maps_url'] ?? null)->openUrlInNewTab()
+                                    ->placeholder('Not given'),
+                                TextEntry::make('bank_name')->label('Bank name (as typed)')
+                                    ->state(fn ($record) => $record->onboarding['bank_name'] ?? null)->placeholder('—'),
+                                TextEntry::make('agreement_name')->label('Signed as')
+                                    ->helperText(fn ($record) => 'Terms version '.$record->agreement_version),
+                                TextEntry::make('agreement_accepted_at')->label('Signed on')->dateTime('j M Y, H:i')
+                                    ->helperText(fn ($record) => 'From IP '.$record->agreement_ip),
+                            ]),
+                ]),
             ]),
         ]);
     }
@@ -195,17 +242,17 @@ class HostProfileResource extends Resource
                     ->label('KYC')
                     ->badge()
                     ->state(function (HostProfile $record) {
-                        $required = ['government_id', 'selfie', 'pan'];
-                        $approved = $record->verificationDocuments()
-                            ->where('status', 'approved')->pluck('type')
-                            ->map(fn ($t) => is_string($t) ? $t : $t->value);
+                        // Photo ID front and back, live photo, PAN, bank proof, property proof.
+                        $required = ['government_id|front', 'government_id|back', 'selfie|front', 'pan|front', 'bank_proof|front'];
+                        $approved = $record->verificationDocuments()->where('status', 'approved')->get(['type', 'side'])
+                            ->map(fn ($d) => $d->type->value.'|'.($d->side ?? 'front'));
                         $done = collect($required)->filter(fn ($t) => $approved->contains($t))->count()
-                            + ($approved->contains('property_ownership') || $approved->contains('noc') ? 1 : 0);
+                            + ($approved->contains('property_ownership|front') || $approved->contains('noc|front') ? 1 : 0);
                         $waiting = $record->verificationDocuments()->where('status', 'pending')->count();
 
-                        return $done.' of 4 verified'.($waiting ? ", {$waiting} waiting" : '');
+                        return $done.' of 6 verified'.($waiting ? ", {$waiting} waiting" : '');
                     })
-                    ->color(fn (string $state) => str_starts_with($state, '4 of 4') ? 'success'
+                    ->color(fn (string $state) => str_starts_with($state, '6 of 6') ? 'success'
                         : (str_contains($state, 'waiting') ? 'warning' : 'gray')),
                 TextColumn::make('bank_account_last4')->label('Payout account')
                     ->formatStateUsing(fn ($state, HostProfile $record) => \App\Services\Payments\Payouts\RazorpayXPayoutGateway::label($record))

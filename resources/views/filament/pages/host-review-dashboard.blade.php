@@ -249,7 +249,7 @@
 <div class="hrd-panel" id="hrd-kyc">
   @php
     $rows = $this->kycRows();
-    $required = collect($rows)->where('state', '!=', 'optional')->reject(fn ($r) => $r['name'] === 'GSTIN certificate');
+    $required = collect($rows)->where('state', '!=', 'optional')->reject(fn ($r) => in_array($r['name'], ['GSTIN certificate', 'Address proof'], true));
     $done = $required->where('state', 'approved')->count();
   @endphp
   <div class="hrd-card">

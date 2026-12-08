@@ -20,6 +20,37 @@ class ReviewHostProfile extends ViewRecord
     protected function getHeaderActions(): array
     {
         return [
+            Action::make('downloadKyc')
+                ->label('Download all KYC (ZIP)')
+                ->icon('heroicon-o-archive-box-arrow-down')
+                ->color('gray')
+                ->visible(fn () => (bool) auth()->user()?->canModerate())
+                ->action(fn () => app(\App\Services\Verification\KycArchive::class)->download($this->record)),
+
+            Action::make('backToPending')
+                ->label('Move back to pending')
+                ->icon('heroicon-o-arrow-uturn-left')
+                ->color('warning')
+                ->requiresConfirmation()
+                ->modalDescription('The host goes back to "waiting for review". Listings and payouts follow the same rules as for any host not yet approved.')
+                ->form([
+                    Textarea::make('reason')->label('Why? (kept in the audit log)')->required()->minLength(5)->maxLength(500),
+                ])
+                ->visible(fn () => (bool) auth()->user()?->canModerate()
+                    && in_array($this->record->status, [HostStatus::Approved, HostStatus::Rejected], true))
+                ->action(function (array $data) {
+                    $old = $this->record->status->value;
+                    $this->record->forceFill([
+                        'status' => HostStatus::PendingReview,
+                        'reviewed_by' => auth()->id(),
+                        'reviewed_at' => now(),
+                        'rejection_reason' => null,
+                    ])->save();
+                    \App\Support\Audit::record('host.moved_to_pending', $this->record->user,
+                        old: ['status' => $old], new: ['status' => HostStatus::PendingReview->value], reason: $data['reason']);
+                    \Filament\Notifications\Notification::make()->title('Moved back to pending')->success()->send();
+                }),
+
             Action::make('approve')
                 ->label('Approve host')
                 ->color('success')

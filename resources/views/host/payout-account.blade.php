@@ -48,6 +48,20 @@
         </label>
 
         <div id="bank-fields" class="space-y-4">
+            <div class="grid gap-4 sm:grid-cols-2">
+                <label>
+                    <span class="label">Bank name</span>
+                    <input name="bank_name" maxlength="100" value="{{ old('bank_name', $profile->bank_name) }}" placeholder="State Bank of India" class="field">
+                    @error('bank_name')<span class="mt-1 block text-sm text-[#B3261E]">{{ $message }}</span>@enderror
+                </label>
+                <label>
+                    <span class="label">Account type</span>
+                    <select name="account_type" class="field">
+                        <option value="savings" @selected(old('account_type', $profile->bank_account_type) !== 'current')>Savings</option>
+                        <option value="current" @selected(old('account_type', $profile->bank_account_type) === 'current')>Current</option>
+                    </select>
+                </label>
+            </div>
             <label>
                 <span class="label">IFSC</span>
                 <input name="ifsc" value="{{ old('ifsc', $profile->bank_ifsc) }}" placeholder="HDFC0001234" class="field num uppercase">
@@ -67,6 +81,11 @@
             <input name="vpa" placeholder="name@okhdfcbank" class="field">
         </label>
 
+
+        <p class="text-sm text-muted">
+            Also upload a cancelled cheque or your passbook's first page on the
+            <a href="{{ route('host.verification') }}" class="font-semibold underline">verification page</a>, so we can match the account to you.
+        </p>
 
         <button class="btn btn-primary w-full">Save payout account</button>
     </form>

@@ -29,6 +29,13 @@ final class PayoutAccountSetup
      */
     public function save(HostProfile $profile, array $data): array
     {
+        if ($data['method'] === 'bank_account') {
+            $profile->forceFill(array_filter([
+                'bank_name' => filled($data['bank_name'] ?? null) ? trim((string) $data['bank_name']) : null,
+                'bank_account_type' => $data['account_type'] ?? null,
+            ], fn ($v) => $v !== null));
+        }
+
         // Manual payouts: keep the full details (encrypted) for the admin who pays,
         // and wait for an admin to check them. No RazorpayX call.
         if (config('payments.payout_driver') === PayoutDriver::Manual->value) {

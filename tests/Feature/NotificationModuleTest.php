@@ -215,13 +215,13 @@ final class NotificationModuleTest extends TestCase
         $profile = HostProfile::query()->findOrFail($user->hostProfile()->create(['display_name' => 'Pine View'])->id);
         $url = route('admin.quick.host', $profile->id);
 
-        $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('Still needed: legal name as on PAN');
+        $this->actingAs($this->admin)->get($url)->assertOk()->assertSee('Still needed: verified mobile number');
         $this->post($url, ['decision' => 'approve'])->assertSessionHasErrors('decision');
         $this->assertSame(HostStatus::PendingReview, $profile->refresh()->status);
 
         $this->giveLegalDetails($user);
-        foreach ([VerificationDocumentType::GovernmentId, VerificationDocumentType::Selfie, VerificationDocumentType::Pan, VerificationDocumentType::PropertyOwnership] as $type) {
-            $d = app(VerificationService::class)->submit($user, $type, UploadedFile::fake()->image('d.jpg'));
+        foreach ($this->kycDocumentsForApproval() as [$type, $side]) {
+            $d = app(VerificationService::class)->submit($user, VerificationDocumentType::from($type), UploadedFile::fake()->image('d.jpg'), side: $side);
             app(VerificationService::class)->approve($d, $this->admin);
         }
         $this->post($url, ['decision' => 'approve'])->assertSessionHas('status');

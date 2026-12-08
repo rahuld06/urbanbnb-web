@@ -16,7 +16,7 @@ class HostProfile extends Model
     protected $fillable = ['display_name', 'bio', 'gstin'];
 
     protected $hidden = ['razorpayx_contact_id', 'razorpayx_fund_account_id', 'bank_validation_id',
-        'pan_encrypted', 'bank_account_number_encrypted', 'vpa_encrypted'];
+        'pan_encrypted', 'bank_account_number_encrypted', 'vpa_encrypted', 'id_number_encrypted'];
 
     protected function casts(): array
     {
@@ -39,11 +39,16 @@ class HostProfile extends Model
             'pan_encrypted' => 'encrypted',
             'bank_account_number_encrypted' => 'encrypted',
             'vpa_encrypted' => 'encrypted',
+            'id_number_encrypted' => 'encrypted',
             'razorpay_route_updated_at' => 'datetime',
+            'property_location_captured_at' => 'datetime',
         ];
     }
 
-    /** Photo ID kinds a host may give; only the last 4 characters of its number are kept. */
+    /**
+     * Photo ID kinds a host may give. The full number is kept (encrypted) except
+     * for Aadhaar, where UIDAI rules allow only the last 4 digits.
+     */
     public const ID_TYPES = [
         'aadhaar' => 'Aadhaar', 'passport' => 'Passport', 'voter_id' => 'Voter ID', 'driving_licence' => 'Driving licence',
     ];
@@ -62,9 +67,22 @@ class HostProfile extends Model
             'date of birth' => blank($this->user?->date_of_birth),
             'home address' => blank($this->residence_address) || blank($this->residence_pincode)
                 || blank($this->residence_city) || blank($this->residence_state),
-            'photo ID type and last 4 digits' => blank($this->id_document_type) || blank($this->id_number_last4),
+            'role (owner or manager)' => blank($this->host_relationship),
+            'photo ID type and number' => blank($this->id_document_type) || blank($this->id_number_last4)
+                || ($this->id_document_type !== 'aadhaar' && blank($this->id_number_encrypted)),
+            'property address and landmark' => blank($this->property_address_line1) || blank($this->property_locality)
+                || blank($this->property_city) || blank($this->property_state) || blank($this->property_pincode)
+                || blank($this->property_landmark),
+            'property location (GPS)' => $this->property_latitude === null || $this->property_longitude === null,
             'host agreement' => $this->agreement_accepted_at === null,
         ]));
+    }
+
+    /** Google Maps link to the property's captured position. */
+    public function propertyMapsUrl(): ?string
+    {
+        return $this->property_latitude !== null
+            ? 'https://www.google.com/maps?q='.(float) $this->property_latitude.','.(float) $this->property_longitude : null;
     }
 
     /** Admin-verified GSTIN: the host pays their own room GST and UrbanBnB collects TCS. */

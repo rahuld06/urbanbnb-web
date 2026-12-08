@@ -37,6 +37,11 @@ final class HostLegalDetailsTest extends TestCase
             'date_of_birth' => '1990-04-12', 'residence_address' => '12 Laitumkhrah Road',
             'residence_city' => 'Shillong', 'residence_state' => 'Meghalaya', 'residence_pincode' => '793003',
             'id_document_type' => 'aadhaar', 'id_number_last4' => '4321', 'agree' => true, 'signature' => 'Asha Sharma',
+            'host_relationship' => 'owner', 'property_address_line1' => 'Pine Hollow, House 4',
+            'property_locality' => 'Laitumkhrah', 'property_city' => 'Shillong', 'property_state' => 'Meghalaya',
+            'property_pincode' => '793003', 'property_landmark' => 'Opposite Don Bosco Museum',
+            'property_latitude' => '25.5729', 'property_longitude' => '91.8968', 'property_location_accuracy' => '12',
+            'property_location_source' => 'gps',
         ];
     }
 
@@ -68,16 +73,46 @@ final class HostLegalDetailsTest extends TestCase
         Sanctum::actingAs($this->pendingHost(), ['*']);
 
         $this->putJson('/api/v1/host/legal-details', $this->valid([
-            'pan' => 'ABCDE1234F',                       // 4th letter D: not an individual's PAN
+            'pan' => 'ABCD1234F',
             'date_of_birth' => now()->subYears(17)->toDateString(),
             'residence_pincode' => '012345',
             'id_document_type' => 'ration_card',
-            'id_number_last4' => '12',
             'agree' => false,
             'signature' => 'Someone Else',
+            'host_relationship' => 'tenant',
+            'property_landmark' => '',
+            'property_latitude' => '51.5072',            // London: not in India
+            'property_location_source' => 'guess',
         ]))->assertUnprocessable()->assertJsonValidationErrors([
-            'pan', 'date_of_birth', 'residence_pincode', 'id_document_type', 'id_number_last4', 'agree', 'signature',
+            'pan', 'date_of_birth', 'residence_pincode', 'id_document_type', 'agree', 'signature',
+            'host_relationship', 'property_landmark', 'property_latitude', 'property_location_source',
         ]);
+
+        // A voter ID needs its full number in the right format.
+        $this->putJson('/api/v1/host/legal-details', $this->valid(['id_document_type' => 'voter_id', 'id_number' => 'AB12']))
+            ->assertUnprocessable()->assertJsonValidationErrors('id_number');
+    }
+
+    public function test_full_id_numbers_are_kept_encrypted_but_never_a_full_aadhaar(): void
+    {
+        Sanctum::actingAs($host = $this->pendingHost(), ['*']);
+
+        $this->putJson('/api/v1/host/legal-details', $this->valid(['id_document_type' => 'voter_id', 'id_number' => 'abc 1234567']))
+            ->assertOk()->assertJsonPath('id_number_last4', '4567')->assertJsonPath('id_number_saved', true)
+            ->assertJsonMissing(['ABC1234567'])
+            ->assertJsonPath('property_maps_url', 'https://www.google.com/maps?q=25.5729,91.8968');
+        $profile = $host->hostProfile()->first();
+        $this->assertSame('ABC1234567', $profile->id_number_encrypted);
+        $this->assertNotSame('ABC1234567', $profile->getRawOriginal('id_number_encrypted'));
+        $this->assertSame('gps', $profile->property_location_source);
+        $this->assertSame(12, $profile->property_location_accuracy_m);
+
+        // Switching to Aadhaar: a full 12-digit number is cut to its last 4 and the old number is dropped.
+        $this->putJson('/api/v1/host/legal-details', $this->valid(['pan' => '', 'agree' => null, 'id_number_last4' => '',
+            'id_document_type' => 'aadhaar', 'id_number' => '1234 5678 9012']))->assertOk()->assertJsonPath('id_number_last4', '9012');
+        $profile->refresh();
+        $this->assertNull($profile->id_number_encrypted);
+        $this->assertSame('9012', $profile->id_number_last4);
     }
 
     public function test_the_live_photo_must_be_a_camera_image_with_gps_taken_just_now(): void
@@ -115,33 +150,91 @@ final class HostLegalDetailsTest extends TestCase
 
     public function test_website_form_saves_and_the_verification_page_lists_what_is_missing(): void
     {
+        config(['firebase.web.api_key' => 'test-key', 'firebase.project_id' => 'test-project']);
         $this->actingAs($host = $this->pendingHost());
+        $host->forceFill(['phone' => null, 'is_phone_verified' => false, 'is_email_verified' => true])->save();
 
-        $this->get('/host/verification')->assertOk()->assertSee('Tax and legal details')->assertSee('Live photo of you')
+        // Mobile not verified yet: both pages ask for it first and hold back the KYC forms.
+        $this->get('/host/verification')->assertOk()->assertSee('First, verify your mobile number')
+            ->assertSee('Verify your mobile number by SMS')->assertDontSee('Open camera')
+            ->assertSee('host\/link-contact', false);
+        $this->get('/host/legal-details')->assertOk()->assertSee('First, verify your mobile number')->assertDontSee('Save details');
+
+        $host->forceFill(['phone' => '+919800000011', 'is_phone_verified' => true])->save();
+        $this->get('/host/verification')->assertOk()->assertDontSee('First, verify your')
+            ->assertSee('Tax and legal details')->assertSee('Live photo of you')
+            ->assertSee('Government photo ID (front)')->assertSee('Government photo ID (back)')
+            ->assertSee('name="side" value="back"', false)->assertSee('Cancelled cheque or passbook')
+            ->assertSee('Address proof (optional)')
             ->assertSee('Open camera')->assertSee('getUserMedia', false)->assertSee('name="latitude"', false);
-        $this->get('/host/legal-details')->assertOk()->assertSee('Legal name');
+        $this->get('/host/legal-details')->assertOk()->assertSee('Legal name')->assertSee('Your role')
+            ->assertSee('Use my current location')->assertSee('name="property_landmark"', false);
+        $this->get('/host/payout-account')->assertOk()->assertSee('name="account_type"', false)->assertSee('cancelled cheque');
 
         $this->post('/host/legal-details', $this->valid())
             ->assertRedirect(route('host.verification'))->assertSessionHas('status');
         $this->assertSame([], $host->hostProfile()->first()->legalDetailsMissing());
     }
 
-    public function test_approval_needs_the_legal_details_and_a_verified_live_photo(): void
+    public function test_approval_needs_contacts_legal_details_both_id_sides_live_photo_and_bank_proof(): void
     {
         $host = $this->pendingHost();
+        $host->forceFill(['phone' => null, 'is_phone_verified' => false])->save();
         $admin = $this->makeUser([], UserRole::Admin);
         $verify = app(VerificationService::class);
 
-        foreach ([VerificationDocumentType::GovernmentId, VerificationDocumentType::Pan, VerificationDocumentType::PropertyOwnership] as $type) {
-            $verify->approve($verify->submit($host, $type, UploadedFile::fake()->image('d.jpg')), $admin);
+        // The front of the photo ID alone does not verify identity.
+        $verify->approve($verify->submit($host, VerificationDocumentType::GovernmentId, UploadedFile::fake()->image('f.jpg'), side: 'front'), $admin);
+        $this->assertFalse((bool) $host->refresh()->is_identity_verified);
+        $missing = $verify->missing($host);
+        foreach (['verified mobile number', 'verified photo ID (back)', 'verified live photo', 'PAN number',
+            'property location (GPS)', 'verified cancelled cheque or passbook'] as $item) {
+            $this->assertContains($item, $missing);
         }
-        $this->assertContains('verified live photo', $verify->missing($host));
-        $this->assertContains('PAN number', $verify->missing($host));
+        $this->assertNotContains('verified photo ID (front)', $missing);
 
         $this->giveLegalDetails($host);
-        $verify->approve($verify->submit($host, VerificationDocumentType::Selfie, UploadedFile::fake()->image('me.jpg')), $admin);
+        foreach ($this->kycDocumentsForApproval() as [$type, $side]) {
+            $verify->approve($verify->submit($host, VerificationDocumentType::from($type), UploadedFile::fake()->image('d.jpg'), side: $side), $admin);
+        }
 
-        $this->assertSame([], $verify->missing($host->refresh()));
+        $this->assertTrue((bool) $host->refresh()->is_identity_verified);
+        $this->assertSame([], $verify->missing($host));
         $this->assertTrue($verify->isComplete($host));
+    }
+
+    public function test_photo_id_front_and_back_are_separate_uploads_and_the_checklist_shows_both(): void
+    {
+        Storage::fake('local');
+        Sanctum::actingAs($host = $this->pendingHost(), ['*']);
+
+        $this->postJson('/api/v1/host/verification', ['type' => 'government_id', 'side' => 'front', 'document' => UploadedFile::fake()->image('f.jpg')])->assertOk();
+        $this->postJson('/api/v1/host/verification', ['type' => 'government_id', 'side' => 'back', 'document' => UploadedFile::fake()->image('b.jpg')])->assertOk();
+        // Re-sending the back replaces only the back.
+        $this->postJson('/api/v1/host/verification', ['type' => 'government_id', 'side' => 'back', 'document' => UploadedFile::fake()->image('b2.jpg')])
+            ->assertOk()
+            ->assertJsonPath('documents.0.side', 'front')->assertJsonPath('documents.0.document.file_name', 'f.jpg')
+            ->assertJsonPath('documents.1.side', 'back')->assertJsonPath('documents.1.document.file_name', 'b2.jpg')
+            ->assertJsonPath('documents.0.label', 'Government photo ID (front)');
+        $this->assertSame(2, $host->verificationDocuments()->where('type', 'government_id')->count());
+
+        $types = collect($this->getJson('/api/v1/host/verification')->json('documents'))->pluck('type');
+        $this->assertContains('bank_proof', $types);
+    }
+
+    public function test_bank_name_and_account_type_are_saved_with_the_payout_account(): void
+    {
+        config(['payments.payout_driver' => 'manual']);
+        Sanctum::actingAs($host = $this->pendingHost(), ['*']);
+
+        $this->postJson('/api/v1/host/payouts/bank-account', [
+            'method' => 'bank_account', 'account_holder' => 'Asha Sharma', 'bank_name' => 'State Bank of India',
+            'account_type' => 'savings', 'ifsc' => 'SBIN0001234', 'account_number' => '123456789012',
+            'account_number_confirmation' => '123456789012',
+        ])->assertCreated()->assertJsonPath('bank_name', 'State Bank of India')->assertJsonPath('account_type', 'savings');
+
+        $this->postJson('/api/v1/host/payouts/bank-account', ['method' => 'bank_account', 'account_holder' => 'Asha Sharma',
+            'account_type' => 'fixed', 'ifsc' => 'SBIN0001234', 'account_number' => '123456789012',
+            'account_number_confirmation' => '123456789012'])->assertUnprocessable()->assertJsonValidationErrors('account_type');
     }
 }

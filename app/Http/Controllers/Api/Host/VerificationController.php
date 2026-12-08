@@ -20,12 +20,17 @@ class VerificationController extends Controller
     public function index(Request $request): JsonResponse
     {
         $host = $request->user();
+        $idType = $host->hostProfile()->value('id_document_type');
 
         return response()->json([
             'complete' => $this->verification->isComplete($host),
+            'missing' => $this->verification->missing($host),
+            'contacts_missing' => $host->contactsMissing(),
             'documents' => collect($this->verification->checklist($host))->map(fn (array $item) => [
                 'type' => $item['type']->value,
-                'label' => $item['type']->label(),
+                'side' => $item['side'],
+                'label' => $item['type']->label()
+                    .($item['sides'] > 1 ? ' ('.VerificationDocumentType::sideLabel($item['side'], $idType).')' : ''),
                 'help' => $item['type']->help(),
                 'required' => $item['required'],
                 'status' => $item['status']?->value,
@@ -45,6 +50,7 @@ class VerificationController extends Controller
         $live = (bool) VerificationDocumentType::tryFrom((string) $request->input('type'))?->isLivePhoto();
         $data = $request->validate([
             'type' => ['required', Rule::enum(VerificationDocumentType::class)],
+            'side' => ['nullable', Rule::in(['front', 'back'])],
             'document' => ['required', 'file', $live ? 'mimes:jpg,jpeg,png,webp' : 'mimes:jpg,jpeg,png,webp,pdf', 'max:10240'],
         ] + ($live ? VerificationService::liveCaptureRules() : []),
             $live ? VerificationService::liveCaptureMessages() : []);
@@ -54,6 +60,7 @@ class VerificationController extends Controller
             VerificationDocumentType::from($data['type']),
             $request->file('document'),
             $live ? $data : [],
+            $data['side'] ?? null,
         );
 
         return $this->index($request);
