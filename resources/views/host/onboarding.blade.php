@@ -107,6 +107,10 @@
                     <input value="{{ $user->email }}" class="field bg-shell" readonly aria-readonly="true">
                     <span class="mt-1 block text-xs text-muted">Your sign-in email. Change it in your profile if needed.</span>
                 </label>
+                <div class="sm:col-span-2">
+                    @include('host.partials.referral-code', ['field' => 'referral_code'])
+                    <span class="mt-1 block text-xs text-red-700" x-text="err.referral_code"></span>
+                </div>
                 <label>
                     <span class="label">City you live in <span class="text-red-600">*</span></span>
                     <input name="residence_city" x-model.trim="f.residence_city" autocomplete="address-level2" class="field" :aria-invalid="!!err.residence_city">
@@ -474,7 +478,7 @@
 
     <p class="mt-4 text-center text-xs text-muted">
         Need help? WhatsApp <a href="https://wa.me/919856199162" class="font-semibold text-forest underline">+91 98561 99162</a>
-        or email <a href="mailto:urbanhaulsolutionspvtltd@gmail.com" class="font-semibold text-forest underline">urbanhaulsolutionspvtltd@gmail.com</a>
+        or email <a href="mailto:{{ \App\Support\Company::hostEmail() }}" class="font-semibold text-forest underline">{{ \App\Support\Company::hostEmail() }}</a>
     </p>
 </div>
 @endsection
@@ -485,7 +489,7 @@
 document.addEventListener('alpine:init', () => {
     // Which step each field lives on, so a server error can take the host straight there.
     const STEP_OF = {
-        first_name: 1, last_name: 1, phone: 1, residence_city: 1, residence_state: 1, host_relationship: 1,
+        first_name: 1, last_name: 1, phone: 1, residence_city: 1, residence_state: 1, host_relationship: 1, referral_code: 1,
         property_name: 2, property_type: 2, property_state: 2, property_state_other: 2, locality: 2, address: 2,
         pincode: 2, maps_url: 2, latitude: 2, longitude: 2, bedrooms: 2, bathrooms: 2, max_guests: 2,
         description: 3, amenities: 3, nightly_rate: 3, check_in_time: 3, check_out_time: 3, house_rules: 3, photos: 3,

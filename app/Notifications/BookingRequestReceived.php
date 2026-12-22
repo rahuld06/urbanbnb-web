@@ -34,7 +34,7 @@ final class BookingRequestReceived extends Notification implements ShouldQueue
         $escrow = $this->booking->escrowTransaction;
         $deadline = $this->booking->host_response_due_at;
 
-        return $this->mail('New booking request: '.$this->booking->listing->title)
+        return $this->hostMail('New booking request: '.$this->booking->listing->title)
             ->greeting('You have a booking request')
             ->line(($this->booking->customer->name ?? 'A guest').' has paid for '
                 .$this->booking->nights.' nights at '.$this->booking->listing->title.'.')

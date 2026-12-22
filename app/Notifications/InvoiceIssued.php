@@ -34,7 +34,8 @@ final class InvoiceIssued extends Notification implements ShouldQueue
         $e = $i->escrowTransaction;
         $alert = $this->toAlert($notifiable);
 
-        $mail = $this->mail($alert->title)->greeting($alert->title)->line($alert->body)
+        $toHost = $this->audience === 'host' || $this->invoice->type === InvoiceType::PayoutStatement;
+        $mail = $this->{$toHost ? 'hostMail' : 'mail'}($alert->title)->greeting($alert->title)->line($alert->body)
             ->line('**Booking:** '.$i->booking->reference.' · '.$i->booking->listing->title)
             ->line('**Dates:** '.$this->dates($i->booking));
 

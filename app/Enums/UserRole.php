@@ -9,6 +9,8 @@ enum UserRole: string
     case Customer = 'customer';
     case Host = 'host';
     case Admin = 'admin';
+    /** Freelancer who brings hosts in; see PartnerStatus. Guests are 'customer'. */
+    case Partner = 'partner';
 
     /**
      * Sanctum token abilities granted at login.
@@ -23,6 +25,7 @@ enum UserRole: string
         return match ($this) {
             self::Customer => ['customer'],
             self::Host => ['customer', 'host'],
+            self::Partner => ['customer', 'partner'],
             self::Admin => [],
         };
     }

@@ -28,7 +28,7 @@ final class HostApplicationReviewed extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         if ($this->approved) {
-            return $this->mail('You are approved to host on UrbanBNB')
+            return $this->hostMail('You are approved to host on UrbanBNB')
                 ->greeting('Welcome aboard')
                 ->line('Your documents checked out and your host account is approved.')
                 ->line('You can publish listings now. Guests pay us when they book, and we send your '
@@ -36,7 +36,7 @@ final class HostApplicationReviewed extends Notification implements ShouldQueue
                 ->action('Add your first place', url('/host/listings/create'));
         }
 
-        return $this->mail('About your UrbanBNB host application')
+        return $this->hostMail('About your UrbanBNB host application')
             ->greeting('We need something changed')
             ->line('We could not approve your host account yet.')
             ->line('**What we need:** '.($this->reason ?: 'Please check your documents and send them again.'))

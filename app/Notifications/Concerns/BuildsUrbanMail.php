@@ -6,6 +6,7 @@ namespace App\Notifications\Concerns;
 
 use App\Support\Company;
 use Illuminate\Notifications\Messages\MailMessage;
+use Illuminate\Support\HtmlString;
 
 /**
  * One voice for every email: the company's real support details in the sign-off,
@@ -13,13 +14,20 @@ use Illuminate\Notifications\Messages\MailMessage;
  */
 trait BuildsUrbanMail
 {
-    protected function mail(string $subject): MailMessage
+    protected function mail(string $subject, ?string $inbox = null): MailMessage
     {
-        $support = Company::support();
+        $inbox = e($inbox ?? Company::guestEmail());
+        $phone = e(Company::support()['phone']);
 
         return (new MailMessage)
             ->subject($subject)
-            ->salutation("— UrbanBNB\n{$support['email']} · {$support['phone']}");
+            ->salutation(new HtmlString("— UrbanBNB<br>\n<a href=\"mailto:{$inbox}\">{$inbox}</a> · {$phone}"));
+    }
+
+    /** Emails to hosts and freelancer partners sign off with their own inbox. */
+    protected function hostMail(string $subject): MailMessage
+    {
+        return $this->mail($subject, Company::hostEmail());
     }
 
     protected function inr(int $minor): string

@@ -67,7 +67,7 @@ final class KycUpdate extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $alert = $this->toAlert($notifiable);
-        $mail = $this->mail($alert->title)->greeting($alert->title)->line($alert->body);
+        $mail = $this->{$this->audience === 'host' ? 'hostMail' : 'mail'}($alert->title)->greeting($alert->title)->line($alert->body);
 
         if ($this->audience === 'admin') {
             $mail->line('**Guest:** '.$this->guest.' · '.$this->guestEmail)->line('**Document:** '.$this->document);

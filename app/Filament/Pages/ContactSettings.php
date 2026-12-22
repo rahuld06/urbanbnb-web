@@ -47,7 +47,8 @@ class ContactSettings extends Page implements HasForms
         $this->form->fill([
             'support_phone' => $current['support_phone'],
             'support_whatsapp' => $current['support_whatsapp'],
-            'support_email' => $current['support_email'],
+            'guest_support_email' => $current['guest_support_email'],
+            'host_support_email' => $current['host_support_email'],
             'support_hours' => $current['support_hours'],
             'company_legal_name' => $current['company_legal_name'],
             'company_address' => $current['company_address'],
@@ -76,8 +77,11 @@ class ContactSettings extends Page implements HasForms
                             ->placeholder('918047182200')
                             ->required()
                             ->rule('regex:/^\d{8,15}$/'),
-                        TextInput::make('support_email')
-                            ->label('Support inbox')
+                        TextInput::make('guest_support_email')
+                            ->label('Guest support inbox')
+                            ->email()->required()->maxLength(190),
+                        TextInput::make('host_support_email')
+                            ->label('Host and partner support inbox')
                             ->email()->required()->maxLength(190),
                         TextInput::make('support_hours')
                             ->label('When we answer')

@@ -12,11 +12,14 @@ use App\Http\Controllers\Web\InvoiceController;
 use App\Http\Controllers\Web\MessageController;
 use App\Http\Controllers\Web\SupportController;
 use App\Http\Controllers\Web\TicketController;
+use App\Http\Controllers\Api\ReferralController;
+use App\Http\Controllers\Web\Partner\PartnerController;
 use App\Http\Controllers\Web\Host\HostDashboardController;
 use App\Http\Controllers\Web\Host\HostLandingController;
 use App\Http\Controllers\Web\Host\HostGuestReviewController;
 use App\Http\Controllers\Web\Host\HostListingController;
 use App\Http\Controllers\Web\Host\HostPricingController;
+use App\Http\Controllers\Web\Host\HostReferralController;
 use App\Http\Controllers\Web\Host\HostUnitController;
 use App\Http\Controllers\Web\Host\HostRequestController;
 use App\Http\Controllers\Web\Host\PayoutAccountController;
@@ -72,6 +75,11 @@ Route::get('/help', [SupportController::class, 'show'])->name('support');
 // Public page for people thinking about hosting. The host app opens /host?source=app,
 // so the controller sends that (and signed-in hosts) straight on to the dashboard.
 Route::get('/host', [HostLandingController::class, 'show'])->name('host.landing');
+// Freelancer partners: sign-up (starts with an SMS code) and their dashboard.
+Route::get('/partner', [PartnerController::class, 'show'])->name('partner.show');
+// Live check while a host types a referral code. Same answer as the API's.
+Route::get('/referrals/validate/{code}', [ReferralController::class, 'validateCode'])
+    ->middleware('throttle:public')->name('referrals.validate');
 Route::get('/robots.txt', RobotsController::class);
 
 // Android apps (guest + host): manifests and the asset links that remove the address bar.
@@ -205,6 +213,10 @@ Route::middleware(['auth', 'active'])->group(function () {
     Route::get('/become-a-host/thank-you', [\App\Http\Controllers\Web\Host\HostOnboardingController::class, 'thanks'])
         ->name('host.onboarding.thanks');
 
+    // ── Freelancer partners ──────────────────────────────────────────────
+    Route::post('/partner/register', [PartnerController::class, 'store'])->middleware('throttle:10,1')->name('partner.register');
+    Route::get('/partner/dashboard', [PartnerController::class, 'dashboard'])->name('partner.dashboard');
+
     // ── Host side ────────────────────────────────────────────────────────
     Route::prefix('host')->name('host.')->group(function () {
         // Reachable while pending, so hosts can finish payout setup.
@@ -214,6 +226,7 @@ Route::middleware(['auth', 'active'])->group(function () {
         Route::post('/verification', [VerificationController::class, 'store'])->name('verification.store');
         Route::delete('/verification/{document}', [VerificationController::class, 'destroy'])->name('verification.destroy');
 
+        Route::get('/referrals', [HostReferralController::class, 'index'])->name('referrals');
         Route::get('/analytics', [HostAnalyticsController::class, 'index'])->name('analytics');
         Route::get('/reviews', [HostReviewController::class, 'index'])->name('reviews');
         Route::get('/guest-reviews', [HostGuestReviewController::class, 'index'])->name('guest-reviews');

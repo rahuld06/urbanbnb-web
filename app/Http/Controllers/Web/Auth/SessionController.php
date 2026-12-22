@@ -46,6 +46,7 @@ class SessionController extends Controller
         return redirect()->intended(match (true) {
             $user->isAdmin() => '/admin',
             $user->isHost() => route('host.dashboard'),
+            $user->isPartner() => route('partner.dashboard'),
             default => route('home'),
         });
     }

@@ -36,6 +36,7 @@ class AppServiceProvider extends ServiceProvider
         // Notification module: observers send what nothing else does; DeliveryLog records every message.
         \App\Models\HostProfile::observe(\App\Observers\HostProfileObserver::class);
         \App\Models\VerificationDocument::observe(\App\Observers\VerificationDocumentObserver::class);
+        Listing::observe(\App\Observers\ListingObserver::class);
         Booking::observe(\App\Observers\BookingObserver::class);
         \App\Models\Invoice::observe(\App\Observers\InvoiceObserver::class);
         \Illuminate\Support\Facades\Event::subscribe(\App\Services\Notify\DeliveryLog::class);

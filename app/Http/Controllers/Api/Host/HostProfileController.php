@@ -8,6 +8,7 @@ use App\Enums\HostStatus;
 use App\Enums\UserRole;
 use App\Http\Controllers\Controller;
 use App\Models\HostProfile;
+use App\Services\Referrals\ReferralService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,10 +21,11 @@ class HostProfileController extends Controller
      * which unlocks the host scope but not listing management (see host.approved).
      * The client must log in again to receive a token that carries the `host` ability.
      */
-    public function apply(Request $request): JsonResponse
+    public function apply(Request $request, ReferralService $referrals): JsonResponse
     {
         $user = $request->user();
         abort_if($user->hostProfile !== null, 409, 'You have already applied.');
+        abort_if($user->isPartner(), 409, 'This is a freelancer partner account. Use a different account to host.');
 
         // Guests and our team need a number for every host. Phone sign-ups already
         // have one; Google and email sign-ups give it here. Same rule as the website.
@@ -37,6 +39,7 @@ class HostProfileController extends Controller
             'bio' => ['nullable', 'string', 'max:2000'],
             'gstin' => ['nullable', 'string', 'regex:/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', 'unique:host_profiles,gstin'],
             'phone' => [$user->phone ? 'nullable' : 'required', 'regex:/^\+91[6-9]\d{9}$/', Rule::unique('users', 'phone')->ignore($user->id)],
+            'referral_code' => ['nullable', 'string', 'max:20'],
         ], [
             'phone.required' => 'Add your mobile number so guests and our team can reach you.',
             'phone.regex' => 'Enter a 10-digit Indian mobile number; we add +91.',
@@ -44,9 +47,10 @@ class HostProfileController extends Controller
         ]);
 
         $phone = $data['phone'] ?? null;
-        unset($data['phone']);
+        $code = $data['referral_code'] ?? null;
+        unset($data['phone'], $data['referral_code']);
 
-        DB::transaction(function () use ($user, $data, $phone) {
+        DB::transaction(function () use ($user, $data, $phone, $code, $referrals) {
             $user->hostProfile()->create($data); // status defaults to pending_review
             $user->forceFill(['role' => UserRole::Host]);
             if ($phone !== null && $phone !== $user->phone) {
@@ -54,6 +58,7 @@ class HostProfileController extends Controller
                 $user->forceFill(['phone' => $phone, 'is_phone_verified' => false]);
             }
             $user->save();
+            $referrals->registerHost($user, $code);
         });
 
         return response()->json([

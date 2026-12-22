@@ -82,6 +82,7 @@ class UserResource extends Resource
                     ->color(fn (UserRole $state) => match ($state) {
                         UserRole::Admin => 'danger',
                         UserRole::Host => 'warning',
+                        UserRole::Partner => 'info',
                         UserRole::Customer => 'gray',
                     }),
                 IconColumn::make('is_identity_verified')->label('KYC')->boolean(),

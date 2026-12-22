@@ -13,6 +13,8 @@ use App\Http\Controllers\Api\Host\EarningsController;
 use App\Http\Controllers\Api\Host\HostProfileController;
 use App\Http\Controllers\Api\Host\ListingController as HostListingController;
 use App\Http\Controllers\Api\Host\VerificationController;
+use App\Http\Controllers\Api\Partner\PartnerController;
+use App\Http\Controllers\Api\ReferralController;
 use App\Http\Controllers\Api\Webhooks\RazorpayWebhookController;
 use App\Http\Controllers\Api\App\AccountController;
 use App\Http\Controllers\Api\App\DeviceController;
@@ -60,7 +62,15 @@ Route::prefix('v1')->name('api.')->group(function () {
         Route::get('listings/{listing}/availability', [MetaController::class, 'availability'])->name('listings.availability');
         Route::get('meta', [MetaController::class, 'index'])->name('meta');
         Route::get('pages/{page}', [MetaController::class, 'page'])->name('pages.show');
+        // Support inboxes and referral rewards, for both apps.
+        Route::get('app-config', [MetaController::class, 'appConfig'])->name('app-config');
+        // Checked while a host types a referral code; an app token is optional.
+        Route::get('referrals/validate/{code}', [ReferralController::class, 'validateCode'])->name('referrals.validate');
     });
+
+    // Freelancer partner sign-up. The phone's Firebase token is the proof, so no account is needed first.
+    Route::post('partner/register', [PartnerController::class, 'register'])
+        ->middleware('throttle:10,1')->name('partner.register');
 
     Route::post('auth/forgot-password', [AccountController::class, 'forgotPassword'])
         ->middleware('throttle:5,1')->name('auth.forgot-password');
@@ -134,6 +144,14 @@ Route::prefix('v1')->name('api.')->group(function () {
                 Route::post('host-application', [HostProfileController::class, 'apply'])->name('host-application');
             });
 
+        // The same application under the address the host app uses for sign-up.
+        Route::post('host/register', [HostProfileController::class, 'apply'])
+            ->middleware('abilities:customer')->name('host.register');
+
+        // ── PARTNER scope ────────────────────────────────────────────────────
+        Route::get('partner/dashboard', [PartnerController::class, 'dashboard'])
+            ->middleware('abilities:partner')->name('partner.dashboard');
+
         // ── HOST scope ───────────────────────────────────────────────────────
         Route::middleware('abilities:host')
             ->prefix('host')->name('host.')
@@ -153,6 +171,7 @@ Route::prefix('v1')->name('api.')->group(function () {
                     ->middleware('throttle:auth')->name('legal-details.update');
 
                 Route::get('dashboard', [HostToolsController::class, 'dashboard'])->name('dashboard');
+                Route::get('referrals', [ReferralController::class, 'mine'])->name('referrals');
                 Route::get('guest-reviews/pending', [HostGuestReviewController::class, 'pending'])->name('guest-reviews.pending');
                 Route::post('bookings/{booking}/guest-review', [HostGuestReviewController::class, 'store'])
                     ->middleware('throttle:20,1')->name('bookings.guest-review');

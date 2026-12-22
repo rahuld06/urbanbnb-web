@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Enums\AdminRole;
+use App\Enums\PartnerStatus;
 use App\Enums\UserRole;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -53,6 +55,7 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
             'deactivated_at' => 'datetime',
             'role' => UserRole::class,
             'admin_role' => AdminRole::class,
+            'partner_status' => PartnerStatus::class,
             'suspended_at' => 'datetime',
             'password' => 'hashed',
             'password_set_at' => 'datetime',
@@ -107,6 +110,28 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
         return $this->hasMany(VerificationDocument::class)->latest();
     }
 
+    /** PAN and payout details of a freelancer partner. */
+    public function partnerProfile(): HasOne
+    {
+        return $this->hasOne(PartnerProfile::class);
+    }
+
+    public function referredBy(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'referred_by_user_id')->withTrashed();
+    }
+
+    /** Hosts this person brought in. */
+    public function hostReferrals(): HasMany
+    {
+        return $this->hasMany(HostReferral::class, 'referrer_id');
+    }
+
+    public function rewardEntries(): HasMany
+    {
+        return $this->hasMany(RewardLedgerEntry::class);
+    }
+
     // ── Role helpers ─────────────────────────────────────────────────────────
 
     public function isAdmin(): bool
@@ -117,6 +142,11 @@ class User extends Authenticatable implements FilamentUser, MustVerifyEmail
     public function isHost(): bool
     {
         return $this->role === UserRole::Host;
+    }
+
+    public function isPartner(): bool
+    {
+        return $this->role === UserRole::Partner;
     }
 
     /** Support agents can read; auditors moderate; only super admins move money. */

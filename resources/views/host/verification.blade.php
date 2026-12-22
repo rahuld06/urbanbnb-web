@@ -134,6 +134,7 @@
     <p class="mt-6 text-sm text-muted">
         Do not send your full Aadhaar number. Mask the first eight digits, or send a different photo ID.
     </p>
+    @include('partials.support-email', ['audience' => 'host'])
 </div>
 @endsection
 

@@ -58,6 +58,11 @@ class ProfileController extends Controller
             $user->email_verified_at = null;
         }
 
+        // Same for the number: it counts as verified only after an SMS code.
+        if (array_key_exists('phone', $data) && $data['phone'] !== $user->phone) {
+            $user->is_phone_verified = false;
+        }
+
         if ($request->hasFile('avatar')) {
             if ($user->avatar_path) {
                 Storage::disk('public')->delete($user->avatar_path);

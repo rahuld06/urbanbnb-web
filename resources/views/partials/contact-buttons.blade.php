@@ -1,7 +1,6 @@
 @php
-    // One company number and inbox for everyone. Guests and hosts never get
+    // One company number, and an inbox each for guests and hosts. They never get
     // each other's details; every conversation comes through us.
-    $support = \App\Support\Company::support();
     $ref = $reference ?? null;
     $topic = $topic ?? 'a booking';
     $message = $ref
@@ -19,6 +18,6 @@
         WhatsApp
     </a>
     <a href="{{ \App\Support\Company::telLink() }}" class="btn btn-outline {{ $size }}">Call</a>
-    <a href="mailto:{{ $support['email'] }}?subject={{ rawurlencode($ref ? 'Booking '.$ref : 'Help with a booking') }}"
+    <a href="mailto:{{ \App\Support\Company::pageEmail() }}?subject={{ rawurlencode($ref ? 'Booking '.$ref : 'Help with a booking') }}"
        class="btn btn-outline {{ $size }}">Email</a>
 </div>
