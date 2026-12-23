@@ -10,6 +10,7 @@ use App\Enums\ListingStatus;
 use App\Enums\PartnerStatus;
 use App\Enums\ReferralStatus;
 use App\Enums\UserRole;
+use App\Filament\Resources\HostReferralResource;
 use App\Filament\Resources\HostReferralResource\Pages\ListHostReferrals;
 use App\Models\HostReferral;
 use App\Models\RewardLedgerEntry;
@@ -150,7 +151,7 @@ final class HostReferralsTest extends TestCase
         $this->assertDatabaseCount('host_referrals', 0);
     }
 
-    public function test_the_reward_waits_for_both_kyc_and_a_listing_and_is_credited_once(): void
+    public function test_the_reward_waits_for_kyc_a_listing_and_an_admin_and_is_credited_once(): void
     {
         $partner = $this->partner();
         $referral = $this->referral($partner);
@@ -161,6 +162,15 @@ final class HostReferralsTest extends TestCase
         $this->assertSame(ReferralStatus::Pending, $referral->refresh()->status);
 
         $this->approveKyc($referral);
+        $this->assertSame(ReferralStatus::Qualified, $referral->refresh()->status);
+        $this->assertDatabaseCount('reward_ledger_entries', 0);
+        Notification::assertNotSentTo($partner, ReferralRewarded::class);
+        $this->assertSame(1, ReferralSummary::for($partner)['counts']['pending']);
+
+        $this->admin();
+        $this->assertSame('1', HostReferralResource::getNavigationBadge());
+        Livewire::test(ListHostReferrals::class)->callTableAction('approveReferral', $referral);
+        $this->assertNull(HostReferralResource::getNavigationBadge());
         $referral->refresh();
         $this->assertSame(ReferralStatus::Rewarded, $referral->status);
         $this->assertNotNull($referral->qualified_at);
@@ -169,6 +179,11 @@ final class HostReferralsTest extends TestCase
         $this->assertSame([$partner->id, '1000.00', 'bank_payout', null], [$entry->user_id, $entry->amount, $entry->reward_type, $entry->paid_at]);
 
         // Everything that could fire again.
+        try {
+            app(ReferralRewards::class)->approve($referral);
+            $this->fail('Credited twice.');
+        } catch (\DomainException) {
+        }
         app(ReferralRewards::class)->evaluate($referral->referred_host_id);
         $this->makeListing($referral->referredHost);
         $referral->referredHost->hostProfile->forceFill(['status' => HostStatus::Suspended])->save();
@@ -187,6 +202,7 @@ final class HostReferralsTest extends TestCase
         $this->approveKyc($referral);
         $this->assertSame(ReferralStatus::Pending, $referral->refresh()->status);
         $this->makeListing($referral->referredHost);
+        app(ReferralRewards::class)->approve($referral);
 
         $summary = ReferralSummary::for($host->fresh());
         $this->assertSame([500.0, 500.0, 1, 0], [$summary['total_earned_inr'], $summary['balance_inr'],
@@ -207,6 +223,7 @@ final class HostReferralsTest extends TestCase
         $page = Livewire::test(ListHostReferrals::class)
             ->filterTable('status', 'qualified')->filterTable('referrer_role', 'partner')->assertCanSeeTableRecords([$referral])
             ->filterTable('referrer_role', 'host')->assertCanNotSeeTableRecords([$referral])->resetTableFilters();
+        $page->mountTableAction('approveReferral', $referral)->assertSee('Careful: this referrer is suspended')->unmountTableAction();
         $page->callTableAction('rejectReferral', $referral, ['reason' => 'Fake host']);
         $this->assertSame(ReferralStatus::Rejected, $referral->refresh()->status);
         $page->callTableAction('approveReferral', $referral);
@@ -297,6 +314,8 @@ final class HostReferralsTest extends TestCase
         $this->approveKyc($referral);
         $this->makeListing($referral->referredHost);
         $admin = $this->makeUser(['admin_role' => AdminRole::SuperAdmin], UserRole::Admin);
+        $this->assertStringContainsString('referral reward', (string) app(DeleteUser::class)->blocker($partner, $admin));
+        app(ReferralRewards::class)->approve($referral);
         $this->assertStringContainsString('referral reward', (string) app(DeleteUser::class)->blocker($partner, $admin));
         $this->assertTrue(app(DeleteUser::class)->hasHistory($partner));
     }

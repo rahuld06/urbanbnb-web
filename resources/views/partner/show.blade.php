@@ -4,7 +4,7 @@
 @section('content')
 <div class="mx-auto max-w-lg">
     <h1 class="font-display text-[2rem] font-extrabold leading-tight tracking-[-0.03em] text-ink">Bring homestays to UrbanBNB and earn</h1>
-    <p class="mt-3">Join as a freelancer partner. You earn ₹{{ number_format($reward) }} for every host who signs up with your code, once we have verified them and approved their first listing.</p>
+    <p class="mt-3">Join as a freelancer partner. You earn ₹{{ number_format($reward) }} for every host who signs up with your code, once we have verified them, approved their first listing and confirmed the reward.</p>
 
     @if ($user?->isHost())
         <div class="card mt-7 p-6">

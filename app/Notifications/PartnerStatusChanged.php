@@ -32,7 +32,7 @@ final class PartnerStatusChanged extends Notification implements ShouldQueue
             PartnerStatus::Pending => $mail->line('We check your PAN and payout details first. Your referral code starts working as soon as you are approved, and we email you then.'),
             PartnerStatus::Approved => $mail->line('**Your code:** '.$notifiable->referral_code)
                 ->line('Share this link with homestay owners: '.url('/host').'?ref='.$notifiable->referral_code)
-                ->line('You earn a reward for each host who is verified and gets a first listing approved.'),
+                ->line('You earn a reward for each host who is verified and gets a first listing approved, once our team confirms it.'),
             PartnerStatus::Suspended => $mail->line('**Why:** '.$this->reason),
         };
 

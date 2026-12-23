@@ -8,6 +8,7 @@ use App\Enums\BookingStatus;
 use App\Enums\DisputeStatus;
 use App\Enums\EscrowStatus;
 use App\Enums\ListingStatus;
+use App\Enums\ReferralStatus;
 use App\Models\Booking;
 use App\Models\Dispute;
 use App\Models\EscrowTransaction;
@@ -53,8 +54,9 @@ final class DeleteUser
             return 'Money for one of their bookings has not been paid out or refunded yet.';
         }
 
-        if ($user->rewardEntries()->whereNull('paid_at')->exists()) {
-            return 'They have a referral reward that has not been paid yet.';
+        if ($user->rewardEntries()->whereNull('paid_at')->exists()
+            || $user->hostReferrals()->where('status', ReferralStatus::Qualified)->exists()) {
+            return 'They have a referral reward that has not been approved or paid yet.';
         }
 
         if (Dispute::query()->where('raised_by', $user->id)

@@ -4,7 +4,7 @@
 @section('content')
 <div class="mx-auto max-w-3xl">
     <h1 class="font-display text-[2rem] font-extrabold tracking-[-0.03em] text-ink">Refer a host</h1>
-    <p class="mt-2">Earn ₹{{ number_format($summary['reward_inr']) }} for each host you bring in, once we have verified them and approved their first listing.</p>
+    <p class="mt-2">Earn ₹{{ number_format($summary['reward_inr']) }} for each host you bring in, once we have verified them, approved their first listing and confirmed the reward.</p>
 
     @include('partials.refer-and-earn')
 

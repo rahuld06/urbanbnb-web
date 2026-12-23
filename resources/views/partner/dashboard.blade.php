@@ -33,7 +33,7 @@
                 <p class="mt-1">Your code does not work for now. Write to us and we will look into it with you.</p>
             </div>
         @else
-            <p class="mt-6">Earn ₹{{ number_format($summary['reward_inr']) }} for each host you bring in, once we have verified them and approved their first listing.</p>
+            <p class="mt-6">Earn ₹{{ number_format($summary['reward_inr']) }} for each host you bring in, once we have verified them, approved their first listing and confirmed the reward.</p>
         @endif
 
         @include('partials.refer-and-earn')

@@ -6,7 +6,6 @@ namespace App\Services\Referrals;
 
 use App\Enums\HostStatus;
 use App\Enums\ListingStatus;
-use App\Enums\PartnerStatus;
 use App\Enums\ReferralStatus;
 use App\Models\HostReferral;
 use App\Models\RewardLedgerEntry;
@@ -17,7 +16,7 @@ use DomainException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Turns a pending referral into money, exactly once.
+ * Turns a pending referral into money, exactly once, and only when an admin says so.
  *
  * Every change locks the referral row first and re-reads its status, and the
  * ledger has a unique key per referral, so two approvals at the same moment (or
@@ -25,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class ReferralRewards
 {
-    /** Called whenever a host's KYC or one of their listings is approved. */
+    /** Called whenever a host's KYC or one of their listings is approved. Earned rewards then wait for an admin. */
     public function evaluate(int $hostId): void
     {
         DB::transaction(function () use ($hostId) {
@@ -35,20 +34,11 @@ final class ReferralRewards
                 return;
             }
 
-            $referrer = $referral->referrer;
-            if ($referrer->trashed() || $referrer->isSuspended()
-                || ($referral->referrer_role === 'partner' && $referrer->partner_status !== PartnerStatus::Approved)) {
-                // Earned, but the referrer is in trouble: a person decides.
-                $referral->update(['status' => ReferralStatus::Qualified, 'qualified_at' => now()]);
-
-                return;
-            }
-
-            $this->credit($referral);
+            $referral->update(['status' => ReferralStatus::Qualified, 'qualified_at' => now()]);
         });
     }
 
-    /** An admin decides a held or rejected referral was earned after all. */
+    /** An admin approves an earned reward, or one rejected by mistake. */
     public function approve(HostReferral $referral): void
     {
         DB::transaction(function () use ($referral) {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Filament\Resources;
 
+use App\Enums\PartnerStatus;
 use App\Enums\ReferralStatus;
 use App\Filament\AdminNavigation;
 use App\Filament\Resources\HostReferralResource\Pages;
@@ -46,6 +47,11 @@ class HostReferralResource extends Resource
         return auth()->user()?->isAdmin() ?? false;
     }
 
+    public static function getNavigationBadge(): ?string
+    {
+        return ((string) HostReferral::query()->where('status', ReferralStatus::Qualified)->count()) ?: null;
+    }
+
     public static function canCreate(): bool
     {
         return false;
@@ -54,6 +60,16 @@ class HostReferralResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()->with(['referrer.partnerProfile', 'referrer.hostProfile', 'referredHost', 'ledgerEntry']);
+    }
+
+    /** Said before approving, so a reward is not given to a blocked referrer by accident. */
+    private static function referrerWarning(HostReferral $record): string
+    {
+        $referrer = $record->referrer;
+
+        return $referrer->trashed() || $referrer->isSuspended()
+            || ($record->referrer_role === 'partner' && $referrer->partner_status !== PartnerStatus::Approved)
+            ? 'Careful: this referrer is suspended, deleted or not an approved partner. ' : '';
     }
 
     public static function table(Table $table): Table
@@ -71,7 +87,7 @@ class HostReferralResource extends Resource
                 TextColumn::make('referredHost.name')->label('Referred host')->searchable()
                     ->description(fn (HostReferral $r) => $r->referredHost->email),
                 TextColumn::make('status')->badge()
-                    ->formatStateUsing(fn (ReferralStatus $state) => $state === ReferralStatus::Qualified ? 'Needs a decision' : ucfirst($state->value))
+                    ->formatStateUsing(fn (ReferralStatus $state) => $state === ReferralStatus::Qualified ? 'Waiting for approval' : ucfirst($state->value))
                     ->color(fn (ReferralStatus $state) => match ($state) {
                         ReferralStatus::Pending => 'gray',
                         ReferralStatus::Qualified => 'warning',
@@ -91,7 +107,7 @@ class HostReferralResource extends Resource
             ])
             ->filters([
                 SelectFilter::make('status')->options([
-                    'pending' => 'Pending', 'qualified' => 'Needs a decision', 'rewarded' => 'Rewarded', 'rejected' => 'Rejected',
+                    'pending' => 'Pending', 'qualified' => 'Waiting for approval', 'rewarded' => 'Rewarded', 'rejected' => 'Rejected',
                 ]),
                 SelectFilter::make('referrer_role')->label('Referrer role')->options(['host' => 'Host', 'partner' => 'Partner']),
             ])
@@ -100,7 +116,7 @@ class HostReferralResource extends Resource
                     ->label('Approve')->icon('heroicon-o-check-badge')->color('success')
                     ->visible(fn (HostReferral $record) => $money() && in_array($record->status, [ReferralStatus::Qualified, ReferralStatus::Rejected], true))
                     ->requiresConfirmation()
-                    ->modalDescription(fn (HostReferral $record) => '₹'.number_format((float) $record->reward_amount, 2)
+                    ->modalDescription(fn (HostReferral $record) => self::referrerWarning($record).'₹'.number_format((float) $record->reward_amount, 2)
                         .' is added to '.$record->referrer->name.'\'s reward balance and we email them.')
                     ->action(fn (HostReferral $record) => self::run(fn () => app(ReferralRewards::class)->approve($record), 'Reward credited')),
                 Action::make('rejectReferral')

@@ -8,7 +8,7 @@ enum ReferralStatus: string
 {
     /** Signed up; waiting for KYC approval and a first approved listing. */
     case Pending = 'pending';
-    /** Both conditions met, but held for an admin because the referrer is suspended. */
+    /** Both conditions met; waiting for an admin to approve the reward. */
     case Qualified = 'qualified';
     case Rewarded = 'rewarded';
     case Rejected = 'rejected';
