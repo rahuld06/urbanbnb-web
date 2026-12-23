@@ -80,6 +80,7 @@ final class DeliveryLog
                 'role' => match ($user?->role) {
                     UserRole::Host => 'host',
                     UserRole::Customer => 'guest',
+                    UserRole::Partner => 'partner',
                     default => 'admin',
                 },
                 'status' => $status,

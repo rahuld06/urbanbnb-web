@@ -45,6 +45,11 @@ class AccountController extends Controller
             $user->email_verified_at = null;
         }
 
+        // A number counts as verified only after an SMS code.
+        if (array_key_exists('phone', $data) && $data['phone'] !== $user->phone) {
+            $user->is_phone_verified = false;
+        }
+
         $user->fill($data)->save();
 
         return response()->json(self::present($user->fresh()));
@@ -229,6 +234,7 @@ class AccountController extends Controller
                 'rejection_reason' => $user->hostProfile->rejection_reason,
                 'can_receive_payouts' => $user->hostProfile->canReceivePayouts(),
             ] : null,
+            'partner' => $user->isPartner() ? ['status' => $user->partner_status?->value, 'service_area' => $user->service_area] : null,
         ];
     }
 }

@@ -73,6 +73,7 @@
                     </svg>
                     These dates are held for 30 minutes
                 </p>
+                @include('partials.support-email', ['audience' => 'guest'])
             </section>
 
             <section class="rounded-2xl bg-white p-6 shadow-pill">

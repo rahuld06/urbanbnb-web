@@ -89,6 +89,7 @@
 
         <button class="btn btn-primary w-full">Save payout account</button>
     </form>
+    @include('partials.support-email', ['audience' => 'host'])
 </div>
 @endsection
 

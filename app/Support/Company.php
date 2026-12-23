@@ -11,15 +11,34 @@ namespace App\Support;
  */
 final class Company
 {
-    /** @return array{phone: string, whatsapp: string, email: string, hours: string} */
+    /** @return array{phone: string, whatsapp: string, email: string, hours: string} email is the guest inbox */
     public static function support(): array
     {
         return [
             'phone' => (string) Settings::text('support_phone'),
             'whatsapp' => preg_replace('/\D+/', '', (string) Settings::text('support_whatsapp')),
-            'email' => (string) Settings::text('support_email'),
+            'email' => self::guestEmail(),
             'hours' => (string) Settings::text('support_hours'),
         ];
+    }
+
+    /** The inbox for guests. */
+    public static function guestEmail(): string
+    {
+        return (string) Settings::text('guest_support_email');
+    }
+
+    /** The inbox for hosts and freelancer partners. */
+    public static function hostEmail(): string
+    {
+        return (string) Settings::text('host_support_email');
+    }
+
+    /** The inbox that fits the page being shown: host and partner pages get theirs, the rest get the guest one. */
+    public static function pageEmail(): string
+    {
+        return request()->is('host', 'host/*', 'become-a-host', 'become-a-host/*', 'partner', 'partner/*')
+            ? self::hostEmail() : self::guestEmail();
     }
 
     /** @return array<string, string|null> frozen onto each invoice at issue time */

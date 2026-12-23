@@ -183,7 +183,8 @@ final class InvoiceService
                 'fee_tax_minor' => max($feeTax, 0),
                 'total_minor' => max($total, 0),
                 'fee_tax_bps' => Settings::get('fee_gst_bps'),
-                'issuer' => Company::issuer(),
+                'issuer' => $type === InvoiceType::PayoutStatement
+                    ? ['support_email' => Company::hostEmail()] + Company::issuer() : Company::issuer(),
                 'recipient' => array_filter([
                     'name' => $recipient->name,
                     'email' => $recipient->email,

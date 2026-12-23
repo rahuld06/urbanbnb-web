@@ -37,7 +37,7 @@ class HostOnboardingRequest extends FormRequest
 
     public function authorize(): bool
     {
-        return $this->user() !== null && $this->user()->hostProfile === null;
+        return $this->user() !== null && $this->user()->hostProfile === null && ! $this->user()->isPartner();
     }
 
     protected function prepareForValidation(): void
@@ -67,6 +67,7 @@ class HostOnboardingRequest extends FormRequest
             'first_name' => ['required', 'string', 'max:60'],
             'last_name' => ['required', 'string', 'max:60'],
             'phone' => ['required', 'regex:/^\+91[6-9]\d{9}$/', Rule::unique('users', 'phone')->ignore($this->user()?->id)],
+            'referral_code' => ['nullable', 'string', 'max:20'],
             'residence_city' => ['required', 'string', 'max:100'],
             'residence_state' => ['required', 'string', 'max:100'],
             'host_relationship' => ['required', Rule::in(array_keys(self::RELATIONSHIPS))],

@@ -28,5 +28,6 @@
             <a href="{{ route('host.payout-account') }}" class="btn btn-outline">Add payout account</a>
         </div>
     </div>
+    @include('partials.support-email', ['audience' => 'host'])
 </div>
 @endsection

@@ -9,7 +9,7 @@
         Thank you for applying to host on UrbanBNB! Our team is reviewing your property and KYC documents.
         For urgent assistance, message us on WhatsApp at
         <a href="https://wa.me/919856199162" class="font-semibold text-forest underline">+91 98561 99162</a>
-        or email <a href="mailto:urbanhaulsolutionspvtltd@gmail.com" class="font-semibold text-forest underline">urbanhaulsolutionspvtltd@gmail.com</a>.
+        or email <a href="mailto:{{ \App\Support\Company::hostEmail() }}" class="font-semibold text-forest underline">{{ \App\Support\Company::hostEmail() }}</a>.
     </p>
 </div>
 

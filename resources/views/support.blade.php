@@ -2,7 +2,7 @@
 @section('title', 'Help')
 
 @section('content')
-@include('partials.hero-landscape', ['heading' => 'We are one message away', 'subheading' => 'One number, one inbox, for guests and hosts alike. Have your booking reference ready and we can see the payment, the stay and the host on our side.'])
+@include('partials.hero-landscape', ['heading' => 'We are one message away', 'subheading' => 'One number for guests and hosts alike, and an inbox for each. Have your booking reference ready and we can see the payment, the stay and the host on our side.'])
 
 @php($support = \App\Support\Company::support())
 <div class="mx-auto max-w-2xl">
@@ -25,7 +25,8 @@
             </div>
             <div>
                 <dt class="text-sm text-muted">Email</dt>
-                <dd class="mt-1 font-semibold text-ink">{{ $support['email'] }}</dd>
+                <dd class="mt-1 font-semibold text-ink"><a href="mailto:{{ $support['email'] }}" class="link-quiet break-all">{{ $support['email'] }}</a></dd>
+                <dd class="mt-2 text-sm">Hosts and partners: <a href="mailto:{{ \App\Support\Company::hostEmail() }}" class="link-quiet break-all">{{ \App\Support\Company::hostEmail() }}</a></dd>
             </div>
             <div>
                 <dt class="text-sm text-muted">Open</dt>

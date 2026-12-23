@@ -67,6 +67,13 @@
                     </p>
                 @endif
 
+                <form method="GET" action="{{ route('host.landing') }}" class="mt-6 max-w-sm">
+                    @include('host.partials.referral-code', ['field' => 'ref', 'onDark' => true])
+                    @if ($referralCode)
+                        <p class="mt-1 text-xs text-white/70">Saved. We add it to your application.</p>
+                    @endif
+                </form>
+
                 <ul class="mt-10 grid grid-cols-1 gap-3 text-sm text-white/85 sm:grid-cols-3">
                     <li class="flex items-center gap-2">@include('host.partials.landing-check') Free to list</li>
                     <li class="flex items-center gap-2">@include('host.partials.landing-check') Guests pay upfront</li>

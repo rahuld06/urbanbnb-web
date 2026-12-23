@@ -11,6 +11,7 @@ use App\Http\Requests\HostOnboardingRequest as Form;
 use App\Models\HostProfile;
 use App\Models\Listing;
 use App\Models\User;
+use App\Services\Referrals\ReferralService;
 use App\Services\Verification\VerificationService;
 use App\Support\Audit;
 use App\Support\Settings;
@@ -41,6 +42,7 @@ final class HostOnboarding
     public function __construct(
         private readonly VerificationService $verification,
         private readonly PayoutAccountSetup $payouts,
+        private readonly ReferralService $referrals,
     ) {}
 
     /**
@@ -64,6 +66,8 @@ final class HostOnboarding
                 'is_phone_verified' => $phoneChanged ? false : $user->is_phone_verified,
                 'role' => UserRole::Host,
             ])->save();
+
+            $this->referrals->registerHost($user, $data['referral_code'] ?? null);
 
             /** @var HostProfile $profile */
             $profile = $user->hostProfile()->create(['display_name' => $fullName]);
