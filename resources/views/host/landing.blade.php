@@ -7,11 +7,11 @@
     $faqs = [
         [
             'q' => 'How and when do hosts get paid?',
-            'a' => "Guests pay the full amount when they book, and UrbanBNB holds it safely. {$releaseDelayHours} hours after your guest checks in, the payout is released automatically to the bank account or UPI ID you added in your host desk. Payouts are sent through RazorpayX, and you can follow every one, from held to paid, on your dashboard.",
+            'a' => "Guests pay the full amount when they book, and UrbanBNB holds it safely. {$payoutWhen}, the payout is released automatically to the bank account or UPI ID you added in your host desk. Payouts are sent through RazorpayX, and you can follow every one, from held to paid, on your dashboard.",
         ],
         [
             'q' => 'How does UrbanBNB Protection work?',
-            'a' => "Every booking is covered from the moment it is paid until {$releaseDelayHours} hours after check-in. During that window the money is held by us, not by the guest or the host, so if a stay does not go as booked, either side can raise it with our team before anything is released.",
+            'a' => "Every booking is covered from the moment it is paid until {$payoutWhen}. During that window the money is held by us, not by the guest or the host, so if a stay does not go as booked, either side can raise it with our team before anything is released.",
         ],
         [
             'q' => 'What does it cost to host?',
@@ -52,7 +52,7 @@
                 </h1>
                 <p class="mt-5 max-w-[52ch] text-base text-white/80 sm:text-lg">
                     List your home, room or homestay for free in minutes. Welcome guests who have paid before they
-                    arrive, and get paid automatically to your bank or UPI {{ $releaseDelayHours }} hours after check-in.
+                    arrive, and get paid automatically to your bank or UPI {{ $payoutWhen }}.
                 </p>
 
                 <div class="mt-8 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -170,7 +170,7 @@
             @foreach ([
                 ['List your property for free', 'Add photos, amenities, house rules and your nightly price. Listing costs nothing and takes a few minutes.'],
                 ['Welcome guests and manage stays', 'Accept booking requests, keep your calendar in sync and message guests, all from your host dashboard.'],
-                ['Get paid automatically', "Payouts go to your bank account or UPI ID {$releaseDelayHours} hours after check-in, powered by RazorpayX."],
+                ['Get paid automatically', "Payouts go to your bank account or UPI ID {$payoutWhen}, powered by RazorpayX."],
             ] as $i => [$title, $text])
                 <li class="card relative p-6 sm:p-7">
                     <span class="num grid h-10 w-10 place-items-center rounded-full bg-brand text-base font-extrabold text-brand-on">{{ $i + 1 }}</span>
@@ -189,7 +189,7 @@
         </div>
         <div class="mt-8 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
             @foreach ([
-                ['shield', 'UrbanBNB Protection', "On every booking, until {$releaseDelayHours} hours after check-in. The guest's payment is held by us until the stay has begun."],
+                ['shield', 'UrbanBNB Protection', "On every booking, until {$payoutWhen}. The guest's payment is held by us until then."],
                 ['bolt', 'Automated payouts', 'Released by RazorpayX to your bank account or UPI ID, with no invoices to chase.'],
                 ['chart', 'Payout tracking', 'See what is held, what is on its way and what has been paid, booking by booking, in your dashboard.'],
                 ['chat', 'Host support on WhatsApp & email', $support['hours'] !== '' ? "Talk to a real person: {$support['hours']}." : 'Talk to a real person whenever you need help.'],

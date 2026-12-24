@@ -61,6 +61,15 @@ class HostListingController extends Controller
         return back()->with('status', 'Changes saved.');
     }
 
+    /** Private arrival notes: editable on live places too, unlike the reviewed public details. */
+    public function updateGuidebook(Request $request, Listing $listing): RedirectResponse
+    {
+        $this->authorize('manage', $listing);
+        $listing->update($request->validate(['guidebook' => ['nullable', 'string', 'max:3000']]));
+
+        return back()->with('status', 'Guidebook saved.');
+    }
+
     public function uploadPhoto(Request $request, Listing $listing): RedirectResponse
     {
         $this->authorize('manage', $listing);

@@ -61,8 +61,8 @@ class MessageResource extends Resource
                 ->with(['sender', 'thread.listing', 'thread.booking']))
             ->columns([
                 TextColumn::make('created_at')->label('When')->since()->sortable(),
-                TextColumn::make('sender.name')->label('Sent by')->searchable()
-                    ->description(fn (Message $record) => $record->sender_id === $record->thread?->host_id
+                TextColumn::make('sender.name')->label('Sent by')->searchable()->placeholder('Arrival guide (host text)')
+                    ->description(fn (Message $record) => in_array($record->sender_id, [null, $record->thread?->host_id], true)
                         ? 'Host' : 'Guest'),
                 TextColumn::make('thread.listing.title')->label('Stay')->limit(26)
                     ->description(fn (Message $record) => $record->thread?->booking?->reference),

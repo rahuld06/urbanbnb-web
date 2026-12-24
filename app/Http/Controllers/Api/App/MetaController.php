@@ -106,6 +106,7 @@ class MetaController extends Controller
         $data = $request->validate([
             'from' => ['sometimes', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'date_format:Y-m-d', 'after:from'],
+            'unit_id' => ['sometimes', 'integer', 'min:1'],
         ]);
 
         $from = CarbonImmutable::parse($data['from'] ?? today()->toDateString());
@@ -114,19 +115,32 @@ class MetaController extends Controller
             $to = $from->addDays(400);
         }
 
+        $nights = ListingNight::query()
+            ->where('listing_id', $listing->id)
+            ->whereDate('night', '>=', $from->toDateString())
+            ->whereDate('night', '<=', $to->toDateString())
+            ->get(['night', 'unit_id'])
+            ->map(fn ($n) => ['night' => CarbonImmutable::parse($n->night)->toDateString(), 'unit_id' => (int) $n->unit_id]);
+
+        // A property with rooms is only unavailable on a night when the whole
+        // place is blocked, or (for one room) when that room is taken.
+        $roomIds = $listing->units()->active()->pluck('id')->map(fn ($id) => (int) $id);
+        if ($roomIds->isNotEmpty()) {
+            $unitId = isset($data['unit_id']) ? (int) $data['unit_id'] : null;
+            $nights = $nights->groupBy('night')->filter(function ($rows) use ($roomIds, $unitId) {
+                $units = $rows->pluck('unit_id');
+
+                return $units->contains(0)
+                    || ($unitId !== null ? $units->contains($unitId) : $roomIds->diff($units)->isEmpty());
+            })->map(fn ($rows, $night) => ['night' => $night]);
+        }
+
         return response()->json([
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'min_nights' => (int) ($listing->min_nights ?? 1),
             'max_nights' => $listing->max_nights ? (int) $listing->max_nights : null,
-            'unavailable' => ListingNight::query()
-                ->where('listing_id', $listing->id)
-                ->whereDate('night', '>=', $from->toDateString())
-                ->whereDate('night', '<=', $to->toDateString())
-                ->orderBy('night')
-                ->pluck('night')
-                ->map(fn ($n) => CarbonImmutable::parse($n)->toDateString())
-                ->values(),
+            'unavailable' => $nights->pluck('night')->unique()->sort()->values(),
         ]);
     }
 

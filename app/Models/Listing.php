@@ -28,7 +28,7 @@ class Listing extends Model
         'currency', 'nightly_price_minor', 'cleaning_fee_minor', 'security_deposit_minor',
         'check_in_time', 'check_out_time', 'min_nights', 'max_nights', 'custom_amenities', 'pets_allowed', 'booking_policy', 'instant_book',
         'arrival_days', 'departure_days', 'preparation_days',
-        'house_rules', 'smoking_allowed', 'parties_allowed', 'quiet_hours_start', 'quiet_hours_end',
+        'house_rules', 'guidebook', 'smoking_allowed', 'parties_allowed', 'quiet_hours_start', 'quiet_hours_end',
         'base_guests', 'extra_guest_fee_minor', 'cancellation_policy',
     ];
 

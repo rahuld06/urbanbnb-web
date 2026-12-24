@@ -47,7 +47,7 @@ class HostLandingController extends Controller
             'startUrl' => $user !== null ? route('host.dashboard') : route('login', ['redirect' => $dashboard]),
             'signUpUrl' => $user !== null ? null : route('register', ['redirect' => $dashboard]),
             'commissionPercent' => config('escrow.commission_rate_bps') / 100,
-            'releaseDelayHours' => (int) config('escrow.release_delay_hours'),
+            'payoutWhen' => \App\Support\PayoutTiming::afterShort(), // "24 hours after check-out"
             'support' => ['email' => Company::hostEmail()] + Company::support(),
             'referralCode' => ReferralLink::current($request),
             'whatsappLink' => Company::whatsappLink(),

@@ -265,6 +265,18 @@
         </div>
     </form>
 
+    {{-- Private, so it stays editable while the place is live --}}
+    @unless ($isNew)
+        <form method="POST" action="{{ route('host.listings.guidebook', $listing) }}" class="card mt-6 p-6">
+            @csrf @method('PUT')
+            <h2 class="text-lg font-bold text-ink">Guidebook</h2>
+            <p class="mt-1 text-sm text-muted">Never shown on your listing. We send it to the guest, with your house rules and address, once a booking is confirmed.</p>
+            <textarea name="guidebook" rows="6" maxlength="3000" class="field mt-4" aria-label="Guidebook"
+                      placeholder="Wi-Fi name and password, how to get in, parking, hot water, where the switches are">{{ old('guidebook', $listing->guidebook) }}</textarea>
+            <button class="btn btn-primary mt-4">Save guidebook</button>
+        </form>
+    @endunless
+
     @unless ($isNew)
         @include('host.partials.units', ['listing' => $listing])
         <p class="mt-4 text-sm"><a class="font-semibold text-brand-on underline" href="{{ route('host.pricing', $listing) }}">Set seasonal and weekend prices for this place</a></p>

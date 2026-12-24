@@ -18,6 +18,9 @@ interface PaymentGateway
     /** Create the order / intent. Must use MANUAL capture. */
     public function createCheckout(Booking $booking, PriceQuote $quote, string $escrowReference): CheckoutSession;
 
+    /** Rebuild the client payload for the order already opened for this booking. */
+    public function resumeCheckout(Booking $booking, EscrowTransaction $escrow): CheckoutSession;
+
     /**
      * Verify what the client reports after paying. Return null when the
      * provider only confirms via webhook.
