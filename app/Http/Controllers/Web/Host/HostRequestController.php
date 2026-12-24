@@ -63,7 +63,7 @@ class HostRequestController extends Controller
             return back()->with('error', $e->getMessage());
         }
 
-        return back()->with('status', 'Booking confirmed. Funds are held in escrow until 24h after check-in.');
+        return back()->with('status', 'Booking confirmed. Funds are held in escrow until '.\App\Support\PayoutTiming::afterShort().'.');
     }
 
     public function decline(Request $request, Booking $booking): RedirectResponse

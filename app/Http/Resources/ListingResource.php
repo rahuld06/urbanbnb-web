@@ -42,6 +42,8 @@ class ListingResource extends JsonResource
                 'quiet_hours_start' => $this->quiet_hours_start ? substr((string) $this->quiet_hours_start, 0, 5) : null,
                 'quiet_hours_end' => $this->quiet_hours_end ? substr((string) $this->quiet_hours_end, 0, 5) : null,
             ],
+            // Private (Wi-Fi, door code): guests get it in the booking chat once confirmed.
+            'guidebook' => $this->when($isOwner, $this->guidebook),
             'cancellation_policy' => [
                 'key' => $this->cancellation_policy,
                 'summary' => config("cancellation.policies.{$this->cancellation_policy}.summary"),

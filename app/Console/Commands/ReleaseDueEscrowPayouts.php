@@ -30,7 +30,7 @@ final class ReleaseDueEscrowPayouts extends Command
         {--dry-run : List what would be released without dispatching}
         {--limit=500 : Maximum payouts to dispatch in one run}';
 
-    protected $description = 'Evaluate arrivals and release escrow to hosts 24h after check-in';
+    protected $description = 'Evaluate arrivals and release escrow to hosts once their hold period ends';
 
     public function handle(EscrowService $escrow): int
     {

@@ -68,11 +68,13 @@ Route::middleware(['panel:admin', \Filament\Http\Middleware\Authenticate::class]
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/stays/{listing}', [ListingController::class, 'show'])->name('stays.show');
 Route::get('/help', [SupportController::class, 'show'])->name('support');
+Route::view('/grievance-officer', 'grievance')->name('grievance');
 
 // Public page for people thinking about hosting. The host app opens /host?source=app,
 // so the controller sends that (and signed-in hosts) straight on to the dashboard.
 Route::get('/host', [HostLandingController::class, 'show'])->name('host.landing');
 Route::get('/robots.txt', RobotsController::class);
+Route::get('/sitemap.xml', \App\Http\Controllers\Web\SitemapController::class)->name('sitemap');
 
 // Android apps (guest + host): manifests and the asset links that remove the address bar.
 Route::get('/app/{app}.webmanifest', [\App\Http\Controllers\Web\AppManifestController::class, 'manifest'])
@@ -259,6 +261,7 @@ Route::middleware(['auth', 'active'])->group(function () {
             Route::post('/listings', [HostListingController::class, 'store'])->name('listings.store');
             Route::get('/listings/{listing}/edit', [HostListingController::class, 'edit'])->name('listings.edit');
             Route::put('/listings/{listing}', [HostListingController::class, 'update'])->name('listings.update');
+            Route::put('/listings/{listing}/guidebook', [HostListingController::class, 'updateGuidebook'])->name('listings.guidebook');
             Route::post('/listings/{listing}/photos', [HostListingController::class, 'uploadPhoto'])->name('listings.photos');
             Route::delete('/listings/{listing}/photos/{photo}', [HostListingController::class, 'destroyPhoto'])->name('listings.photos.destroy');
             Route::post('/listings/{listing}/submit', [HostListingController::class, 'submit'])->name('listings.submit');

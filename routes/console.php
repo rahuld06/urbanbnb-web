@@ -38,14 +38,18 @@ Schedule::command('calendar:sync')
     ->withoutOverlapping()
     ->runInBackground();
 
-// Hourly, because the site promises payout 24 hours after check-in and a daily
+// Hourly, because payouts are promised hours after check-out (see PayoutTiming) and a daily
 // sweep could make that 48. The command is idempotent.
-Schedule::command('escrow:release-due')
+$release = Schedule::command('escrow:release-due')
     ->hourly()
     ->timezone('UTC')
     ->withoutOverlapping(30)
-    ->onOneServer()
-    ->emailOutputOnFailure(env('ESCROW_ALERT_EMAIL'));
+    ->onOneServer();
+
+// config(), not env(): env() returns null once `config:cache` has run.
+if ($alertEmail = config('escrow.admin_alert_email')) {
+    $release->emailOutputOnFailure($alertEmail);
+}
 
 // Missed-webhook safety net for bank payouts (UTR / failures / reversals).
 Schedule::command('escrow:reconcile-payouts')

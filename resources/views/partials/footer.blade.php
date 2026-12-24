@@ -45,6 +45,7 @@
             @foreach ($groups['legal'] ?? [] as $page)
                 <a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a>
             @endforeach
+            <a href="{{ route('grievance') }}" class="transition-colors hover:text-white">Grievance officer</a>
             <p class="num ml-auto">UrbanBNB Protection on every booking, until {{ \App\Support\PayoutTiming::afterShort() }}.</p>
         </div>
     </div>

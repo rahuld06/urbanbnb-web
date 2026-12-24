@@ -29,7 +29,17 @@
     {{-- The conversation --}}
     <div class="mt-5 space-y-3">
         @foreach ($thread->messages as $message)
-            @if ($message->is_system)
+            @if ($message->is_system && str_contains($message->body, "\n"))
+                <div class="card p-4 text-sm leading-relaxed text-ink">
+                    @foreach (explode("\n", $message->body) as $line)
+                        @if (Str::startsWith($line, [url('/').'/', 'https://www.google.com/maps/']))
+                            <a href="{{ $line }}" target="_blank" rel="noopener" class="block break-all underline">{{ $line }}</a>
+                        @else
+                            <p class="min-h-[0.75rem] break-words">{{ $line }}</p>
+                        @endif
+                    @endforeach
+                </div>
+            @elseif ($message->is_system)
                 <p class="mx-auto max-w-[36ch] rounded-full bg-shell px-4 py-2 text-center text-xs text-muted">
                     {{ $message->body }}
                 </p>

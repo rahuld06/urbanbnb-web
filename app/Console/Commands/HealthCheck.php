@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -26,6 +27,10 @@ class HealthCheck extends Command
     protected $signature = 'health:check {--alert : Log failures at critical level}';
 
     protected $description = 'Check the queue, backups, storage, and stuck payments';
+
+    private const HEARTBEAT_KEY = 'health:queue-heartbeat';
+
+    private const HEARTBEAT_SENT_KEY = 'health:queue-heartbeat-sent';
 
     public function handle(): int
     {
@@ -49,20 +54,26 @@ class HealthCheck extends Command
             $problems[] = 'Cache failing: '.$e->getMessage();
         }
 
-        // A queue that stopped means no emails and no payouts, silently
+        // A queue that stopped means no emails and no payouts, silently. Each
+        // run queues a heartbeat job; if the one from the last run (an hour
+        // ago) has not been processed, no worker is running. Works with any
+        // queue driver (redis in production, database, sqs).
         try {
-            $pending = DB::table('jobs')->count();
-            $oldest = DB::table('jobs')->min('created_at');
-            $stuck = $oldest && (time() - (int) $oldest) > 900;
+            $now = now()->getTimestamp();
+            $beat = Cache::get(self::HEARTBEAT_KEY);
+            $sentAt = Cache::get(self::HEARTBEAT_SENT_KEY);
+            $waiting = Queue::size();
+            $this->line("queue         {$waiting} waiting, last heartbeat ".($beat ? date('Y-m-d H:i', (int) $beat) : 'never'));
 
-            $this->line("queue         {$pending} waiting".($stuck ? ' — OLDEST OVER 15 MINUTES' : ''));
-
-            if ($stuck) {
-                $problems[] = 'Queue is backed up: the oldest job has waited over 15 minutes. '
-                    .'The worker is probably not running.';
+            if ($sentAt && (! $beat || $beat < $sentAt) && $now - (int) $sentAt > 900) {
+                $problems[] = 'Queue worker is not running: a job queued '
+                    .round(($now - (int) $sentAt) / 60).' minutes ago has not been processed.';
             }
+
+            Cache::forever(self::HEARTBEAT_SENT_KEY, $now);
+            dispatch(static fn () => \Illuminate\Support\Facades\Cache::forever('health:queue-heartbeat', now()->getTimestamp()));
         } catch (\Throwable $e) {
-            $this->line('queue         not using the database driver, skipped');
+            $problems[] = 'Queue check failed: '.$e->getMessage();
         }
 
         $failed = DB::table('failed_jobs')->where('failed_at', '>=', now()->subDay())->count();
@@ -131,6 +142,16 @@ class HealthCheck extends Command
 
         if ($this->option('alert')) {
             Log::critical('Health check failed', ['problems' => $problems]);
+
+            // A log line alone reaches nobody unless log alerting is set up.
+            if ($to = config('escrow.admin_alert_email')) {
+                try {
+                    Mail::raw("UrbanBNB health check found problems:\n\n• ".implode("\n• ", $problems),
+                        fn ($m) => $m->to($to)->subject('UrbanBNB health check failed'));
+                } catch (\Throwable $e) {
+                    Log::critical('Health check alert email failed', ['error' => $e->getMessage()]);
+                }
+            }
         }
 
         return self::FAILURE;

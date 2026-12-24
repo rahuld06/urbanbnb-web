@@ -42,8 +42,8 @@ class PageSeeder extends Seeder
 <ol>
 <li><strong>You pay when you book.</strong> The money leaves your account, but the host does not receive it. We hold the full amount.</li>
 <li><strong>The host confirms within 24 hours.</strong> If they decline, or simply do not answer, you are refunded in full and nothing is charged.</li>
-<li><strong>You arrive and check in.</strong> The host enters the code from your Trips page, which starts a 24-hour window.</li>
-<li><strong>If everything is as described, the host is paid.</strong> Twenty-four hours after check-in, the money moves to their verified bank account, minus our fee.</li>
+<li><strong>You arrive and check in.</strong> The host enters the code from your Trips page, which confirms you arrived.</li>
+<li><strong>If everything is as described, the host is paid.</strong> Twenty-four hours after check-out, the money moves to their verified bank account, minus our fee.</li>
 </ol>
 
 <h2>If something is wrong</h2>
@@ -311,6 +311,64 @@ HTML,
 
 <h2>Governing law</h2>
 <p>These terms are governed by Indian law.</p>
+HTML,
+            ],
+            // Linked in the arrival message for stays in Shillong once published (see ArrivalGuide).
+            [
+                'slug' => 'city-guide-shillong',
+                'title' => 'Shillong city guide',
+                'excerpt' => 'Getting here, getting around, and what to see and eat.',
+                'footer_group' => 'none',
+                'position' => 50,
+                // A draft: only admins see it until someone who knows the city has checked it.
+                'is_published' => false,
+                'body' => <<<'HTML'
+<h2>Getting here</h2>
+<ul>
+<li><strong>From Guwahati:</strong> most visitors fly or take the train to Guwahati and come up by road. Allow three to four hours from the airport, more if there is traffic at Jorabat or heavy rain.</li>
+<li><strong>Taxis:</strong> you can take a whole car or a seat in a shared one. Shared cars leave when they are full, so mornings are quickest. Agree the fare before you set off.</li>
+<li><strong>Shillong airport (Umroi):</strong> it has fewer flights. Arrange your car into town before you land.</li>
+</ul>
+
+<h2>Getting around</h2>
+<ul>
+<li>Shared local taxis run set routes through the city. Say where you are going before you get in.</li>
+<li>For a day trip, book a car for the whole day. Your host can often suggest a driver: ask in your booking chat.</li>
+<li>Traffic is slow at school and office times, so leave early.</li>
+</ul>
+
+<h2>In the city</h2>
+<ul>
+<li><strong>Ward's Lake:</strong> a garden and lake in the centre, good for a slow walk.</li>
+<li><strong>Don Bosco Museum:</strong> the cultures of the North East over several floors, with a skywalk on the roof. Usually closed on Sundays.</li>
+<li><strong>Police Bazar:</strong> the main shopping area, busiest in the evening.</li>
+<li><strong>Iewduh (Bara Bazar):</strong> the large traditional market. Go in the daytime, and ask before taking photos of people.</li>
+</ul>
+
+<h2>Day trips</h2>
+<ul>
+<li><strong>Umiam Lake (Barapani):</strong> about 15 km north, on the road from Guwahati.</li>
+<li><strong>Elephant Falls:</strong> about 12 km away, reached by steps that get slippery when wet.</li>
+<li><strong>Mawphlang Sacred Grove:</strong> about 25 km away. Go with a local guide, and take nothing out of the forest, not even a leaf.</li>
+<li><strong>Sohra (Cherrapunji):</strong> waterfalls, caves and living root bridges. Give it a full day, or stay a night.</li>
+</ul>
+<p>Opening days, tickets and access change, so check before you travel, especially for Shillong Peak.</p>
+
+<h2>What to eat</h2>
+<ul>
+<li><strong>Jadoh:</strong> rice cooked with meat, usually pork.</li>
+<li><strong>Dohneiiong:</strong> pork in black sesame.</li>
+<li><strong>Tungrymbai:</strong> fermented soya bean, strong and worth trying.</li>
+</ul>
+<p>Many local dishes contain pork, so ask if you do not eat it.</p>
+
+<h2>Good to know</h2>
+<ul>
+<li><strong>Weather:</strong> evenings are cool all year and winter nights are cold. The heaviest rain is from June to September. Bring a layer, a rain jacket and shoes with grip.</li>
+<li><strong>Sundays:</strong> many shops and restaurants close, so plan meals ahead.</li>
+<li><strong>Cash:</strong> carry some for shared taxis, markets and day trips.</li>
+<li><strong>Emergencies:</strong> call 112 for police, fire or ambulance.</li>
+</ul>
 HTML,
             ],
         ];

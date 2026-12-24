@@ -37,6 +37,8 @@ class EarningsController extends Controller
                 'eligible_at' => $next->release_eligible_at->toIso8601String(),
             ] : null,
             'trust_score' => (float) $profile->trust_score,
+            // Same words the web and emails use, following the admin release setting.
+            'payout_timing' => \App\Support\PayoutTiming::afterShort(),
         ]);
     }
 

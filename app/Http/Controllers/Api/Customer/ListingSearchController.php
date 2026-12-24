@@ -9,6 +9,7 @@ use App\Enums\ListingStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ListingResource;
 use App\Models\Listing;
+use App\Models\ListingNight;
 use App\Services\Escrow\PricingService;
 use App\Services\Search\ListingSearch;
 use Carbon\CarbonImmutable;
@@ -169,7 +170,7 @@ class ListingSearchController extends Controller
     {
         abort_unless($listing->status === ListingStatus::Approved, 404);
 
-        return ListingResource::make($listing->load(['photos', 'host.hostProfile']));
+        return ListingResource::make($listing->load(['photos', 'host.hostProfile', 'units']));
     }
 
     public function quote(Request $request, Listing $listing, PricingService $pricing): JsonResponse
@@ -187,8 +188,18 @@ class ListingSearchController extends Controller
         $available = Listing::query()->whereKey($listing->id)
             ->availableBetween($data['check_in'], $data['check_out'])->exists();
 
+        // For a room, the property being free is not enough; this room has to be.
+        if ($available && $unit !== null) {
+            $available = ! ListingNight::query()
+                ->where('listing_id', $listing->id)
+                ->whereIn('unit_id', [0, $unit->id])
+                ->where('night', '>=', $data['check_in'])
+                ->where('night', '<', $data['check_out'])->exists();
+        }
+
         return response()->json([
             'available' => $available,
+            'unit_id' => $unit?->id,
             ...$pricing->quote($listing, CarbonImmutable::parse($data['check_in']), CarbonImmutable::parse($data['check_out']), (int) ($data['guests'] ?? 1), $unit)->toGuestArray(),
         ]);
     }

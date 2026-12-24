@@ -66,15 +66,30 @@ final class RazorpayGateway implements PaymentGateway
             ],
         ]);
 
+        return $this->session($booking, $order['id'], $quote->totalMinor, $quote->currency);
+    }
+
+    /** Reopen the order already created for this booking, so a failed or cancelled payment can be retried. */
+    public function resumeCheckout(Booking $booking, EscrowTransaction $escrow): CheckoutSession
+    {
+        $booking->loadMissing('customer');
+
+        return $this->session($booking, $escrow->gateway_order_id, (int) $escrow->gross_amount_minor, $escrow->currency);
+    }
+
+    private function session(Booking $booking, string $orderId, int $amountMinor, string $currency): CheckoutSession
+    {
+        $cfg = config('payments.razorpay');
+
         return new CheckoutSession(
             provider: $this->name(),
-            orderId: $order['id'],
+            orderId: $orderId,
             clientPayload: [
                 // Everything Razorpay Checkout needs (mobile SDK and checkout.js share the shape).
                 'key_id' => $cfg['key_id'],
-                'order_id' => $order['id'],
-                'amount' => $quote->totalMinor,
-                'currency' => $quote->currency,
+                'order_id' => $orderId,
+                'amount' => $amountMinor,
+                'currency' => $currency,
                 'name' => $cfg['brand_name'],
                 'description' => 'UrbanBNB booking '.$booking->reference,
                 'prefill' => array_filter([

@@ -8,6 +8,8 @@ use App\Models\Booking;
 use App\Notifications\Concerns\BuildsUrbanMail;
 use App\Notifications\Concerns\UsesChannels;
 use App\Services\Notify\Alert;
+use App\Support\ArrivalGuide;
+use App\Support\Company;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -28,11 +30,18 @@ final class BookingConfirmed extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $listing = $this->booking->listing;
+        $support = Company::support();
+        $cityGuide = ArrivalGuide::cityGuide($listing);
 
         return $this->mail('Confirmed: '.$listing->title)
             ->greeting('Your stay is confirmed')
             ->line($listing->title.' in '.$listing->city.' is booked for '.$this->dates($this->booking).'.')
-            ->line('**Address:** '.$listing->fullAddress())
+            ->line('**Address:** '.$listing->fullAddress().' ([directions]('.$listing->directionsUrl(true).'))')
+            ->line('**Contact:** '.$support['phone'].' ('.$support['hours'].')')
+            // Text the host wrote stays in the chat, so it cannot put links in our email.
+            ->line('**House rules:** '.implode('. ', ArrivalGuide::rules($listing)).'. '
+                .'Your host\'s own rules and guidebook are in [your messages]('.route('messages').').')
+            ->when($cityGuide, fn ($mail) => $mail->line('**City guide:** ['.$cityGuide->title.']('.route('page', $cityGuide).')'))
             ->line('**Total paid:** '.$this->inr($this->booking->total_price_minor))
             ->line('We are holding that money. The host is paid '.\App\Support\PayoutTiming::after().', '
                 .'so if anything is wrong during your stay, tell us within that window.')

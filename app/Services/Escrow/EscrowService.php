@@ -107,6 +107,17 @@ final class EscrowService
         return ['escrow' => $escrow, 'checkout' => $session->toArray()];
     }
 
+    /** @return array<string, mixed> the client payload for the order this escrow already has */
+    public function resumeCheckout(EscrowTransaction $escrow): array
+    {
+        if ($escrow->status !== EscrowStatus::AwaitingPayment) {
+            throw new EscrowException('This booking is no longer waiting for payment.', 'PAYMENT_NOT_PENDING', 409);
+        }
+
+        return $this->payments->gateway($escrow->gateway)
+            ->resumeCheckout($escrow->booking, $escrow)->toArray();
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
     // 2. Authorised (client verification or webhook, whichever arrives first)
     // ─────────────────────────────────────────────────────────────────────────
@@ -206,6 +217,19 @@ final class EscrowService
                 'Booking confirmed for '.$booking->check_in_date->format('j M').' to '
                     .$booking->check_out_date->format('j M Y').'. You can talk here about arrival times and directions.',
             );
+
+            // House rules, guidebook, address, contact and city guide. The money is
+            // already captured, so a problem here must not undo the booking.
+            try {
+                $listing = $booking->listing;
+                $guide = $messaging->system($messaging->threadFor($booking), \App\Support\ArrivalGuide::message($listing));
+                // The host's own words get the same off-platform check as anything they type in the chat.
+                $guide->update(['flags' => app(\App\Services\Messaging\OffPlatformDetector::class)
+                    ->inspect($listing->house_rules."\n".$listing->guidebook) ?: null]);
+                $messaging->threadFor($booking)->increment('guest_unread');
+            } catch (Throwable $ex) {
+                report($ex);
+            }
 
             // Route: create the on-hold transfer now. Failure here is logged, not fatal;
             // the payout sweep retries it before release.

@@ -56,6 +56,17 @@ class BookingController extends Controller
         ], 201);
     }
 
+    /** Reopens checkout for an unpaid booking (same order, same held dates). */
+    public function resumePayment(Request $request, Booking $booking): JsonResponse
+    {
+        $this->authorize('viewAsCustomer', $booking);
+
+        return response()->json([
+            'booking' => BookingResource::make($booking),
+            'payment' => $this->bookings->resumeCheckout($booking),
+        ]);
+    }
+
     public function cancel(Request $request, Booking $booking): BookingResource
     {
         $this->authorize('viewAsCustomer', $booking);

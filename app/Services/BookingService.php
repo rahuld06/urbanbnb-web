@@ -166,6 +166,24 @@ final class BookingService
     }
 
     /**
+     * Let the guest pay again for a booking whose first attempt failed or was
+     * cancelled. Reuses the same order and the dates it already holds, so a
+     * retry never collides with its own hold.
+     *
+     * @return array<string, mixed>
+     */
+    public function resumeCheckout(Booking $booking): array
+    {
+        // bookings:expire-stale releases unpaid bookings at 30 minutes; stop a
+        // few minutes earlier so nobody pays for a hold that is about to go.
+        if ($booking->status !== BookingStatus::PendingPayment || $booking->created_at->lte(now()->subMinutes(25))) {
+            throw new EscrowException('This booking can no longer be paid for. Please book again.', 'PAYMENT_NOT_PENDING', 409);
+        }
+
+        return $this->escrow->resumeCheckout($booking->escrowTransaction()->firstOrFail());
+    }
+
+    /**
      * Single entry point for "the guest has paid", used by the client
      * verification endpoint and by gateway webhooks. Safe to call twice.
      */

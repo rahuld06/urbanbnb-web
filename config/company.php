@@ -21,6 +21,18 @@ return [
         'hours' => env('SUPPORT_HOURS', '9am to 9pm IST, every day'),
     ],
 
+    /*
+    | Grievance Officer, shown at /grievance-officer. The Consumer Protection
+    | (E-Commerce) Rules, 2020 and the IT Rules, 2021 require a named officer
+    | with contact details. Must be a real person, resident in India.
+    */
+    'grievance' => [
+        'name' => env('GRIEVANCE_OFFICER_NAME'),
+        'designation' => env('GRIEVANCE_OFFICER_DESIGNATION', 'Grievance Officer'),
+        'email' => env('GRIEVANCE_OFFICER_EMAIL'),
+        'phone' => env('GRIEVANCE_OFFICER_PHONE'),
+    ],
+
     'invoice' => [
         // Series prefix per document type.
         'booking_prefix' => env('INVOICE_BOOKING_PREFIX', 'INV'),

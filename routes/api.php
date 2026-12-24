@@ -114,6 +114,8 @@ Route::prefix('v1')->name('api.')->group(function () {
                 Route::get('bookings/{booking}', [CustomerBookingController::class, 'show'])->name('bookings.show');
                 Route::post('bookings', [CustomerBookingController::class, 'store'])
                     ->middleware('throttle:checkout')->name('bookings.store');
+                Route::post('bookings/{booking}/payment', [CustomerBookingController::class, 'resumePayment'])
+                    ->middleware('throttle:checkout')->name('bookings.payment.resume');
                 Route::post('bookings/{booking}/payment/verify', [PaymentController::class, 'verify'])
                     ->middleware('throttle:checkout')->name('bookings.payment.verify');
                 Route::post('bookings/{booking}/cancel', [CustomerBookingController::class, 'cancel'])->name('bookings.cancel');

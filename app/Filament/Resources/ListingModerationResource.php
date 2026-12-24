@@ -338,6 +338,8 @@ class ListingModerationResource extends Resource
                     TimePicker::make('quiet_hours_start')->label('Quiet hours from')->seconds(false),
                     TimePicker::make('quiet_hours_end')->label('Quiet hours until')->seconds(false),
                     FormTextarea::make('house_rules')->label('Other rules')->rows(4)->maxLength(2000)->columnSpanFull(),
+                    FormTextarea::make('guidebook')->label('Guidebook (private)')->rows(5)->maxLength(3000)->columnSpanFull()
+                        ->helperText('Wi-Fi, door code, parking. Sent to the guest only after the booking is confirmed.'),
                 ]),
         ]);
     }
@@ -411,6 +413,7 @@ class ListingModerationResource extends Resource
                         : '—')
                     ->placeholder('—'),
                 TextEntry::make('house_rules')->label('Other rules')->placeholder('None written')->columnSpanFull(),
+                TextEntry::make('guidebook')->label('Guidebook (sent after confirmation)')->placeholder('None written')->columnSpanFull(),
             ]),
 
             Section::make('Rooms booked separately')

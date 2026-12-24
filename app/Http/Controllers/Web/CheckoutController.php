@@ -62,7 +62,7 @@ class CheckoutController extends Controller
         } catch (Throwable $e) {
             report($e);
 
-            return back()->with('error', 'Could not start checkout. Check the payment gateway keys in .env.');
+            return back()->with('error', 'We could not start the payment just now. Please try again in a minute.');
         }
 
         // The checkout payload is short-lived; keep it out of the database.
@@ -81,7 +81,11 @@ class CheckoutController extends Controller
 
         $checkout = session("checkout.{$booking->reference}");
         if (! $checkout) {
-            return redirect()->route('trips')->with('error', 'Checkout expired. Please book again.');
+            try {
+                $checkout = $this->bookings->resumeCheckout($booking);
+            } catch (EscrowException $e) {
+                return redirect()->route('trips')->with('error', $e->getMessage());
+            }
         }
 
         return view('checkout.pay', [
