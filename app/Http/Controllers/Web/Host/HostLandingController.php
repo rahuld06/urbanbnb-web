@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Web\Host;
 
 use App\Http\Controllers\Controller;
+use App\Services\Referrals\ReferralLink;
 use App\Support\Company;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -24,6 +25,7 @@ class HostLandingController extends Controller
     public function show(Request $request): View|RedirectResponse
     {
         $user = $request->user();
+        ReferralLink::remember($request);   // /host?ref=CODE, kept until they finish signing up
 
         if ($request->query('source') === 'app') {
             return redirect()->route('host.dashboard', ['source' => 'app']);
@@ -31,6 +33,10 @@ class HostLandingController extends Controller
 
         if ($user !== null && $user->isHost()) {
             return redirect()->route('host.dashboard');
+        }
+
+        if ($user !== null && $user->isPartner()) {
+            return redirect()->route('partner.dashboard');
         }
 
         $dashboard = route('host.dashboard', absolute: false);
@@ -42,7 +48,8 @@ class HostLandingController extends Controller
             'signUpUrl' => $user !== null ? null : route('register', ['redirect' => $dashboard]),
             'commissionPercent' => config('escrow.commission_rate_bps') / 100,
             'payoutWhen' => \App\Support\PayoutTiming::afterShort(), // "24 hours after check-out"
-            'support' => Company::support(),
+            'support' => ['email' => Company::hostEmail()] + Company::support(),
+            'referralCode' => ReferralLink::current($request),
             'whatsappLink' => Company::whatsappLink(),
         ]);
     }

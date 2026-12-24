@@ -54,7 +54,8 @@ final class Settings
         // How customers reach us
         'support_phone' => ['company.support.phone', 'string'],
         'support_whatsapp' => ['company.support.whatsapp', 'string'],
-        'support_email' => ['company.support.email', 'string'],
+        'guest_support_email' => ['urbanbnb.support.guest_email', 'string'],
+        'host_support_email' => ['urbanbnb.support.host_email', 'string'],
         'support_hours' => ['company.support.hours', 'string'],
 
         // Printed on invoices

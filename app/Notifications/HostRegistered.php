@@ -25,7 +25,7 @@ final class HostRegistered extends Notification implements ShouldQueue
         $user = $this->profile->user;
 
         if ($this->audience === 'host') {
-            return $this->mail('Your host registration is under review')
+            return $this->hostMail('Your host registration is under review')
                 ->greeting('Welcome, '.$user->name)
                 ->line('We have your host application and our team is checking it. You will hear from us by email.')
                 ->line('You can send any missing documents while you wait.')

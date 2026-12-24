@@ -54,7 +54,11 @@ class FirebaseLoginController extends Controller
 
         // Same rule as the password form: the page they were heading to
         // (e.g. /host/dashboard) wins, otherwise hosts go to their desk.
-        $fallback = $user->isHost() ? route('host.dashboard') : route('home');
+        $fallback = match (true) {
+            $user->isHost() => route('host.dashboard'),
+            $user->isPartner() => route('partner.dashboard'),
+            default => route('home'),
+        };
 
         return response()->json([
             'redirect' => $request->session()->pull('url.intended', $fallback),

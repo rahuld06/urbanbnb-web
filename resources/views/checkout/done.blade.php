@@ -136,6 +136,7 @@
         @include('partials.contact-buttons', [
             'reference' => $booking->reference, 'topic' => 'my booking', 'compact' => true,
         ])
+        @include('partials.support-email', ['audience' => 'guest'])
     </div>
 </div>
 @endif

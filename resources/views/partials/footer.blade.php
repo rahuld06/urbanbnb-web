@@ -18,7 +18,7 @@
                         <a href="{{ \App\Support\Company::whatsappLink() }}" target="_blank" rel="noopener"
                            class="transition-colors hover:text-white">WhatsApp {{ $support['phone'] }}</a>
                     </li>
-                    <li><a href="mailto:{{ $support['email'] }}" class="transition-colors hover:text-white">{{ $support['email'] }}</a></li>
+                    <li><a href="mailto:{{ \App\Support\Company::pageEmail() }}" class="transition-colors hover:text-white">{{ \App\Support\Company::pageEmail() }}</a></li>
                     @foreach ($groups['support'] ?? [] as $page)
                         <li><a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a></li>
                     @endforeach
@@ -31,6 +31,7 @@
                     <ul class="mt-4 space-y-3 text-sm">
                         @if ($key === 'hosting')
                             <li><a href="{{ route('host.landing') }}" class="transition-colors hover:text-white">Become a host</a></li>
+                            <li><a href="{{ route('partner.show') }}" class="transition-colors hover:text-white">Freelancer partners</a></li>
                         @endif
                         @foreach ($groups[$key] ?? [] as $page)
                             <li><a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a></li>

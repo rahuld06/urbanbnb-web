@@ -28,9 +28,9 @@ return Application::configure(basePath: dirname(__DIR__))
             'active' => EnsureUserIsActive::class,
         ]);
 
-        // Signed-out visitors to host pages get /login?redirect=/host/..., so
+        // Signed-out visitors to host and partner pages get /login?redirect=/host/..., so
         // whichever way they sign in they land back where they were going.
-        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('host/*')
+        $middleware->redirectGuestsTo(fn (Request $request) => $request->is('host/*', 'partner/*')
             ? route('login', ['redirect' => $request->getRequestUri()])
             : route('login'));
 

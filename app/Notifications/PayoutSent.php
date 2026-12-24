@@ -29,7 +29,7 @@ final class PayoutSent extends Notification implements ShouldQueue
     {
         $booking = $this->escrow->booking;
 
-        return $this->mail('Payout sent: '.$this->inr($this->escrow->payableToHostMinor()))
+        return $this->hostMail('Payout sent: '.$this->inr($this->escrow->payableToHostMinor()))
             ->greeting('Your payout is on its way')
             ->line('We have sent '.$this->inr($this->escrow->payableToHostMinor())
                 .' for '.$booking->listing->title.'.')

@@ -29,7 +29,7 @@ final class VerificationDocumentRejected extends Notification implements ShouldQ
     public function toMail(object $notifiable): MailMessage
     {
         $label = $this->document->type->label();
-        $mail = $this->mail('Please send your '.$label.' again')
+        $mail = $this->{$this->isGuestId() ? 'mail' : 'hostMail'}('Please send your '.$label.' again')
             ->greeting('One document needs replacing')
             ->line('We could not accept the '.$label.' you sent.')
             ->line('**Why:** '.$this->reason);

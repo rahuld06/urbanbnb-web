@@ -11,13 +11,12 @@ return [
     'pan' => env('COMPANY_PAN'),
     'cin' => env('COMPANY_CIN'),
 
-    // One number and one inbox for everyone. Guests and hosts never exchange
+    // One number for everyone; the inboxes are in config/urbanbnb.php. Guests and hosts never exchange
     // personal contact details through us.
     'support' => [
         'phone' => env('SUPPORT_PHONE', '+91 80 4718 2200'),
         // Digits only, with country code: used to build wa.me links.
         'whatsapp' => env('SUPPORT_WHATSAPP', '918047182200'),
-        'email' => env('SUPPORT_EMAIL', 'help@urbanbnb.in'),
         'hours' => env('SUPPORT_HOURS', '9am to 9pm IST, every day'),
     ],
 

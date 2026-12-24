@@ -24,7 +24,7 @@ final class HostBookingOutcome extends Notification implements ShouldQueue
     {
         $alert = $this->toAlert($notifiable);
 
-        return $this->mail($alert->title)
+        return $this->hostMail($alert->title)
             ->greeting($alert->title)
             ->line($alert->body)
             ->line('**Stay:** '.$this->booking->listing->title)

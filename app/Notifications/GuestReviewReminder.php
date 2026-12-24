@@ -27,7 +27,7 @@ final class GuestReviewReminder extends Notification implements ShouldQueue
 
     public function toMail(object $notifiable): MailMessage
     {
-        return $this->mail('Review your guest, '.$this->booking->customer->name)
+        return $this->hostMail('Review your guest, '.$this->booking->customer->name)
             ->greeting('How was your guest?')
             ->line($this->booking->customer->name.' stayed at '.$this->booking->listing->title.' ('.$this->dates($this->booking).').')
             ->line('A short review helps other hosts decide on future requests. It takes a minute.')

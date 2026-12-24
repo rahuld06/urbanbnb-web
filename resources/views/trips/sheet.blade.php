@@ -75,7 +75,7 @@
             <p class="value">{{ $booking->listing->host->hostProfile->display_name ?? $booking->listing->host->name }}</p>
             <p class="muted">
                 Reach them through UrbanBNB: {{ \App\Support\Company::support()['phone'] }}
-                · {{ \App\Support\Company::support()['email'] }}
+                · <a href="mailto:{{ \App\Support\Company::guestEmail() }}">{{ \App\Support\Company::guestEmail() }}</a>
             </p>
         </div>
     </div>

@@ -110,7 +110,7 @@
 
     <p class="muted" style="margin-top:28px;font-size:12px;border-top:1px solid #EEE;padding-top:16px">
         {{ config('company.invoice.place_of_supply_note') }}.
-        Questions? {{ $invoice->issuer['support_email'] }} or {{ $invoice->issuer['support_phone'] }}.
+        Questions? <a href="mailto:{{ $invoice->issuer['support_email'] }}">{{ $invoice->issuer['support_email'] }}</a> or {{ $invoice->issuer['support_phone'] }}.
         This document was generated electronically and is valid without a signature.
     </p>
 </div>

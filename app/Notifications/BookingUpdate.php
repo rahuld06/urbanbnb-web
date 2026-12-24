@@ -91,7 +91,7 @@ final class BookingUpdate extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         $b = $this->booking->loadMissing(['listing', 'customer', 'host', 'invoices', 'escrowTransaction']);
-        $mail = $this->mail($this->title().': '.$b->listing->title.' ('.$b->reference.')')
+        $mail = $this->{$this->audience === 'host' ? 'hostMail' : 'mail'}($this->title().': '.$b->listing->title.' ('.$b->reference.')')
             ->greeting($this->title())
             ->line($this->headline())
             ->line('**Booking:** '.$b->reference)

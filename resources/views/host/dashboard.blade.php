@@ -20,6 +20,7 @@
         <a href="{{ route('host.guest-reviews') }}" class="btn btn-outline">Review guests</a>
         <a href="{{ route('host.calendar.all') }}" class="btn btn-outline">Calendars</a>
         <a href="{{ route('host.calendar') }}" class="btn btn-outline">Calendar sync</a>
+        <a href="{{ route('host.referrals') }}" class="btn btn-outline">Refer a host</a>
         <a href="{{ route('host.verification') }}" class="btn btn-outline">Verification</a>
         <a href="{{ route('host.payout-account') }}" class="btn btn-primary">Payout account</a>
     </div>
@@ -106,4 +107,5 @@
         </tbody>
     </table>
 </div>
+@include('partials.support-email', ['audience' => 'host'])
 @endsection

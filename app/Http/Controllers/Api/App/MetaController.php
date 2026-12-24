@@ -12,6 +12,7 @@ use App\Models\Listing;
 use App\Models\ListingNight;
 use App\Models\Page;
 use App\Models\Review;
+use App\Support\Company;
 use App\Support\Settings;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -48,12 +49,28 @@ class MetaController extends Controller
             'support' => [
                 'phone' => config('company.support.phone'),
                 'whatsapp' => config('company.support.whatsapp'),
-                'email' => config('company.support.email'),
+                'email' => Company::guestEmail(),
                 'hours' => config('company.support.hours'),
             ],
             'pages' => Page::query()->published()->orderBy('title')->get(['slug', 'title'])
                 ->map(fn ($p) => ['slug' => $p->slug, 'title' => $p->title])->values(),
             'web_url' => rtrim((string) config('app.url'), '/'),
+        ]);
+    }
+
+    /** The support inboxes and referral rewards, so neither app has to ship its own copy. */
+    public function appConfig(): JsonResponse
+    {
+        $support = Company::support();
+
+        return response()->json([
+            'guest_support_email' => Company::guestEmail(),
+            'host_support_email' => Company::hostEmail(),
+            'support_phone' => $support['phone'],
+            'support_whatsapp' => $support['whatsapp'],
+            'support_hours' => $support['hours'],
+            'host_referral_reward_inr' => (float) config('urbanbnb.referrals.host.reward_inr'),
+            'partner_referral_reward_inr' => (float) config('urbanbnb.referrals.partner.reward_inr'),
         ]);
     }
 

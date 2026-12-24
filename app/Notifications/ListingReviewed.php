@@ -30,7 +30,7 @@ final class ListingReviewed extends Notification implements ShouldQueue
     public function toMail(object $notifiable): MailMessage
     {
         if ($this->approved) {
-            return $this->mail($this->listing->title.' is live')
+            return $this->hostMail($this->listing->title.' is live')
                 ->greeting('Your place is published')
                 ->line($this->listing->title.' is now visible to guests and can be booked.')
                 ->line('Keep your calendar honest and answer requests within 24 hours, '
@@ -38,7 +38,7 @@ final class ListingReviewed extends Notification implements ShouldQueue
                 ->action('View your listing', url('/stays/'.$this->listing->public_id));
         }
 
-        return $this->mail('Changes needed: '.$this->listing->title)
+        return $this->hostMail('Changes needed: '.$this->listing->title)
             ->greeting('We sent your listing back')
             ->line('Before '.$this->listing->title.' can go live, something needs changing.')
             ->line('**Our note:** '.($this->reason ?: 'Please review the listing and submit it again.'))

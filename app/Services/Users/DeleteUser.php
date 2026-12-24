@@ -8,9 +8,11 @@ use App\Enums\BookingStatus;
 use App\Enums\DisputeStatus;
 use App\Enums\EscrowStatus;
 use App\Enums\ListingStatus;
+use App\Enums\ReferralStatus;
 use App\Models\Booking;
 use App\Models\Dispute;
 use App\Models\EscrowTransaction;
+use App\Models\HostReferral;
 use App\Models\Invoice;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
@@ -52,6 +54,11 @@ final class DeleteUser
             return 'Money for one of their bookings has not been paid out or refunded yet.';
         }
 
+        if ($user->rewardEntries()->whereNull('paid_at')->exists()
+            || $user->hostReferrals()->where('status', ReferralStatus::Qualified)->exists()) {
+            return 'They have a referral reward that has not been approved or paid yet.';
+        }
+
         if (Dispute::query()->where('raised_by', $user->id)
             ->whereIn('status', [DisputeStatus::Open, DisputeStatus::UnderReview])->exists()) {
             return 'They have an open dispute. Resolve it first.';
@@ -66,6 +73,7 @@ final class DeleteUser
             || EscrowTransaction::query()->where('customer_id', $user->id)->orWhere('host_id', $user->id)->exists()
             || Invoice::query()->where('user_id', $user->id)->exists()
             || Dispute::query()->where('raised_by', $user->id)->exists()
+            || HostReferral::query()->where('referrer_id', $user->id)->orWhere('referred_host_id', $user->id)->exists()
             || $user->listings()->withTrashed()->exists();
     }
 
@@ -92,6 +100,7 @@ final class DeleteUser
             $user->deviceTokens()->delete();
             $user->socialAccounts()->delete();
             $user->wishlists()->delete();
+            $user->partnerProfile()->delete();
 
             $user->forceFill([
                 'name' => 'Deleted user',

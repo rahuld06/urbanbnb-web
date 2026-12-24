@@ -11,6 +11,7 @@
         <nav class="hidden items-center gap-1 md:flex" aria-label="Main">
             @php($links = array_merge(
                 [['label' => 'Stays', 'url' => route('home'), 'active' => request()->routeIs('home') || request()->routeIs('stays.*')]],
+                $user?->isPartner() ? [['label' => 'Partner dashboard', 'url' => route('partner.dashboard'), 'active' => request()->routeIs('partner.*')]] : [],
                 $user ? [
                     ['label' => 'Trips', 'url' => route('trips'), 'active' => request()->routeIs('trips')],
                     ['label' => 'Saved', 'url' => route('wishlist'), 'active' => request()->routeIs('wishlist')],
@@ -52,7 +53,7 @@
             @auth
                 @if ($user->isHost())
                     <a href="{{ route('host.dashboard') }}" class="btn btn-quiet hidden text-sm font-semibold sm:inline-flex">Switch to hosting</a>
-                @elseif (! $user->isAdmin())
+                @elseif (! $user->isAdmin() && ! $user->isPartner())
                     <a href="{{ route('host.landing') }}" class="btn btn-quiet hidden text-sm font-semibold sm:inline-flex">Become a host</a>
                 @endif
             @else
@@ -93,7 +94,8 @@
                             <a href="{{ route('host.listings') }}" class="block px-4 py-3 text-sm hover:bg-shell">Your places</a>
                             <a href="{{ route('host.verification') }}" class="block px-4 py-3 text-sm hover:bg-shell">Verification</a>
                             <a href="{{ route('host.payout-account') }}" class="block px-4 py-3 text-sm hover:bg-shell">Payout account</a>
-                        @else
+                            <a href="{{ route('host.referrals') }}" class="block px-4 py-3 text-sm hover:bg-shell">Refer a host</a>
+                        @elseif (! $user->isPartner())
                             <a href="{{ route('host.landing') }}" class="block px-4 py-3 text-sm hover:bg-shell">Become a host</a>
                         @endif
                         @if ($user->isAdmin())

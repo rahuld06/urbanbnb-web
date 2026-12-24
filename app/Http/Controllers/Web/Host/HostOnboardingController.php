@@ -8,6 +8,7 @@ use App\Enums\ListingStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\HostOnboardingRequest;
 use App\Services\Host\HostOnboarding;
+use App\Services\Referrals\ReferralLink;
 use App\Support\Settings;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
@@ -25,9 +26,14 @@ class HostOnboardingController extends Controller
         if ($request->user()->hostProfile) {
             return redirect()->route('host.pending');
         }
+        if ($request->user()->isPartner()) {
+            return redirect()->route('partner.dashboard');
+        }
+        ReferralLink::remember($request);
 
         return view('host.onboarding', [
             'user' => $request->user(),
+            'referralCode' => ReferralLink::current($request),
             'relationships' => HostOnboardingRequest::RELATIONSHIPS,
             'propertyTypes' => collect(HostOnboardingRequest::PROPERTY_TYPES)->map(fn ($t) => $t[0])->all(),
             'states' => HostOnboardingRequest::STATES,
@@ -53,6 +59,7 @@ class HostOnboardingController extends Controller
             $request->file('ownership_document'),
             $request->ip(),
         );
+        ReferralLink::forget($request);
 
         // Same rule as "Send for review" on the listings page: photos and a
         // verified payout account first. Otherwise it waits as a draft.
