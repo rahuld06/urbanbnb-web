@@ -20,12 +20,13 @@
     }
 @endphp
 
-<div class="overflow-hidden rounded-xl border border-line">
+<div class="skeleton overflow-hidden rounded-xl border border-line">
     <iframe
         src="{{ $src }}"
         title="Map of {{ $exact ? $listing->title : $listing->locality.', '.$listing->city }}"
         class="h-[320px] w-full border-0 sm:h-[380px]"
         loading="lazy"
+        onload="this.parentElement.classList.remove('skeleton')"
         referrerpolicy="no-referrer-when-downgrade"
         allowfullscreen></iframe>
 </div>
