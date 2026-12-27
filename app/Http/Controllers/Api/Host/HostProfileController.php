@@ -35,8 +35,8 @@ class HostProfileController extends Controller
         }
 
         $data = $request->validate([
-            'display_name' => ['required', 'string', 'max:120'],
-            'bio' => ['nullable', 'string', 'max:2000'],
+            'display_name' => ['required', 'string', 'max:120', new \App\Rules\NoContactDetails],
+            'bio' => ['nullable', 'string', 'max:2000', new \App\Rules\NoContactDetails],
             'gstin' => ['nullable', 'string', 'regex:/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', 'unique:host_profiles,gstin'],
             'phone' => [$user->phone ? 'nullable' : 'required', 'regex:/^\+91[6-9]\d{9}$/', Rule::unique('users', 'phone')->ignore($user->id)],
             'referral_code' => ['nullable', 'string', 'max:20'],
@@ -99,8 +99,8 @@ class HostProfileController extends Controller
     public function update(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'display_name' => ['sometimes', 'string', 'max:120'],
-            'bio' => ['sometimes', 'nullable', 'string', 'max:2000'],
+            'display_name' => ['sometimes', 'string', 'max:120', new \App\Rules\NoContactDetails],
+            'bio' => ['sometimes', 'nullable', 'string', 'max:2000', new \App\Rules\NoContactDetails],
         ]);
         $request->user()->hostProfile()->firstOrFail()->update($data);
 

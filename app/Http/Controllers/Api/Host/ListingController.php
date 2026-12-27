@@ -70,7 +70,7 @@ class ListingController extends Controller
         $this->authorize('manage', $listing);
         $data = $request->validate([
             'photo' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240', 'dimensions:min_width=1024'],
-            'caption' => ['nullable', 'string', 'max:160'],
+            'caption' => ['nullable', 'string', 'max:160', new \App\Rules\NoContactDetails],
         ]);
 
         $photo = $listing->photos()->create([

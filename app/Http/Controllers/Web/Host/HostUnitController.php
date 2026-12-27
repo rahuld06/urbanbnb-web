@@ -56,8 +56,8 @@ class HostUnitController extends Controller
     private function data(Request $request): array
     {
         $d = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'description' => ['nullable', 'string', 'max:500'],
+            'name' => ['required', 'string', 'max:120', new \App\Rules\NoContactDetails],
+            'description' => ['nullable', 'string', 'max:500', new \App\Rules\NoContactDetails],
             'max_guests' => ['required', 'integer', 'min:1', 'max:20'],
             'bedrooms' => ['required', 'integer', 'min:0', 'max:10'],
             'beds' => ['required', 'integer', 'min:1', 'max:20'],

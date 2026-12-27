@@ -44,7 +44,12 @@
                     {{ $message->body }}
                 </p>
             @else
-                @php $mine = $message->sender_id === auth()->id(); $mediaUrl = \App\Services\Messaging\MessageMedia::url($message); @endphp
+                @php 
+                    $mine = $message->sender_id === auth()->id();
+                    $hidden = $thread->hidesMediaFrom(auth()->user(), $message);
+                    $mediaUrl = $hidden ? null : \App\Services\Messaging\MessageMedia::url($message);
+                    $body = $thread->bodyFor(auth()->user(), $message);
+                @endphp
                 <div class="flex {{ $mine ? 'justify-end' : 'justify-start' }}">
                     <div class="max-w-[80%]">
                         @if ($mediaUrl && $message->attachment_kind === 'photo')
@@ -56,7 +61,7 @@
                             <video src="{{ $mediaUrl }}" controls playsinline preload="metadata"
                                    class="max-h-80 w-full rounded-2xl border border-line bg-black"></video>
                         @endif
-                        @if ($caption = \App\Services\Messaging\MessageMedia::caption($message))
+                        @if (! $hidden && ($caption = \App\Services\Messaging\MessageMedia::caption($message)))
                             <p class="mt-1 px-1 text-[11px] text-muted {{ $mine ? 'text-right' : '' }}">
                                 @if ($message->latitude !== null)
                                     <a class="underline" target="_blank" rel="noopener"
@@ -66,10 +71,10 @@
                                 @endif
                             </p>
                         @endif
-                        @if (trim((string) $message->body) !== '')
+                        @if (trim($body) !== '')
                         <div class="rounded-2xl px-4 py-3 text-[15px] leading-relaxed {{ $mediaUrl ? 'mt-2' : '' }}
                                     {{ $mine ? 'bg-brand text-brand-on' : 'bg-white shadow-pill' }}">
-                            {{ $message->body }}
+                            {{ $body }}
                         </div>
                         @endif
                         <p class="num mt-1 px-1 text-[11px] text-muted {{ $mine ? 'text-right' : '' }}">

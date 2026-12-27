@@ -15,8 +15,8 @@ class StoreListingRequest extends FormRequest
         $required = $this->isMethod('post') ? 'required' : 'sometimes';
 
         return [
-            'title' => [$required, 'string', 'max:160'],
-            'description' => [$required, 'string', 'max:5000'],
+            'title' => [$required, 'string', 'max:160', new \App\Rules\NoContactDetails],
+            'description' => [$required, 'string', 'max:5000', new \App\Rules\NoContactDetails],
             'category' => [$required, Rule::enum(ListingCategory::class)],
             'address_line1' => [$required, 'string', 'max:255'],
             'address_line2' => ['nullable', 'string', 'max:255'],
@@ -45,7 +45,7 @@ class StoreListingRequest extends FormRequest
             'max_nights' => ['sometimes', 'integer', 'gte:min_nights', 'max:365'],
             'instant_book' => ['sometimes', 'boolean'],
 
-            'house_rules' => ['nullable', 'string', 'max:2000'],
+            'house_rules' => ['nullable', 'string', 'max:2000', new \App\Rules\NoContactDetails],
             'pets_allowed' => ['sometimes', 'boolean'],
             'smoking_allowed' => ['sometimes', 'boolean'],
             'parties_allowed' => ['sometimes', 'boolean'],

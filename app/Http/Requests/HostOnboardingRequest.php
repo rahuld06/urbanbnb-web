@@ -88,13 +88,13 @@ class HostOnboardingRequest extends FormRequest
             'max_guests' => ['required', 'integer', 'min:1', 'max:50'],
 
             // Step 3 — listing, price, rules, photos
-            'description' => ['required', 'string', 'min:40', 'max:5000'],
+            'description' => ['required', 'string', 'min:40', 'max:5000', new \App\Rules\NoContactDetails],
             'amenities' => ['nullable', 'array'],
             'amenities.*' => [Rule::in(self::AMENITIES)],
             'nightly_rate' => ['required', 'integer', 'min:100', 'max:1000000'],
             'check_in_time' => ['required', 'date_format:H:i'],
             'check_out_time' => ['required', 'date_format:H:i'],
-            'house_rules' => ['nullable', 'string', 'max:2000'],
+            'house_rules' => ['nullable', 'string', 'max:2000', new \App\Rules\NoContactDetails],
             'photos' => ['required', 'array', 'min:'.self::MIN_PHOTOS, 'max:10'],
             'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
 

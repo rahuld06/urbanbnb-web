@@ -60,6 +60,24 @@ class WebpPhotosTest extends TestCase
         Storage::disk('public')->assertMissing('listings/a/one.jpg');
     }
 
+    public function test_a_photo_with_camera_details_is_converted_even_if_it_grows(): void
+    {
+        // Heavy noise at the lowest JPG quality: the WebP comes out larger.
+        $im = imagecreatetruecolor(300, 300);
+        for ($i = 0; $i < 90000; $i++) {
+            imagesetpixel($im, $i % 300, intdiv($i, 300), ($i * 2654435761) & 0xFFFFFF);
+        }
+        ob_start();
+        imagejpeg($im, null, 1);
+        $plain = (string) ob_get_clean();
+        $this->assertSame('listings/a/plain.jpg', $this->photo('listings/a/plain.jpg', $plain)->path);
+
+        $app1 = "Exif\0\0II*\0".pack('V', 8).pack('v', 0).pack('V', 0);
+        $photo = $this->photo('listings/a/phone.jpg', "\xFF\xD8\xFF\xE1".pack('n', strlen($app1) + 2).$app1.substr($plain, 2));
+        $this->assertSame('listings/a/phone.webp', $photo->path);
+        $this->assertStringNotContainsString('Exif', (string) Storage::disk('public')->get($photo->path));
+    }
+
     /** @return array<string, array{int, string, string}> orientation, first and last corner */
     public static function turns(): array
     {
