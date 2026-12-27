@@ -41,6 +41,29 @@
             @endforeach
         </div>
 
+        {{-- The Android apps: links once they are on Google Play (config/apps.php) --}}
+        <div class="mt-12">
+            <h2 class="text-sm font-bold uppercase tracking-wider text-white/65">Android apps</h2>
+            <ul class="mt-4 flex flex-wrap gap-3 text-sm">
+                @foreach (['guest' => 'For guests', 'host' => 'For hosts'] as $key => $for)
+                    @php
+                        $app = config("apps.{$key}");
+                        $tag = $app['on_play'] ? 'a' : 'div';
+                    @endphp
+                    <li>
+                        <{{ $tag }} @if ($app['on_play']) href="https://play.google.com/store/apps/details?id={{ $app['package'] }}" target="_blank" rel="noopener" @endif
+                            class="flex items-center gap-3 rounded-xl border border-white/20 px-4 py-3 {{ $app['on_play'] ? 'transition-colors hover:border-white' : '' }}">
+                            <img src="{{ asset('app-icon-192.png') }}" alt="" width="36" height="36" loading="lazy" class="shrink-0 rounded-lg">
+                            <span>
+                                <span class="block font-semibold text-white">{{ $app['name'] }}</span>
+                                <span class="block text-white/65">{{ $for }} · {{ $app['on_play'] ? 'Get it on Google Play' : 'Coming soon to Google Play' }}</span>
+                            </span>
+                        </{{ $tag }}>
+                    </li>
+                @endforeach
+            </ul>
+        </div>
+
         <div class="mt-12 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-white/20 pt-6 text-sm text-white/65">
             <p>© {{ date('Y') }} {{ \App\Support\Company::issuer()['legal_name'] }}</p>
             @foreach ($groups['legal'] ?? [] as $page)
