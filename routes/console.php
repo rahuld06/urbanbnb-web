@@ -77,3 +77,4 @@ Schedule::command('reviews:remind')
 
 Schedule::command('sanctum:prune-expired --hours=24')->daily();
 Schedule::command('queue:prune-failed --hours=720')->daily();
+Schedule::call(fn () => \App\Support\PageSpeed::prune())->daily();

@@ -1,0 +1,46 @@
+# Runs every test on each push and pull request.
+name: Tests
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'   # same as the live server
+          extensions: gd, exif, intl, zip, pdo_sqlite
+          coverage: none
+      - run: mkdir -p storage/app/private storage/app/public storage/logs storage/framework/{cache/data,sessions,testing,views}
+      - run: composer install --no-interaction --no-progress --prefer-dist
+      - run: php artisan test --parallel
+
+  styling:
+    name: Styling is up to date
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run css
+      - name: Fail if "npm run css" was forgotten
+        run: git diff --exit-code --stat public/css/site.css

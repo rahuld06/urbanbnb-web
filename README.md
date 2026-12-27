@@ -26,9 +26,26 @@ Run a queue worker (`php artisan queue:work --queue=escrow,default`) and add the
 
 ## Tests
 
-Tests use Pest and need a MySQL test database (some migrations use MySQL-only `ALTER ... MODIFY`).
+```bash
+php artisan test --parallel
+```
+
+They use an in-memory SQLite database. GitHub runs them on every pull request.
+
+## Deploying
+
+From this folder, package what is on GitHub and send it to the server:
 
 ```bash
-composer require --dev pestphp/pest pestphp/pest-plugin-laravel -W
-./vendor/bin/pest
+git fetch origin
+git -c core.autocrlf=false archive --format=tar.gz -o release.tgz origin/master
+scp release.tgz USER@SERVER:release.tgz
 ```
+
+Then, in the site folder on the server: `bash deploy.sh ~/release.tgz`. It backs up first, checks the
+main pages afterwards, and puts the old version back by itself if one of them fails.
+
+## Tracing a problem
+
+Every response has an `X-Request-Id`, and the error page shows it. Search `storage/logs` for that ID.
+The slowest pages (P95) are on the admin dashboard.
