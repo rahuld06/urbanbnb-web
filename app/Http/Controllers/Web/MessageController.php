@@ -9,6 +9,7 @@ use App\Models\Booking;
 use App\Models\MessageThread;
 use App\Services\Messaging\MessagingService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -52,7 +53,7 @@ class MessageController extends Controller
         return redirect()->route('messages.show', $this->messaging->threadFor($booking));
     }
 
-    public function store(Request $request, MessageThread $thread): RedirectResponse
+    public function store(Request $request, MessageThread $thread): JsonResponse|RedirectResponse
     {
         abort_unless($thread->isParticipant($request->user()), 403);
         abort_if($thread->is_closed, 403, 'This conversation is closed.');
@@ -61,6 +62,13 @@ class MessageController extends Controller
         $media = \App\Services\Messaging\MessageMedia::store($thread, $request);
 
         $result = $this->messaging->send($thread, $request->user(), (string) ($data['body'] ?? ''), $media);
+
+        if ($request->expectsJson()) {
+            return response()->json([
+                'warning' => $result['warning'],
+                'sent_at' => $result['message']->created_at->format('j M, g:ia'),
+            ]);
+        }
 
         return back()->with($result['warning'] ? 'warning' : 'status',
             $result['warning'] ?? 'Sent.');

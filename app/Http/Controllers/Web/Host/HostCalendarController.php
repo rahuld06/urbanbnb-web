@@ -9,6 +9,7 @@ use App\Models\Listing;
 use App\Models\ListingNight;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -221,7 +222,7 @@ class HostCalendarController extends Controller
     }
 
     /** One date, toggled from the grid. */
-    public function toggle(Request $request, Listing $listing): RedirectResponse
+    public function toggle(Request $request, Listing $listing): JsonResponse|RedirectResponse
     {
         $this->authorize('manage', $listing);
 
@@ -241,8 +242,16 @@ class HostCalendarController extends Controller
                 'source' => 'host_block',
             ]);
 
+            if ($request->expectsJson()) {
+                return response()->json(['blocked' => true]);
+            }
+
             return back()->with('status', 'Blocked '.CarbonImmutable::parse($data['night'])->format('j M').'.');
         }
+
+        // The instant button only blocks and opens. A page left open must not release a reservation added since.
+        abort_if($request->expectsJson() && $existing->source !== 'host_block', 422,
+            'That night has changed since you opened this page. Refresh to see it.');
 
         if (! in_array($existing->source, ['host_block', 'manual', 'preparation'], true)) {
             return back()->with('error', $existing->source === 'booking'
@@ -251,6 +260,10 @@ class HostCalendarController extends Controller
         }
 
         $existing->delete();
+
+        if ($request->expectsJson()) {
+            return response()->json(['blocked' => false]);
+        }
 
         return back()->with('status', 'Opened '.CarbonImmutable::parse($data['night'])->format('j M').'.');
     }

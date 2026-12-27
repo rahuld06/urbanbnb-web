@@ -9,6 +9,7 @@ use App\Models\Listing;
 use App\Models\PricingRule;
 use App\Services\Pricing\PricingEngine;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -87,13 +88,17 @@ class HostPricingController extends Controller
         return back()->with('status', 'Rule added. It applies to new quotes straight away; stays already booked keep their price.');
     }
 
-    public function toggle(Request $request, Listing $listing, PricingRule $rule): RedirectResponse
+    public function toggle(Request $request, Listing $listing, PricingRule $rule): JsonResponse|RedirectResponse
     {
         $this->authorize('manage', $listing);
         abort_unless($rule->listing_id === $listing->id, 404);
 
         $rule->update(['is_active' => ! $rule->is_active]);
         PricingEngine::forget($listing);
+
+        if ($request->expectsJson()) {
+            return response()->json(['active' => $rule->is_active]);
+        }
 
         return back()->with('status', $rule->is_active ? 'Rule switched on.' : 'Rule switched off.');
     }

@@ -22,11 +22,11 @@
         @forelse ($rules as $rule)
             <div class="flex items-center justify-between gap-4 p-4">
                 <div class="min-w-0">
-                    <p class="font-semibold text-ink {{ $rule->is_active ? '' : 'opacity-50' }}">{{ $rule->name }}</p>
+                    <p data-rule-name class="font-semibold text-ink {{ $rule->is_active ? '' : 'opacity-50' }}">{{ $rule->name }}</p>
                     <p class="text-sm text-muted">{{ $rule->describe() }}</p>
                 </div>
                 <div class="flex shrink-0 gap-2">
-                    <form method="POST" action="{{ route('host.pricing.toggle', [$listing, $rule]) }}">@csrf
+                    <form method="POST" action="{{ route('host.pricing.toggle', [$listing, $rule]) }}" data-rule="{{ $rule->is_active ? 'on' : 'off' }}">@csrf
                         <button class="btn btn-outline text-sm">{{ $rule->is_active ? 'Turn off' : 'Turn on' }}</button></form>
                     <form method="POST" action="{{ route('host.pricing.destroy', [$listing, $rule]) }}"
                           onsubmit="return confirm('Delete this rule?')">@csrf @method('DELETE')
@@ -63,3 +63,17 @@
     </section>
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.querySelectorAll('[data-rule]').forEach((form) => {
+        const name = form.closest('.flex.items-center').querySelector('[data-rule-name]');
+        const flip = instant.toggle(form.dataset.rule === 'on', (active) => {
+            name.classList.toggle('opacity-50', !active);
+            form.querySelector('button').textContent = active ? 'Turn off' : 'Turn on';
+        }, async () => (await instant.post(form.action, new FormData(form))).active);
+
+        form.addEventListener('submit', (event) => { event.preventDefault(); flip(); });
+    });
+</script>
+@endpush

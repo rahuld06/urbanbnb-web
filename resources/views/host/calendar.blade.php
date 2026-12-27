@@ -70,8 +70,7 @@
                                 @csrf
                                 <label class="flex items-center gap-2 text-xs text-muted">
                                     Check every
-                                    <select name="sync_interval_minutes" class="field w-auto py-1 text-xs"
-                                            onchange="this.form.submit()">
+                                    <select name="sync_interval_minutes" class="field w-auto py-1 text-xs" data-interval>
                                         @foreach ([15 => '15 minutes', 30 => '30 minutes', 60 => 'hour',
                                                    180 => '3 hours', 360 => '6 hours'] as $minutes => $label)
                                             <option value="{{ $minutes }}" @selected($feed->sync_interval_minutes === $minutes)>
@@ -116,3 +115,21 @@
     @endforelse
 </div>
 @endsection
+
+@push('scripts')
+<script>
+    document.querySelectorAll('[data-interval]').forEach((select) => {
+        let saved = select.value;
+        select.addEventListener('change', async () => {
+            const chosen = select.value;
+            try {
+                await instant.post(select.form.action, new FormData(select.form));
+                saved = chosen;
+            } catch (error) {
+                if (select.value === chosen) select.value = saved;
+                instant.notice(error.message);
+            }
+        });
+    });
+</script>
+@endpush
