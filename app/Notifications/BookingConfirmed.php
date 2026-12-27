@@ -43,8 +43,8 @@ final class BookingConfirmed extends Notification implements ShouldQueue
                 .'Your host\'s own rules and guidebook are in [your messages]('.route('messages').').')
             ->when($cityGuide, fn ($mail) => $mail->line('**City guide:** ['.$cityGuide->title.']('.route('page', $cityGuide).')'))
             ->line('**Total paid:** '.$this->inr($this->booking->total_price_minor))
-            ->line('We are holding that money. The host is paid '.\App\Support\PayoutTiming::after().', '
-                .'so if anything is wrong during your stay, tell us within that window.')
+            ->line('We are holding that money. The host is paid '.\App\Support\PayoutTiming::after().'. '
+                .'If anything is wrong, tell us within 24 hours of check-in and we hold the payout.')
             ->line('Your check-in code is on your trips page. Show it to the host on arrival.')
             ->action('View your trip', url('/trips'));
     }

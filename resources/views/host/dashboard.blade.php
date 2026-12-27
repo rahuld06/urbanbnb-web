@@ -5,7 +5,7 @@
 <header class="flex flex-wrap items-end gap-x-8 gap-y-4">
     <div>
         <h1 class="font-display text-[2rem] font-extrabold tracking-[-0.03em] text-ink">Host desk</h1>
-        <p class="mt-2">Guest money sits with us until 24 hours after each check-in, then moves to your bank.</p>
+        <p class="mt-2">Guest money sits with us until {{ \App\Support\PayoutTiming::afterShort() }}, then moves to your bank.</p>
     </div>
     <div class="ml-auto flex flex-wrap gap-2">
         <a href="{{ route('host.requests') }}" class="btn btn-outline">

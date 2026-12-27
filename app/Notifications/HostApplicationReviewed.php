@@ -32,7 +32,7 @@ final class HostApplicationReviewed extends Notification implements ShouldQueue
                 ->greeting('Welcome aboard')
                 ->line('Your documents checked out and your host account is approved.')
                 ->line('You can publish listings now. Guests pay us when they book, and we send your '
-                    .'share to your bank 24 hours after they check in.')
+                    .'share to your bank '.\App\Support\PayoutTiming::afterShort().'.')
                 ->action('Add your first place', url('/host/listings/create'));
         }
 

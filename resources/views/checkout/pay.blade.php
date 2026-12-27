@@ -83,8 +83,8 @@
                         <p class="text-muted">Card or UPI. The host is not paid yet.</p></li>
                     <li><p class="font-semibold text-ink">The host confirms within 24 hours</p>
                         <p class="text-muted">If they decline, you are refunded in full.</p></li>
-                    <li><p class="font-semibold text-ink">The host is paid after your check-in</p>
-                        <p class="text-muted">24 hours later, if you raise nothing.</p></li>
+                    <li><p class="font-semibold text-ink">The host is paid after your stay</p>
+                        <p class="text-muted">{{ \App\Support\PayoutTiming::after() }}, if you raise nothing.</p></li>
                 </ol>
             </section>
 
