@@ -4,7 +4,7 @@ Homestay marketplace for Northeast India: guest site, host dashboard, Filament a
 
 ## Stack
 
-Laravel 12 · PHP 8.2+ · MySQL · Redis (queue) · Filament 3 · Sanctum · Firebase auth (php-jwt). Tailwind is loaded from its CDN, so there is no Node build step.
+Laravel 12 · PHP 8.2+ · MySQL · Redis (queue) · Filament 3 · Sanctum · Firebase auth (php-jwt). Tailwind is built ahead: after changing classes in a view, run `npm install` once, then `npm run css`, and commit `public/css/site.css`. The server itself needs no Node.
 
 ## Setup
 
