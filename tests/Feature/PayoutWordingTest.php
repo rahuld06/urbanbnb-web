@@ -22,9 +22,12 @@ final class PayoutWordingTest extends TestCase
         $this->get('/')->assertOk()
             ->assertSee('release it 24 hours after you check out')
             ->assertSee('until 24 hours after check-out')
-            ->assertDontSee('after you check in')->assertDontSee('after check-in');
+            ->assertSee('to raise a problem after check-in')
+            ->assertSee('tell us within 24 hours of check-in')
+            ->assertDontSee('after you check in')->assertDontSee('24 hours after check-in');
         $this->get($stay)->assertOk()
             ->assertSee('We keep the money until 24 hours after you check out')
+            ->assertSee('Tell us about any problem within 24 hours of check-in')
             ->assertDontSee('after you check in');
 
         Settings::set('release_after', 'check_in');
