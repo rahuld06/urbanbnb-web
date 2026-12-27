@@ -116,12 +116,12 @@ HTML,
             [
                 'slug' => 'how-and-when-you-get-paid',
                 'title' => 'How and when hosts get paid',
-                'excerpt' => 'Twenty-four hours after your guest checks in, straight to your bank account.',
+                'excerpt' => 'Twenty-four hours after your guest checks out, straight to your bank account.',
                 'footer_group' => 'hosting',
                 'position' => 10,
                 'body' => <<<'HTML'
 <h2>The timing</h2>
-<p>A guest pays when they book, and we hold that money. Twenty-four hours after they check in, we send your share to the bank account or UPI ID you registered. Most payouts arrive the same day by IMPS or NEFT, and you will see the bank reference number against the booking.</p>
+<p>A guest pays when they book, and we hold that money. Twenty-four hours after they check out, we send your share to the bank account or UPI ID you registered. Most payouts arrive the same day by IMPS or NEFT, and you will see the bank reference number against the booking.</p>
 
 <h2>What you receive</h2>
 <p>Your nightly rate plus your cleaning fee, minus our commission. The guest also pays a separate service fee on top, which does not come out of your side.</p>
@@ -192,7 +192,7 @@ HTML,
                 'footer_group' => 'company',
                 'position' => 10,
                 'body' => <<<'HTML'
-<p>UrbanBNB is a marketplace for holiday rentals in India. Guests book a place, we hold the payment, and the host is paid 24 hours after a verified check-in.</p>
+<p>UrbanBNB is a marketplace for holiday rentals in India. Guests book a place, we hold the payment, and the host is paid 24 hours after check-out.</p>
 
 <h2>Why it works that way</h2>
 <p>Paying a stranger in advance for a place you have never seen is the weak point in every rental marketplace. Holding the money until the guest is standing in the property fixes the incentive: a host earns by delivering what they advertised.</p>
@@ -277,7 +277,7 @@ HTML,
 <h2>Bookings and payment</h2>
 <ul>
 <li>A booking is confirmed only when the host accepts it, or immediately where instant booking is on.</li>
-<li>The guest pays at the time of booking. We hold the money and release it to the host 24 hours after a verified check-in.</li>
+<li>The guest pays at the time of booking. We hold the money and release it to the host 24 hours after check-out.</li>
 <li>Our fees are shown before you pay. The guest pays a service fee; the host pays a commission.</li>
 <li>Prices are in Indian rupees.</li>
 </ul>
