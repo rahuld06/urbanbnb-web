@@ -7,7 +7,7 @@ use Carbon\CarbonImmutable;
 it('matches the checkout design and keeps the escrow split invariant', function () {
     config(['escrow.guest_service_fee_bps' => 297, 'escrow.commission_rate_bps' => 500]);
 
-    $listing = new Listing(['nightly_price_minor' => 480_000, 'cleaning_fee_minor' => 150_000, 'currency' => 'INR']);
+    $listing = new Listing(['nightly_price_minor' => 480_000, 'cleaning_fee_minor' => 150_000, 'security_deposit_minor' => 0, 'currency' => 'INR']);
 
     $q = app(PricingService::class)->quote(
         $listing,

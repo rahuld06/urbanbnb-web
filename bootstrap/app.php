@@ -34,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ? route('login', ['redirect' => $request->getRequestUri()])
             : route('login'));
 
+        $middleware->prepend(\App\Http\Middleware\TraceRequest::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 
         // Nginx (FastPanel) terminates TLS; trust it so URLs and rate limiting use real client IPs.
