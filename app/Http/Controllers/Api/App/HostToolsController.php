@@ -420,7 +420,7 @@ class HostToolsController extends Controller
 
     public function replyReview(Request $request, Review $review, ReviewService $reviews): JsonResponse
     {
-        $data = $request->validate(['host_reply' => ['required', 'string', 'min:10', 'max:1500']]);
+        $data = $request->validate(['host_reply' => ['required', 'string', 'min:10', 'max:1500', new \App\Rules\NoContactDetails]]);
         $review = $reviews->reply($review, $request->user(), $data['host_reply']);
 
         return response()->json(MetaController::presentReview($review->load(['listing', 'author']), forHost: true));

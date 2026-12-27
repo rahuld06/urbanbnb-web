@@ -58,7 +58,12 @@ final class MessagingService
 
         $thread->counterpart($sender)?->notify(new NewMessage($thread, $message));
 
-        return ['message' => $message, 'warning' => $this->detector->warningFor($flags)];
+        $hidden = $sender->id === $thread->host_id && $thread->hidesHostContact()
+            && ($media !== null || \App\Support\ContactDetails::in($body));
+
+        return ['message' => $message, 'warning' => $hidden
+            ? 'Sent. The guest will see phone numbers, emails, links, photos and videos once the booking is confirmed and paid.'
+            : $this->detector->warningFor($flags)];
     }
 
     /** Written by the platform, so both sides share the same record of events. */

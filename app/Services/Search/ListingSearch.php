@@ -14,6 +14,9 @@ use Illuminate\Support\Facades\DB;
  * Radius search is two steps. A bounding box on the (indexed) latitude and
  * longitude columns throws away almost everything cheaply; the exact great-circle
  * distance is then worked out only for what is left.
+ *
+ * Both use the same ~1 km rounding guests see, never the exact position:
+ * otherwise shrinking the map around a stay would find its front door.
  */
 final class ListingSearch
 {
@@ -44,9 +47,9 @@ final class ListingSearch
     {
         $radiusKm = max(1.0, min($radiusKm, 500.0));
 
-        // One degree of latitude is ~111 km; longitude shrinks with latitude.
-        $dLat = $radiusKm / 111.0;
-        $dLng = $radiusKm / (111.0 * max(0.01, cos(deg2rad($lat))));
+        // One degree of latitude is ~111 km; longitude shrinks with latitude. The extra 0.01 covers the rounding.
+        $dLat = $radiusKm / 111.0 + 0.01;
+        $dLng = $radiusKm / (111.0 * max(0.01, cos(deg2rad($lat)))) + 0.01;
 
         $this->ensureMathFunctions();
         $distance = $this->distanceSql();
@@ -61,9 +64,14 @@ final class ListingSearch
     /** Inside a map viewport: [south, west, north, east]. */
     public function within(Builder $query, float $south, float $west, float $north, float $east): Builder
     {
+        [$south, $north, $west, $east] = [min($south, $north), max($south, $north), min($west, $east), max($west, $east)];
+
+        // The first two lines let the database use its index; the next two decide.
         return $query
-            ->whereBetween('latitude', [min($south, $north), max($south, $north)])
-            ->whereBetween('longitude', [min($west, $east), max($west, $east)]);
+            ->whereBetween('latitude', [$south - 0.01, $north + 0.01])
+            ->whereBetween('longitude', [$west - 0.01, $east + 0.01])
+            ->whereRaw('ROUND(latitude, 2) BETWEEN (? + 0) AND (? + 0)', [$south, $north])
+            ->whereRaw('ROUND(longitude, 2) BETWEEN (? + 0) AND (? + 0)', [$west, $east]);
     }
 
     /** "south,west,north,east" as sent by a map. @return array{float,float,float,float}|null */
@@ -93,8 +101,8 @@ final class ListingSearch
         // The bound values are, in order: the point's latitude, its longitude, its latitude again.
         // Clamped so rounding can never push acos() outside [-1, 1].
         return "({$r} * ACOS(LEAST(1.0, GREATEST(-1.0, "
-            .'COS(RADIANS(?)) * COS(RADIANS(listings.latitude)) * COS(RADIANS(listings.longitude) - RADIANS(?))'
-            .' + SIN(RADIANS(?)) * SIN(RADIANS(listings.latitude))))))';
+            .'COS(RADIANS(?)) * COS(RADIANS(ROUND(listings.latitude, 2))) * COS(RADIANS(ROUND(listings.longitude, 2)) - RADIANS(?))'
+            .' + SIN(RADIANS(?)) * SIN(RADIANS(ROUND(listings.latitude, 2)))))))';
     }
 
     /**

@@ -43,8 +43,8 @@ class StoreListingWebRequest extends FormRequest
         $required = $this->isMethod('post') ? 'required' : 'sometimes';
 
         return [
-            'title' => [$required, 'string', 'min:10', 'max:160'],
-            'description' => [$required, 'string', 'min:40', 'max:5000'],
+            'title' => [$required, 'string', 'min:10', 'max:160', new \App\Rules\NoContactDetails],
+            'description' => [$required, 'string', 'min:40', 'max:5000', new \App\Rules\NoContactDetails],
             'category' => [$required, Rule::enum(ListingCategory::class)],
 
             'address_line1' => [$required, 'string', 'max:255'],
@@ -68,7 +68,7 @@ class StoreListingWebRequest extends FormRequest
             'custom_amenities.*' => ['string', 'max:80'],
             'pets_allowed'        => ['boolean'],
 
-            'house_rules' => ['nullable', 'string', 'max:2000'],
+            'house_rules' => ['nullable', 'string', 'max:2000', new \App\Rules\NoContactDetails],
             'smoking_allowed' => ['boolean'],
             'parties_allowed' => ['boolean'],
             'quiet_hours_start' => ['nullable', 'date_format:H:i'],

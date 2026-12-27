@@ -28,7 +28,7 @@ class HostReviewController extends Controller
     public function reply(Request $request, Review $review, ReviewService $reviews): RedirectResponse
     {
         $data = $request->validate([
-            'host_reply' => ['required', 'string', 'min:10', 'max:1500'],
+            'host_reply' => ['required', 'string', 'min:10', 'max:1500', new \App\Rules\NoContactDetails],
         ]);
 
         $reviews->reply($review, $request->user(), $data['host_reply']);

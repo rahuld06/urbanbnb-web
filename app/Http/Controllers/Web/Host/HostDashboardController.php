@@ -69,8 +69,8 @@ class HostDashboardController extends Controller
         }
 
         $data = $request->validate([
-            'display_name' => ['required', 'string', 'max:120'],
-            'bio' => ['nullable', 'string', 'max:2000'],
+            'display_name' => ['required', 'string', 'max:120', new \App\Rules\NoContactDetails],
+            'bio' => ['nullable', 'string', 'max:2000', new \App\Rules\NoContactDetails],
             'gstin' => ['nullable', 'string', 'regex:/^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/', 'unique:host_profiles,gstin'],
         ]);
 

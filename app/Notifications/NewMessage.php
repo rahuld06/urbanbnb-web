@@ -37,16 +37,16 @@ final class NewMessage extends Notification implements ShouldQueue
         return $this->mail('New message about '.$this->thread->listing->title)
             ->greeting('You have a message from '.$sender)
             ->line('**About:** '.$this->thread->listing->title.', '.$this->dates($booking))
-            ->line('> '.$this->preview(300))
+            ->line('> '.$this->preview($notifiable, 300))
             ->action('Reply', route('messages.show', $this->thread))
             ->line('Replies stay on UrbanBNB so there is a record if anything goes wrong.');
     }
 
     /** The text, or what was sent when there is none. */
-    private function preview(int $limit): string
+    private function preview(object $notifiable, int $limit): string
     {
         if (trim((string) $this->message->body) !== '') {
-            return (string) str($this->message->body)->limit($limit);
+            return (string) str($this->thread->bodyFor($notifiable, $this->message))->limit($limit);
         }
 
         return match ($this->message->attachment_kind) {
@@ -61,7 +61,7 @@ final class NewMessage extends Notification implements ShouldQueue
         return new Alert(
             key: 'new_message',
             title: ($this->message->sender?->name ?? 'UrbanBNB').' sent you a message',
-            body: $this->preview(100),
+            body: $this->preview($notifiable, 100),
             url: route('messages.show', $this->thread),
         );
     }
@@ -70,7 +70,7 @@ final class NewMessage extends Notification implements ShouldQueue
     {
         return [
             'title' => 'New message from '.($this->message->sender?->name ?? 'UrbanBNB'),
-            'body' => $this->preview(80),
+            'body' => $this->preview($notifiable, 80),
             'thread' => $this->thread->id,
             'booking_reference' => $this->thread->booking?->reference,
             'url' => route('messages.show', $this->thread),

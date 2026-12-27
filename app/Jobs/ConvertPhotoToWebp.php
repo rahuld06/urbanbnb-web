@@ -40,7 +40,8 @@ final class ConvertPhotoToWebp implements ShouldQueue
         $original = (string) $disk->get($old);
         $webp = $this->webp($original);
 
-        if ($webp === null || strlen($webp) >= strlen($original)) {
+        // A phone photo's Exif can hold the exact location, so those are converted even if the file grows.
+        if ($webp === null || (strlen($webp) >= strlen($original) && ! str_contains($original, 'Exif'))) {
             return;
         }
 

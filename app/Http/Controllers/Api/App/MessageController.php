@@ -48,7 +48,7 @@ class MessageController extends Controller
 
         return response()->json([
             ...$this->presentThread($thread, $user),
-            'messages' => $thread->messages->map(fn (Message $m) => $this->presentMessage($m, $user))->values(),
+            'messages' => $thread->messages->map(fn (Message $m) => $this->presentMessage($thread, $m, $user))->values(),
         ]);
     }
 
@@ -70,7 +70,7 @@ class MessageController extends Controller
         $result = $this->messaging->send($thread, $user, (string) ($data['body'] ?? ''), $media);
 
         return response()->json([
-            'message' => $this->presentMessage($result['message']->load('sender'), $user),
+            'message' => $this->presentMessage($thread, $result['message']->load('sender'), $user),
             'warning' => $result['warning'],
         ], 201);
     }
@@ -88,7 +88,7 @@ class MessageController extends Controller
             'is_closed' => $t->is_closed,
             'unread' => $t->unreadFor($user),
             'last_message_at' => $t->last_message_at?->toIso8601String(),
-            'last_message' => $last?->body ? mb_strimwidth($last->body, 0, 120, '…') : null,
+            'last_message' => $last?->body ? mb_strimwidth($t->bodyFor($user, $last), 0, 120, '…') : null,
             'other' => [
                 'name' => $isHost ? ($other?->name ?? 'Guest') : ($t->host?->hostProfile?->display_name ?? $other?->name ?? 'Host'),
                 'avatar_url' => $other?->avatarUrl(),
@@ -107,16 +107,16 @@ class MessageController extends Controller
         ];
     }
 
-    private function presentMessage(Message $m, $user): array
+    private function presentMessage(MessageThread $t, Message $m, $user): array
     {
         return [
             'id' => $m->id,
-            'body' => $m->body,
+            'body' => $t->bodyFor($user, $m),
             'mine' => $m->sender_id === $user->id,
             'is_system' => $m->is_system,
             'sender' => $m->is_system ? 'UrbanBnB' : ($m->sender?->name ?? ''),
             'flagged' => $m->isFlagged(),
-            'attachment' => \App\Services\Messaging\MessageMedia::present($m),
+            'attachment' => $t->hidesMediaFrom($user, $m) ? null : \App\Services\Messaging\MessageMedia::present($m),
             'read_at' => $m->read_at?->toIso8601String(),
             'created_at' => $m->created_at?->toIso8601String(),
         ];
