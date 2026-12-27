@@ -80,6 +80,10 @@
     </div>
 
     {{-- Six months --}}
+    @php
+        $blockedNight = 'bg-shell font-semibold text-muted line-through hover:bg-line';
+        $freeNight = 'border border-line hover:border-ink hover:bg-brand-wash';
+    @endphp
     <div class="mt-7 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
         @foreach ($months as $month)
             @php
@@ -130,13 +134,11 @@
                             <span class="num grid h-9 place-items-center rounded-md bg-line text-xs text-muted"
                                   title="Turnaround night after a checkout">{{ $day }}</span>
                         @else
-                            <form method="POST" action="{{ route('host.calendar.toggle', $listing) }}">
+                            <form method="POST" action="{{ route('host.calendar.toggle', $listing) }}"
+                                  data-night="{{ $source === 'host_block' ? 'blocked' : 'free' }}">
                                 @csrf
                                 <input type="hidden" name="night" value="{{ $key }}">
-                                <button class="num grid h-9 w-full place-items-center rounded-md text-xs transition
-                                    {{ $source === 'host_block'
-                                        ? 'bg-shell font-semibold text-muted line-through hover:bg-line'
-                                        : 'border border-line hover:border-ink hover:bg-brand-wash' }}"
+                                <button class="num grid h-9 w-full place-items-center rounded-md text-xs transition {{ $source === 'host_block' ? $blockedNight : $freeNight }}"
                                         title="{{ $source === 'host_block' ? 'Blocked by you — click to open' : 'Free — click to block' }}">
                                     {{ $day }}
                                 </button>
@@ -174,3 +176,22 @@
 </script>
 @endpush
 @endsection
+
+@push('scripts')
+<script>
+    // Blocking and opening a night. Releasing your own reservation still reloads the page.
+    document.querySelectorAll('[data-night]').forEach((form) => {
+        const button = form.querySelector('button');
+        const blockedClasses = @js($blockedNight).split(' ');
+        const freeClasses = @js($freeNight).split(' ');
+
+        const flip = instant.toggle(form.dataset.night === 'blocked', (blocked) => {
+            button.classList.remove(...(blocked ? freeClasses : blockedClasses));
+            button.classList.add(...(blocked ? blockedClasses : freeClasses));
+            button.title = blocked ? 'Blocked by you — click to open' : 'Free — click to block';
+        }, async () => (await instant.post(form.action, new FormData(form))).blocked);
+
+        form.addEventListener('submit', (event) => { event.preventDefault(); flip(); });
+    });
+</script>
+@endpush

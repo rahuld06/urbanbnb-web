@@ -190,35 +190,5 @@
             }
         });
     });
-
-    // Wishlist hearts, on any page that shows them
-    document.querySelectorAll('.wishlist').forEach((button) => {
-        button.addEventListener('click', async (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-
-            try {
-                const response = await fetch(button.dataset.url, {
-                    method: 'POST',
-                    headers: {
-                        'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
-                        'Accept': 'application/json',
-                    },
-                });
-
-                if (!response.ok) return;
-
-                const { saved } = await response.json();
-                const icon = button.querySelector('svg');
-                icon.setAttribute('fill', saved ? 'currentColor' : 'none');
-                icon.classList.toggle('text-[#E11D48]', saved);
-                icon.classList.toggle('text-ink', !saved);
-                button.setAttribute('aria-pressed', saved ? 'true' : 'false');
-                button.setAttribute('aria-label', saved ? 'Remove from your list' : 'Save to your list');
-            } catch (error) {
-                // Offline: leave the heart as it was rather than lying about it.
-            }
-        });
-    });
 </script>
 @endpush

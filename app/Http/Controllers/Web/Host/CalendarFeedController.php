@@ -9,6 +9,7 @@ use App\Models\CalendarFeed;
 use App\Models\Listing;
 use App\Services\Calendar\CalendarService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Throwable;
@@ -79,7 +80,7 @@ class CalendarFeedController extends Controller
     }
 
     /** How often we pull this one. */
-    public function interval(Request $request, CalendarFeed $feed): RedirectResponse
+    public function interval(Request $request, CalendarFeed $feed): JsonResponse|RedirectResponse
     {
         $this->authorize('manage', $feed->listing);
 
@@ -88,6 +89,10 @@ class CalendarFeedController extends Controller
         ]);
 
         $feed->forceFill($data)->save();
+
+        if ($request->expectsJson()) {
+            return response()->json($data);
+        }
 
         return back()->with('status', 'Sync frequency updated.');
     }

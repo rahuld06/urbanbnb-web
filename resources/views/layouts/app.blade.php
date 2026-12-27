@@ -273,6 +273,7 @@
 </main>
 
 @include('partials.footer')
+@include('partials.instant')
 @stack('scripts')
 <script>
   if ('serviceWorker' in navigator) {

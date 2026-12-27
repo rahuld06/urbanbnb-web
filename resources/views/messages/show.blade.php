@@ -27,7 +27,7 @@
     </div>
 
     {{-- The conversation --}}
-    <div class="mt-5 space-y-3">
+    <div id="chat-messages" class="mt-5 space-y-3">
         @foreach ($thread->messages as $message)
             @if ($message->is_system && str_contains($message->body, "\n"))
                 <div class="card p-4 text-sm leading-relaxed text-ink">
@@ -117,6 +117,15 @@
                 Keep it here. Payments or plans agreed elsewhere are not covered.
             </p>
         </form>
+        {{-- The same shape as your own messages above --}}
+        <template id="chat-mine">
+            <div class="flex justify-end">
+                <div class="max-w-[80%]">
+                    <div data-body class="rounded-2xl px-4 py-3 text-[15px] leading-relaxed bg-brand text-brand-on"></div>
+                    <p data-when class="num mt-1 px-1 text-[11px] text-muted text-right">Sending…</p>
+                </div>
+            </div>
+        </template>
         <script>
           (function () {
             var form = document.getElementById('chat-form');
@@ -125,6 +134,34 @@
             var video = document.getElementById('chat-video');
             var say = function (t) { status.textContent = t; status.classList.remove('hidden'); };
             var reset = function (input) { input.value = ''; };
+
+            // Text shows in the conversation at once; photos and videos still load the page.
+            var send = document.getElementById('chat-send');
+            form.addEventListener('submit', async function (event) {
+              var text = form.body.value.trim();
+              if (!text) return;
+              event.preventDefault();
+              if (send.disabled) return;
+
+              var data = new FormData(form);
+              ['photo', 'video'].forEach(function (name) { data.delete(name); });
+              var bubble = document.getElementById('chat-mine').content.firstElementChild.cloneNode(true);
+              bubble.querySelector('[data-body]').textContent = text;
+              document.getElementById('chat-messages').append(bubble);
+              form.body.value = '';
+              send.disabled = true;
+
+              try {
+                var result = await instant.post(form.action, data);
+                bubble.querySelector('[data-when]').textContent = result.sent_at;
+                if (result.warning) instant.notice(result.warning);
+              } catch (error) {
+                bubble.remove();
+                form.body.value = form.body.value ? text + '\n' + form.body.value : text;
+                instant.notice(error.message);
+              }
+              send.disabled = false;
+            });
 
             document.getElementById('chat-photo-btn').addEventListener('click', function () { photo.click(); });
             document.getElementById('chat-video-btn').addEventListener('click', function () { video.click(); });
