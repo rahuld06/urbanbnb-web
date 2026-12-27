@@ -105,8 +105,10 @@ final class BulkListingImportPhotosTest extends TestCase
         $pine = Listing::query()->where('title', 'Pine Hollow Cottage with valley view')->firstOrFail();
         $photos = $pine->photos()->orderBy('position')->get();
         $this->assertSame([1, 2], $photos->pluck('position')->all());
-        $this->assertStringEndsWith('.jpg', $photos[0]->path);
-        $this->assertStringEndsWith('.png', $photos[1]->path);
+        // Converted to WebP on the way in; the widths show the order was kept.
+        $widths = $photos->map(fn ($p) => getimagesizefromstring(Storage::disk('public')->get($p->path))[0]);
+        $this->assertSame([1600, 1200], $widths->all());
+        $this->assertStringEndsWith('.webp', $photos[0]->path);
         Storage::disk('public')->assertExists($photos->pluck('path')->all());
         $this->assertSame(0, Listing::query()->where('title', 'Cottage without any photos listed')->firstOrFail()->photos()->count());
 
