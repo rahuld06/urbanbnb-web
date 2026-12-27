@@ -208,7 +208,7 @@
 
 <div class="mt-3">
     <button type="button" id="map-toggle" class="btn btn-outline text-sm" aria-expanded="false" aria-controls="stay-map">Show map</button>
-    <div id="stay-map" class="mt-3 hidden h-[26rem] overflow-hidden rounded-2xl border border-line" role="region" aria-label="Map of stays"></div>
+    <div id="stay-map" class="skeleton mt-3 hidden h-[26rem] overflow-hidden rounded-2xl border border-line" role="region" aria-label="Map of stays"></div>
     <p id="stay-map-note" class="mt-1 hidden text-xs text-muted">Pins show the general area, not the exact address. Move the map to search that area.</p>
 </div>
 
@@ -408,6 +408,7 @@
     };
 
     const load = async () => {
+      box.classList.remove('skeleton');   // the map is on screen now
       try {
         const res = await fetch('/api/v1/listings/map?' + query(), {headers: {Accept: 'application/json'}});
         if (!res.ok) return;
