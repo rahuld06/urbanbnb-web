@@ -3,7 +3,7 @@
 
 @section('content')
 <h1 class="font-display text-[2rem] font-extrabold tracking-[-0.03em] text-ink">Booking requests</h1>
-<p class="mt-2 max-w-[60ch]">Accepting moves the guest's money into safekeeping. You are paid 24 hours after they check in.</p>
+<p class="mt-2 max-w-[60ch]">Accepting moves the guest's money into safekeeping. You are paid {{ \App\Support\PayoutTiming::afterShort() }}.</p>
 
 <div class="mt-7 space-y-5">
     @forelse ($requests as $booking)

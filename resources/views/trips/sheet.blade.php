@@ -119,7 +119,7 @@
 
     <p class="muted" style="margin-top:26px;font-size:12px;border-top:1px solid #EEE;padding-top:16px">
         Your payment is held by UrbanBNB until {{ \App\Support\PayoutTiming::afterShort() }}. Cancel before you arrive for a full
-        refund. If something is wrong, tell us before then and we hold the host's payout.
+        refund. If something is wrong, tell us within 24 hours of check-in and we hold the host's payout.
     </p>
 </div>
 </body>

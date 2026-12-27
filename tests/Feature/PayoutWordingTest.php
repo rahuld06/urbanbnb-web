@@ -36,4 +36,17 @@ final class PayoutWordingTest extends TestCase
         $this->get('/')->assertOk()->assertSee('release it 48 hours after you check in');
         $this->get($stay)->assertOk()->assertSee('We keep the money until 48 hours after you check in');
     }
+
+    public function test_hosts_are_told_check_out_everywhere(): void
+    {
+        $host = $this->makeHost();
+        $this->actingAs($host);
+
+        $this->get(route('host.dashboard'))->assertOk()->assertSee('until 24 hours after check-out, then moves to your bank');
+        $this->get(route('host.requests'))->assertOk()->assertSee('You are paid 24 hours after check-out.');
+
+        foreach (glob(app_path('Notifications/*.php')) as $file) {
+            $this->assertStringNotContainsString('hours after they check in', (string) file_get_contents($file), $file);
+        }
+    }
 }
