@@ -8,6 +8,7 @@ use App\Filament\AdminNavigation;
 use App\Support\Settings;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\TextInput;
+use Filament\Forms\Components\Toggle;
 use Filament\Forms\Concerns\InteractsWithForms;
 use Filament\Forms\Contracts\HasForms;
 use Filament\Forms\Form;
@@ -50,6 +51,13 @@ class ContactSettings extends Page implements HasForms
             'guest_support_email' => $current['guest_support_email'],
             'host_support_email' => $current['host_support_email'],
             'support_hours' => $current['support_hours'],
+            'grievance_name' => $current['grievance_name'],
+            'grievance_designation' => $current['grievance_designation'],
+            'grievance_email' => $current['grievance_email'],
+            'grievance_phone' => $current['grievance_phone'],
+            'alert_email' => $current['alert_email'],
+            'guest_app_on_play' => (bool) $current['guest_app_on_play'],
+            'host_app_on_play' => (bool) $current['host_app_on_play'],
             'company_legal_name' => $current['company_legal_name'],
             'company_address' => $current['company_address'],
             'company_gstin' => $current['company_gstin'],
@@ -89,6 +97,31 @@ class ContactSettings extends Page implements HasForms
                             ->required()->maxLength(100),
                     ]),
 
+                Section::make('Grievance officer')
+                    ->description('Shown on the grievance officer page. Must be a real person living in India.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('grievance_name')->label('Name')->maxLength(120),
+                        TextInput::make('grievance_designation')->label('Designation')->maxLength(120),
+                        TextInput::make('grievance_email')->label('Email')->email()->maxLength(190),
+                        TextInput::make('grievance_phone')->label('Phone (optional)')->maxLength(30),
+                    ]),
+
+                Section::make('Alerts and apps')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('alert_email')
+                            ->label('Send problem alerts to')
+                            ->helperText('Failed payouts and website health problems. Not shown to anyone else.')
+                            ->email()->maxLength(190)->columnSpanFull(),
+                        Toggle::make('guest_app_on_play')
+                            ->label('Guest app is on Google Play')
+                            ->helperText('Turn on only once it is published: the footer then links to it.'),
+                        Toggle::make('host_app_on_play')
+                            ->label('Host app is on Google Play')
+                            ->helperText('Turn on only once it is published: the footer then links to it.'),
+                    ]),
+
                 Section::make('Printed on invoices')
                     ->description('Documents already issued keep whatever was correct at the time.')
                     ->columns(2)
@@ -112,7 +145,7 @@ class ContactSettings extends Page implements HasForms
         $adminId = auth()->id();
 
         foreach ($data as $key => $value) {
-            Settings::set($key, $value, $adminId);
+            Settings::set($key, is_bool($value) ? (int) $value : $value, $adminId);
         }
 
         Notification::make()->title('Saved. The new details are live across the site.')->success()->send();

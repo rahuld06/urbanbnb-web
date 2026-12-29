@@ -363,7 +363,7 @@
                 <label class="sm:col-span-2">
                     <span class="label">GSTIN <span class="text-xs font-normal text-muted">(only if you are GST-registered)</span></span>
                     <input name="gstin" x-model.trim="f.gstin" maxlength="15" placeholder="17ABCDE1234F1Z5" autocomplete="off" class="field num uppercase" :aria-invalid="!!err.gstin">
-                    <span class="mt-1 block text-xs text-muted">With a verified GSTIN you receive the room GST with your payout and file it yourself (0.5% TCS is deducted). Without one, UrbanBnB pays the room GST for you.</span>
+                    <span class="mt-1 block text-xs text-muted">With a verified GSTIN you receive the room GST with your payout and file it yourself ({{ \App\Support\Settings::percent('gst_tcs_bps') }}% TCS is deducted). Without one, UrbanBnB pays the room GST for you.</span>
                     <span class="block text-xs text-red-700" x-text="err.gstin"></span>
                 </label>
             </div>

@@ -45,7 +45,7 @@ final class BookingUpdate extends Notification implements ShouldQueue
         $issue = $problems ? ' Reported: '.implode('; ', $problems).'.' : ' Everything was in order.';
 
         return match ([$this->event, $this->audience]) {
-            ['payment_received', 'guest'] => 'Payment of '.$this->inr($b->total_price_minor).' received. The host has 24 hours to accept; if not, you get it all back.',
+            ['payment_received', 'guest'] => 'Payment of '.$this->inr($b->total_price_minor).' received. The host has '.\App\Support\Settings::get('host_response_window_hours').' hours to accept; if not, you get it all back.',
             ['payment_received', 'admin'] => "{$guest} paid ".$this->inr($b->total_price_minor).'. Waiting for the host to accept.',
             ['confirmed', 'host'] => "You accepted {$guest}. The guest has the address. Show your check-in QR when they arrive.",
             ['confirmed', 'admin'] => 'Host accepted. Payment captured and held.',

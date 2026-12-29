@@ -39,7 +39,7 @@ class HostOnboardingController extends Controller
             'states' => HostOnboardingRequest::STATES,
             'amenities' => collect(HostOnboardingRequest::AMENITIES)
                 ->mapWithKeys(fn ($key) => [$key => config("listings.amenities.{$key}", $key)])->all(),
-            'minPhotos' => HostOnboardingRequest::MIN_PHOTOS,
+            'minPhotos' => Settings::get('signup_min_photos'),
             'commissionPercent' => rtrim(rtrim(number_format(Settings::get('commission_rate_bps') / 100, 2), '0'), '.'),
             'payoutHours' => Settings::get('release_delay_hours'),
             'payoutAfter' => Settings::text('release_after') === 'check_in' ? 'guest check-in' : 'guest check-out',

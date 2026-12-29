@@ -22,14 +22,17 @@ use Illuminate\Support\Facades\DB;
 final class ReviewService
 {
     /** How long after checking out a guest can still write one. */
-    public const WINDOW_DAYS = 30;
+    public static function windowDays(): int
+    {
+        return \App\Support\Settings::get('review_window_days');
+    }
 
     public function canReview(Booking $booking, User $user): bool
     {
         return $booking->customer_id === $user->id
             && in_array($booking->status, [BookingStatus::CheckedIn, BookingStatus::Completed], true)
             && $booking->check_out_date->isPast()
-            && $booking->check_out_date->diffInDays(now()) <= self::WINDOW_DAYS
+            && $booking->check_out_date->diffInDays(now()) <= self::windowDays()
             // relationLoaded keeps the trips page to one query instead of one per booking
             && ($booking->relationLoaded('review')
                 ? $booking->review === null
@@ -42,7 +45,7 @@ final class ReviewService
         if (! $this->canReview($booking, $author)) {
             throw new EscrowException(
                 'This stay cannot be reviewed. Reviews open after check-out and close after '
-                    .self::WINDOW_DAYS.' days.',
+                    .self::windowDays().' days.',
                 'REVIEW_NOT_ALLOWED',
                 422,
             );

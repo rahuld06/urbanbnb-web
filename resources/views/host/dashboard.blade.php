@@ -37,7 +37,7 @@
     <div class="bg-white p-6">
         <p class="text-sm text-muted">Paid to you this year</p>
         <p class="num mt-2 font-display text-[1.75rem] font-extrabold text-ink">₹{{ number_format($releasedYtd / 100, 2) }}</p>
-        <p class="mt-1.5 text-sm text-muted">After our 5% fee</p>
+        <p class="mt-1.5 text-sm text-muted">After our commission</p>
     </div>
     <div class="bg-white p-6">
         <p class="text-sm text-muted">Next payout</p>

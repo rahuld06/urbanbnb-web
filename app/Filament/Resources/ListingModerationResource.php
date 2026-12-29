@@ -315,7 +315,7 @@ class ListingModerationResource extends Resource
                     TimePicker::make('check_in_time')->label('Check in')->seconds(false),
                     TimePicker::make('check_out_time')->label('Check out')->seconds(false),
                     Toggle::make('instant_book')->label('Books instantly')
-                        ->helperText('Off: the host has 24 hours to accept each request.'),
+                        ->helperText('Off: the host has '.\App\Support\Settings::get('host_response_window_hours').' hours to accept each request.'),
                     TextInput::make('min_nights')->numeric()->minValue(1)->maxValue(365),
                     TextInput::make('max_nights')->numeric()->minValue(1)->maxValue(365),
                     TextInput::make('base_guests')->label('Guests included in the price')

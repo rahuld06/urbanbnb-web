@@ -45,9 +45,8 @@ final class InvoiceService
         // fee_gst_minor already includes the commission GST when the guest pays it; show it on its own line.
         $commissionGst = $escrow->commission_gst_payer === 'guest' ? (int) $booking->commission_gst_minor : 0;
         $hostCollectsRoomGst = $escrow->room_gst_to_host_minor > 0;
-        $releaseNote = Settings::text('release_after') === 'check_in'
-            ? 'Released to the host 24 hours after verified check-in.'
-            : 'Released to the host 24 hours after check-out.';
+        $releaseNote = 'Released to the host '.Settings::get('release_delay_hours').' hours after '
+            .(Settings::text('release_after') === 'check_in' ? 'verified check-in.' : 'check-out.');
 
         return $this->issue(
             type: InvoiceType::BookingInvoice,

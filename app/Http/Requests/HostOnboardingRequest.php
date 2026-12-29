@@ -33,8 +33,6 @@ class HostOnboardingRequest extends FormRequest
     /** The amenities offered on this form, in the order shown (keys from config/listings.php). */
     public const AMENITIES = ['wifi', 'parking', 'geyser', 'kitchen', 'breakfast', 'heating', 'power_backup', 'scenic_view', 'pets_allowed', 'washer'];
 
-    public const MIN_PHOTOS = 3;
-
     public function authorize(): bool
     {
         return $this->user() !== null && $this->user()->hostProfile === null && ! $this->user()->isPartner();
@@ -95,7 +93,7 @@ class HostOnboardingRequest extends FormRequest
             'check_in_time' => ['required', 'date_format:H:i'],
             'check_out_time' => ['required', 'date_format:H:i'],
             'house_rules' => ['nullable', 'string', 'max:2000', new \App\Rules\NoContactDetails],
-            'photos' => ['required', 'array', 'min:'.self::MIN_PHOTOS, 'max:10'],
+            'photos' => ['required', 'array', 'min:'.\App\Support\Settings::get('signup_min_photos'), 'max:10'],
             'photos.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'],
 
             // Step 4 — KYC

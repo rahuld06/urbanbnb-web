@@ -53,7 +53,7 @@ class ListingController extends Controller
     public function submit(Listing $listing): ListingResource
     {
         $this->authorize('update', $listing);
-        $min = (int) config('listings.min_photos');
+        $min = \App\Support\Settings::get('min_listing_photos');
         abort_if($listing->photos()->count() < $min, 422, "Add at least {$min} photos before submitting.");
 
         $listing->forceFill([

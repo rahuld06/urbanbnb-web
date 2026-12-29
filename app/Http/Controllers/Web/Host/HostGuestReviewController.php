@@ -27,13 +27,13 @@ class HostGuestReviewController extends Controller
             'pending' => $host->hostedBookings()
                 ->whereIn('status', [BookingStatus::CheckedIn, BookingStatus::Completed])
                 ->whereDate('check_out_date', '<', now()->toDateString())
-                ->whereDate('check_out_date', '>=', now()->subDays(ReviewService::WINDOW_DAYS)->toDateString())
+                ->whereDate('check_out_date', '>=', now()->subDays(ReviewService::windowDays())->toDateString())
                 ->whereNotExists(fn ($q) => $q->selectRaw('1')->from('guest_reviews')->whereColumn('guest_reviews.booking_id', 'bookings.id'))
                 ->with(['listing', 'customer'])
                 ->orderByDesc('check_out_date')
                 ->get(),
             'given' => GuestReview::query()->where('host_id', $host->id)->with(['guest', 'booking.listing'])->latest()->limit(50)->get(),
-            'windowDays' => ReviewService::WINDOW_DAYS,
+            'windowDays' => ReviewService::windowDays(),
         ]);
     }
 

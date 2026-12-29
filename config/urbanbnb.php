@@ -26,7 +26,7 @@ return [
         ],
         'partner' => [
             'code_prefix' => 'PART',
-            'reward_inr' => (float) env('PARTNER_REFERRAL_REWARD_INR', 1000),
+            'reward_inr' => (float) env('PARTNER_REFERRAL_REWARD_INR', 500),
             'reward_type' => 'bank_payout',
         ],
     ],

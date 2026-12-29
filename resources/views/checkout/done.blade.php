@@ -41,7 +41,7 @@
                 <dd class="num text-right font-semibold">{{ $booking->check_in_date->format('j M') }} – {{ $booking->check_out_date->format('j M Y') }}</dd></div>
         </dl>
         <p class="mt-4 text-center text-sm text-muted">
-            {{ $awaitingHost ? 'The host has 24 hours to accept. If they do not, you get it all back.' : 'Your stay is confirmed.' }}
+            {{ $awaitingHost ? 'The host has '.\App\Support\Settings::get('host_response_window_hours').' hours to accept. If they do not, you get it all back.' : 'Your stay is confirmed.' }}
         </p>
         <div class="mt-5 grid gap-2">
             <a href="{{ route('trips') }}" class="btn btn-primary">View booking</a>
@@ -62,7 +62,7 @@
         </h1>
         <p class="mx-auto mt-2 max-w-[48ch]">
             @if ($awaitingHost)
-                We are holding your money. {{ $listing->host->name ?? 'The host' }} has 24 hours to accept.
+                We are holding your money. {{ $listing->host->name ?? 'The host' }} has {{ \App\Support\Settings::get('host_response_window_hours') }} hours to accept.
                 If they decline or do not answer, you get every rupee back automatically.
             @else
                 {{ $listing->host->name ?? 'Your host' }} has accepted. We hold your payment until
@@ -111,11 +111,11 @@
         <p class="font-semibold">What happens next</p>
         <ol class="mt-2 list-decimal space-y-1 pl-5">
             @if ($awaitingHost)
-                <li>The host accepts within 24 hours, or you are refunded in full.</li>
+                <li>The host accepts within {{ \App\Support\Settings::get('host_response_window_hours') }} hours, or you are refunded in full.</li>
             @endif
             <li>The exact address appears on your trips page once the booking is confirmed.</li>
             <li>Show your check-in code to the host when you arrive.</li>
-            <li>If anything is wrong, tell us within 24 hours of arriving and we hold the payout.</li>
+            <li>If anything is wrong, tell us within {{ \App\Support\Settings::get('problem_report_hours') }} hours of arriving and we hold the payout.</li>
         </ol>
     </div>
 

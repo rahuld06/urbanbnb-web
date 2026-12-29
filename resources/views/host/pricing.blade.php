@@ -7,7 +7,7 @@
     <h1 class="mt-3 text-2xl font-bold text-ink">Pricing rules</h1>
     <p class="mt-1 text-sm text-muted">
         Your base price is ₹{{ number_format($listing->nightly_price_minor / 100) }} a night. Rules move it up or down
-        for the stays they match. Prices never go below 10% of your base or above the site limits, and a booking keeps
+        for the stays they match. Prices never go below {{ max(10, \App\Support\Settings::get('pricing_min_percent_of_base')) }}% of your base or above the site limits, and a booking keeps
         the price it was quoted.
     </p>
 

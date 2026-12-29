@@ -43,7 +43,7 @@ final class BookingRequestReceived extends Notification implements ShouldQueue
             ->line('**You receive:** '.$this->inr($escrow?->host_payout_minor ?? 0).' after our commission')
             ->line($deadline
                 ? '**Answer by '.$deadline->format('j M, g:ia').'.** After that the request expires and the guest is refunded in full.'
-                : 'Please answer within 24 hours.')
+                : 'Please answer within '.\App\Support\Settings::get('host_response_window_hours').' hours.')
             ->action('Open booking requests', url('/host/requests'));
     }
 
@@ -52,7 +52,7 @@ final class BookingRequestReceived extends Notification implements ShouldQueue
         return new Alert(
             key: 'booking_request',
             title: 'New booking request',
-            body: $this->booking->listing->title.', '.$this->dates($this->booking).'. Please respond within 24 hours.',
+            body: $this->booking->listing->title.', '.$this->dates($this->booking).'. Please respond within '.\App\Support\Settings::get('host_response_window_hours').' hours.',
             vars: [$this->booking->listing->title, $this->dates($this->booking)],
             url: route('host.requests'),
         );

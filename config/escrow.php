@@ -20,6 +20,10 @@ return [
     // Standard online card authorisations last about 7 days; keep this well inside that.
     'host_response_window_hours' => (int) env('ESCROW_HOST_RESPONSE_HOURS', 24),
 
+    // How soon after check-in guests are asked to report a problem. This is the
+    // wording on the site; reports are accepted until the host is paid.
+    'problem_report_hours' => (int) env('PROBLEM_REPORT_HOURS', 24),
+
     // Safety valve: payouts above this (minor units) wait for an admin.
     'manual_review_threshold_minor' => (int) env('ESCROW_MANUAL_REVIEW_MINOR', 50_000_00),
 

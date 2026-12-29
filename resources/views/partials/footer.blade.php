@@ -44,13 +44,14 @@
             @endforeach
         </div>
 
-        {{-- The Android apps: links once they are on Google Play (config/apps.php) --}}
+        {{-- The Android apps: links once they are on Google Play (admin: Contact and company) --}}
         <div class="mt-12">
             <h2 class="text-sm font-bold uppercase tracking-wider text-white/65">Android apps</h2>
             <ul class="mt-4 flex flex-wrap gap-3 text-sm">
                 @foreach (['guest' => 'For guests', 'host' => 'For hosts'] as $key => $for)
                     @php
                         $app = config("apps.{$key}");
+                        $app['on_play'] = (bool) \App\Support\Settings::get($key.'_app_on_play');
                         $tag = $app['on_play'] ? 'a' : 'div';
                     @endphp
                     <li>

@@ -46,7 +46,7 @@ class HostLandingController extends Controller
             // short application form). Signed out: sign in first, then the desk.
             'startUrl' => $user !== null ? route('host.dashboard') : route('login', ['redirect' => $dashboard]),
             'signUpUrl' => $user !== null ? null : route('register', ['redirect' => $dashboard]),
-            'commissionPercent' => config('escrow.commission_rate_bps') / 100,
+            'commissionPercent' => \App\Support\Settings::get('commission_rate_bps') / 100,
             'payoutWhen' => \App\Support\PayoutTiming::afterShort(), // "24 hours after check-out"
             'support' => ['email' => Company::hostEmail()] + Company::support(),
             'referralCode' => ReferralLink::current($request),

@@ -46,7 +46,7 @@ class BankAccountController extends Controller
 
     private function present($p): array
     {
-        $cooldown = (int) config('payments.destination_change_cooldown_hours');
+        $cooldown = \App\Support\Settings::get('payout_change_hold_hours');
 
         return [
             'method' => $p->payout_method,

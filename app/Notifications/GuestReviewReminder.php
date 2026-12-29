@@ -32,7 +32,7 @@ final class GuestReviewReminder extends Notification implements ShouldQueue
             ->line($this->booking->customer->name.' stayed at '.$this->booking->listing->title.' ('.$this->dates($this->booking).').')
             ->line('A short review helps other hosts decide on future requests. It takes a minute.')
             ->action('Review your guest', route('host.guest-reviews'))
-            ->line('Guest reviews close '.\App\Services\Reviews\ReviewService::WINDOW_DAYS.' days after check-out.');
+            ->line('Guest reviews close '.\App\Services\Reviews\ReviewService::windowDays().' days after check-out.');
     }
 
     public function toAlert(object $notifiable): Alert
