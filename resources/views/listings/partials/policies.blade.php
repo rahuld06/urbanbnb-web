@@ -1,5 +1,5 @@
 {{-- House rules, cancellation terms and room list, shown beside the price so nothing is a surprise at checkout. --}}
-@php($tier = config("cancellation.policies.{$listing->cancellation_policy}") ?? config('cancellation.policies.platform'))
+@php($tier = \App\Services\Cancellation\CancellationTiers::find($listing->cancellation_policy))
 <div class="mt-6 space-y-4 rounded-lg border border-line p-4 text-sm">
     <div>
         <p class="font-semibold text-ink">House rules</p>

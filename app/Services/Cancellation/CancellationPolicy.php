@@ -14,15 +14,16 @@ final class CancellationPolicy
 {
     public static function exists(string $key): bool
     {
-        return array_key_exists($key, (array) config('cancellation.policies'));
+        return array_key_exists($key, CancellationTiers::all());
     }
 
-    /** Share of the stay refunded, in basis points, for a cancellation made now. */
-    public static function refundBps(string $policy, CarbonInterface $arrival, CarbonInterface $now): int
+    /**
+     * Share of the stay refunded, in basis points, for a cancellation made now.
+     *
+     * @param  list<array{0: int, 1: int}>  $steps
+     */
+    public static function refundBps(array $steps, CarbonInterface $arrival, CarbonInterface $now): int
     {
-        $steps = config("cancellation.policies.{$policy}.steps")
-            ?? config('cancellation.policies.'.config('cancellation.default').'.steps');
-
         // Negative once arrival has passed; the last step always matches.
         $hoursLeft = (int) floor(($arrival->getTimestamp() - $now->getTimestamp()) / 3600);
 
@@ -39,16 +40,17 @@ final class CancellationPolicy
      * Money back for a cancellation, split so the caller can refund each part
      * the right way.
      *
+     * @param  list<array{0: int, 1: int}>  $steps
      * @return array{stay_refund_minor: int, deposit_refund_minor: int, bps: int}
      */
     public static function refund(
-        string $policy,
+        array $steps,
         CarbonInterface $arrival,
         CarbonInterface $now,
         int $stayMinor,
         int $depositMinor,
     ): array {
-        $bps = self::refundBps($policy, $arrival, $now);
+        $bps = self::refundBps($steps, $arrival, $now);
 
         return [
             'stay_refund_minor' => intdiv($stayMinor * $bps + 5_000, 10_000),

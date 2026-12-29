@@ -233,7 +233,7 @@
                 <label class="block">
                     <span class="label mb-1">Cancellation policy</span>
                     <select name="cancellation_policy" class="field">
-                        @foreach (config('cancellation.policies') as $key => $policy)
+                        @foreach (\App\Services\Cancellation\CancellationTiers::all() as $key => $policy)
                             <option value="{{ $key }}" @selected(old('cancellation_policy', $listing->cancellation_policy ?? 'platform') === $key)>{{ $policy['label'] }}: {{ $policy['summary'] }}</option>
                         @endforeach
                     </select>

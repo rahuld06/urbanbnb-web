@@ -387,7 +387,10 @@ final class EscrowService
                     'payout_mode' => $payout->mode ?? $e->payout_mode,
                     'released_at' => now(),
                 ]);
-            $e->booking->forceFill(['status' => BookingStatus::Completed, 'completed_at' => now()])->save();
+            // A guest who cancelled with a part refund never stayed: the host is paid, the booking stays cancelled.
+            if ($e->booking->status !== BookingStatus::Cancelled) {
+                $e->booking->forceFill(['status' => BookingStatus::Completed, 'completed_at' => now()])->save();
+            }
             $this->invoices->payoutStatement($e->refresh());
             $e->host->notify(new PayoutSent($e));
             \App\Services\Notify\BookingEvents::tell($e->booking, 'payout_sent', [], ['amount_minor' => $e->payableToHostMinor()]);
@@ -412,7 +415,9 @@ final class EscrowService
                 ]);
 
             if ($wasReleased) {
-                $e->booking->forceFill(['status' => BookingStatus::CheckedIn, 'completed_at' => null])->save();
+                if ($e->booking->status !== BookingStatus::Cancelled) {
+                    $e->booking->forceFill(['status' => BookingStatus::CheckedIn, 'completed_at' => null])->save();
+                }
                 Log::channel('escrow')->critical('escrow.payout_reversed', ['escrow' => $e->reference, 'reason' => $payout->failureReason]);
             }
         }

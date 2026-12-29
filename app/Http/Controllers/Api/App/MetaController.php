@@ -13,6 +13,7 @@ use App\Models\ListingNight;
 use App\Models\Page;
 use App\Models\Review;
 use App\Support\Company;
+use App\Support\PayoutTiming;
 use App\Support\Settings;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -69,6 +70,9 @@ class MetaController extends Controller
             'support_phone' => $support['phone'],
             'support_whatsapp' => $support['whatsapp'],
             'support_hours' => $support['hours'],
+            'payout_timing' => PayoutTiming::afterShort(),
+            'problem_report_hours' => Settings::get('problem_report_hours'),
+            'host_response_hours' => Settings::get('host_response_window_hours'),
             'host_referral_reward_inr' => (float) Settings::get('host_reward_inr'),
             'partner_referral_reward_inr' => (float) Settings::get('partner_reward_inr'),
         ]);
@@ -81,7 +85,7 @@ class MetaController extends Controller
         return response()->json([
             'slug' => $page->slug,
             'title' => $page->title,
-            'body_html' => (string) $page->body,
+            'body_html' => $page->filled(),
             'updated_at' => $page->updated_at?->toIso8601String(),
         ]);
     }

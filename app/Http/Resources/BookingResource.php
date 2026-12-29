@@ -37,6 +37,9 @@ class BookingResource extends JsonResource
             'gst_minor' => (int) $this->fee_gst_minor + (int) $this->room_gst_minor,
             'unit_id' => $this->unit_id,
             'cancellation_policy' => $this->cancellation_policy,
+            'cancel_note' => $this->when($isGuest && $this->relationLoaded('escrowTransaction')
+                && in_array($this->status->value, ['pending_payment', 'requested', 'confirmed'], true),
+                fn () => app(\App\Services\BookingService::class)->cancelNote($this->resource)),
             'cancellation_refund_minor' => $this->when($this->cancellation_refund_minor !== null, $this->cancellation_refund_minor),
             'total_minor' => $this->total_price_minor,
             'payment_status' => $this->paymentStatus(),

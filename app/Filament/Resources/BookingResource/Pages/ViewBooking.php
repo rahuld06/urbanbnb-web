@@ -47,15 +47,13 @@ class ViewBooking extends Page
     private function buildTerms(Booking $booking): array
     {
         $inr = fn (int $minor) => '₹'.number_format($minor / 100, 2);
-        $policy = (string) ($booking->cancellation_policy ?: 'platform');
         $escrow = $booking->escrowTransaction;
 
         $terms = [
             'room' => $booking->unit_id
                 ? (\App\Models\ListingUnit::query()->find($booking->unit_id)?->name ?? 'Room #'.$booking->unit_id)
                 : 'Whole place',
-            'policy' => (config("cancellation.policies.{$policy}.label") ?? $policy)
-                .' — '.(config("cancellation.policies.{$policy}.summary") ?? ''),
+            'policy' => $booking->cancellationTerms()['label'].' — '.$booking->cancellationTerms()['summary'],
             'extra_guests' => ($booking->extra_guest_fee_minor ?? 0) > 0
                 ? $inr((int) $booking->extra_guest_fee_minor).' extra-guest charge included'
                 : null,

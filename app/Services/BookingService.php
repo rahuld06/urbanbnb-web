@@ -13,6 +13,7 @@ use App\Models\Listing;
 use App\Models\ListingNight;
 use App\Models\ListingUnit;
 use App\Services\Cancellation\CancellationPolicy;
+use App\Services\Cancellation\CancellationTiers;
 use App\Services\Deposits\DepositService;
 use App\Models\User;
 use App\Notifications\BookingDeclined;
@@ -92,6 +93,7 @@ final class BookingService
                     'extra_guest_fee_minor' => $quote->extraGuestFeeMinor,
                     'security_deposit_minor' => $quote->securityDepositMinor,
                     'cancellation_policy' => $listing->cancellation_policy ?? config('cancellation.default'),
+                    'cancellation_terms' => CancellationTiers::find($listing->cancellation_policy),
                     'guest_service_fee_minor' => $quote->guestServiceFeeMinor,
                     'fee_gst_minor' => $quote->guestFeeGstMinor(),
                     'commission_gst_minor' => $quote->commissionGstMinor,
@@ -264,6 +266,18 @@ final class BookingService
         return $booking;
     }
 
+    /** The same, in words for the guest. */
+    public function cancelNote(Booking $booking): string
+    {
+        if ($booking->status !== BookingStatus::Confirmed || ! $booking->escrowTransaction) {
+            return 'You get the full amount back.';
+        }
+        $preview = $this->cancellationPreview($booking);
+
+        return 'You would get ₹'.number_format($preview['refund_minor'] / 100, 2)
+            .' back'.($preview['bps'] < 10_000 ? ' under this place\'s cancellation policy.' : '.');
+    }
+
     /** What the guest would get back if they cancelled right now. For the confirmation dialog. */
     public function cancellationPreview(Booking $booking): array
     {
@@ -271,7 +285,7 @@ final class BookingService
         $stay = self::stayValue($escrow);
 
         $calc = CancellationPolicy::refund(
-            (string) $booking->cancellation_policy,
+            $booking->cancellationTerms()['steps'],
             $booking->scheduled_arrival_at,
             now(),
             $stay,
@@ -340,7 +354,7 @@ final class BookingService
         }
 
         $stay = self::stayValue($escrow);
-        $calc = CancellationPolicy::refund((string) $booking->cancellation_policy,
+        $calc = CancellationPolicy::refund($booking->cancellationTerms()['steps'],
             $booking->scheduled_arrival_at, now(), $stay, $escrow->deposit_minor);
 
         // The host always keeps at least ₹1 of a partial refund; a full one is the other branch.

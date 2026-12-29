@@ -53,7 +53,7 @@ class StoreListingRequest extends FormRequest
             'quiet_hours_end' => ['nullable', 'date_format:H:i', 'required_with:quiet_hours_start'],
             'base_guests' => ['nullable', 'integer', 'min:1', 'lte:max_guests'],
             'extra_guest_fee_minor' => ['sometimes', 'integer', 'min:0', 'max:10000000'],
-            'cancellation_policy' => ['sometimes', Rule::in(array_keys(config('cancellation.policies')))],
+            'cancellation_policy' => ['sometimes', Rule::in(array_keys(\App\Services\Cancellation\CancellationTiers::all()))],
         ];
     }
 }

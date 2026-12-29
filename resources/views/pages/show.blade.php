@@ -19,11 +19,11 @@
 
     <h1 class="text-[26px] font-bold leading-tight text-ink">{{ $page->title }}</h1>
     @if ($page->excerpt)
-        <p class="mt-2 text-[1.0625rem]">{{ $page->excerpt }}</p>
+        <p class="mt-2 text-[1.0625rem]">{{ $page->filled('excerpt') }}</p>
     @endif
 
     {{-- Written by admins in the panel, so the HTML is trusted --}}
-    <div class="page-body mt-8">{!! $page->body !!}</div>
+    <div class="page-body mt-8">{!! $page->filled() !!}</div>
 
     <p class="mt-10 border-t border-line pt-6 text-sm text-muted">
         Last updated {{ $page->updated_at->format('j F Y') }}.

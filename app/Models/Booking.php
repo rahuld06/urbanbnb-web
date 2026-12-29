@@ -25,6 +25,12 @@ class Booking extends Model
         return 'reference';
     }
 
+    /** The cancellation terms this booking was made under. @return array{label: string, summary: string, steps: array} */
+    public function cancellationTerms(): array
+    {
+        return $this->cancellation_terms ?? \App\Services\Cancellation\CancellationTiers::find($this->cancellation_policy);
+    }
+
     protected function casts(): array
     {
         return [
@@ -43,6 +49,7 @@ class Booking extends Model
             'total_price_minor' => 'integer',
             'extra_guest_fee_minor' => 'integer',
             'security_deposit_minor' => 'integer',
+            'cancellation_terms' => 'array',
             'host_response_due_at' => 'datetime',
             'approved_at' => 'datetime',
             'declined_at' => 'datetime',
