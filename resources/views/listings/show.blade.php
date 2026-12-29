@@ -1,5 +1,9 @@
-@extends('layouts.app')
-@section('title', $listing->title)
+@extends('layouts.app', ['structuredData' => \App\Support\Seo::breadcrumb($listing->title, route('stays.show', $listing))])
+@section('title', \App\Support\Seo::stayTitle($listing))
+@section('description', \App\Support\Seo::stayDescription($listing))
+@if ($listing->photos->isNotEmpty())
+    @section('share_image', \Illuminate\Support\Facades\Storage::disk('public')->url($listing->photos->first()->path))
+@endif
 
 @section('content')
 @if ($isPreview ?? false)
@@ -29,7 +33,7 @@
     @if ($listing->rating_count)
         <span>★ {{ number_format((float) $listing->rating_avg, 2) }}</span>
         <span class="text-muted">·</span>
-        <span class="underline">{{ $listing->rating_count }} reviews</span>
+        <span class="underline">{{ $listing->rating_count }} {{ \Illuminate\Support\Str::plural('review', $listing->rating_count) }}</span>
         <span class="text-muted">·</span>
     @endif
     <span class="underline">{{ $listing->locality ? $listing->locality.', ' : '' }}{{ $listing->city }}, {{ $listing->state }}</span>
@@ -158,6 +162,9 @@
                 </p>
             @endif
             @include('partials.map', ['listing' => $listing, 'exact' => $showExactLocation])
+            @if ($guide = \App\Support\ArrivalGuide::cityGuide($listing))
+                <p class="mt-4 text-sm"><a href="{{ route('page', $guide) }}" class="font-semibold underline">{{ $guide->title }}</a></p>
+            @endif
         </div>
     </div>
 

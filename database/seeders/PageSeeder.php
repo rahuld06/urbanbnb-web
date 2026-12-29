@@ -32,7 +32,7 @@ class PageSeeder extends Seeder
             [
                 'slug' => 'how-urbanbnb-protection-works',
                 'title' => 'How UrbanBNB Protection works',
-                'excerpt' => 'Your money sits with us, not the host, until you have arrived and checked the place.',
+                'excerpt' => 'Your money sits with us, not the host, until after your stay.',
                 'footer_group' => 'support',
                 'position' => 10,
                 'body' => <<<'HTML'
@@ -188,14 +188,14 @@ HTML,
             [
                 'slug' => 'about-us',
                 'title' => 'About UrbanBNB',
-                'excerpt' => 'A holiday rental marketplace built around one idea: hold the money until the guest has arrived.',
+                'excerpt' => 'A holiday rental marketplace built around one idea: hold the money until the stay is over.',
                 'footer_group' => 'company',
                 'position' => 10,
                 'body' => <<<'HTML'
 <p>UrbanBNB is a marketplace for holiday rentals in India. Guests book a place, we hold the payment, and the host is paid 24 hours after check-out.</p>
 
 <h2>Why it works that way</h2>
-<p>Paying a stranger in advance for a place you have never seen is the weak point in every rental marketplace. Holding the money until the guest is standing in the property fixes the incentive: a host earns by delivering what they advertised.</p>
+<p>Paying a stranger in advance for a place you have never seen is the weak point in every rental marketplace. Holding the money until after check-out fixes the incentive: a host earns by delivering what they advertised.</p>
 
 <h2>What we check</h2>
 <p>Every host is verified before their first listing goes live: photo ID, PAN, and proof the property is theirs. Every listing is reviewed by a person before it is published. Payout accounts are verified with a ₹1 test credit.</p>

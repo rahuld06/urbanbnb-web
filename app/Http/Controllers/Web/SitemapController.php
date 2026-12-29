@@ -25,7 +25,8 @@ class SitemapController extends Controller
                 ->map(fn ($l) => ['loc' => route('stays.show', $l), 'lastmod' => $l->updated_at]))
             ->merge(Page::query()->published()->orderBy('id')->get(['slug', 'updated_at'])
                 ->map(fn ($p) => ['loc' => route('page', $p), 'lastmod' => $p->updated_at]))
-            ->push(['loc' => route('grievance'), 'lastmod' => null]);
+            ->merge(collect(['host.landing', 'support', 'partner.show', 'grievance'])
+                ->map(fn ($name) => ['loc' => route($name), 'lastmod' => null]));
 
         $xml = '<?xml version="1.0" encoding="UTF-8"?>'."\n"
             .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'."\n";

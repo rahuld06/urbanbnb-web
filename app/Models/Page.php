@@ -32,6 +32,13 @@ class Page extends Model
         return $query->where('is_published', true);
     }
 
+    /** Published city guides that no footer group lists already. */
+    public static function cityGuides(): \Illuminate\Support\Collection
+    {
+        return static::query()->published()->where(fn (Builder $q) => $q->whereNull('footer_group')->orWhere('footer_group', 'none'))
+            ->where('slug', 'like', 'city-guide-%')->orderBy('title')->get(['slug', 'title']);
+    }
+
     /** Grouped for the footer, in display order. */
     public static function footerGroups(): array
     {

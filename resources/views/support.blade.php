@@ -1,5 +1,6 @@
 @extends('layouts.app')
-@section('title', 'Help')
+@section('title', 'Help and Contact: WhatsApp, Phone and Email | UrbanBNB')
+@section('description', 'Reach UrbanBNB on WhatsApp, phone or email about a booking, a stay or hosting.')
 
 @section('content')
 @include('partials.hero-landscape', ['heading' => 'We are one message away', 'subheading' => 'One number for guests and hosts alike, and an inbox for each. Have your booking reference ready and we can see the payment, the stay and the host on our side.'])

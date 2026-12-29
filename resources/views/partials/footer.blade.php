@@ -33,6 +33,9 @@
                             <li><a href="{{ route('host.landing') }}" class="transition-colors hover:text-white">Become a host</a></li>
                             <li><a href="{{ route('partner.show') }}" class="transition-colors hover:text-white">Freelancer partners</a></li>
                         @endif
+                        @foreach ($key === 'company' ? \App\Models\Page::cityGuides() : [] as $page)
+                            <li><a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a></li>
+                        @endforeach
                         @foreach ($groups[$key] ?? [] as $page)
                             <li><a href="{{ route('page', $page) }}" class="transition-colors hover:text-white">{{ $page->title }}</a></li>
                         @endforeach

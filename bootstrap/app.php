@@ -34,6 +34,7 @@ return Application::configure(basePath: dirname(__DIR__))
             ? route('login', ['redirect' => $request->getRequestUri()])
             : route('login'));
 
+        $middleware->append(\App\Http\Middleware\OneAddress::class);
         $middleware->prepend(\App\Http\Middleware\TraceRequest::class);
         $middleware->append(\App\Http\Middleware\SecurityHeaders::class);
 

@@ -3,7 +3,7 @@
     <div class="mx-auto flex max-w-[1280px] items-center gap-4 px-4 py-2.5 sm:px-6 sm:py-4 lg:px-10">
         <a href="{{ route('home') }}" class="flex shrink-0 items-center" aria-label="UrbanBNB home">
             {{-- One logo on every screen size, just scaled down on phones --}}
-            <img src="{{ asset('urbanbnb-logo.png') }}" alt="UrbanBNB" width="1240" height="412" class="h-8 w-auto sm:h-9">
+            <img src="{{ asset('urbanbnb-logo-small.webp') }}" alt="UrbanBNB" width="330" height="110" class="h-8 w-auto sm:h-9">
         </a>
 
         {{-- Centre navigation. Every item goes somewhere real: a link that
