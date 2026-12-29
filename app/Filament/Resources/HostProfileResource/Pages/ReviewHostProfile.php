@@ -61,7 +61,7 @@ class ReviewHostProfile extends ViewRecord
                 ->tooltip(fn () => app(\App\Services\Verification\VerificationService::class)->isComplete($this->record->user)
                     ? null
                     : 'Still needed: '.implode(', ', app(\App\Services\Verification\VerificationService::class)->missing($this->record->user)))
-                ->visible(fn () => $this->record->status !== HostStatus::Approved)
+                ->visible(fn () => auth()->user()->canModerate() && $this->record->status !== HostStatus::Approved)
                 ->action(function () {
                     $this->record->forceFill([
                         'status' => HostStatus::Approved,
@@ -84,7 +84,7 @@ class ReviewHostProfile extends ViewRecord
                         ->helperText('The host sees this on their application page.')
                         ->required()->minLength(10)->maxLength(500),
                 ])
-                ->visible(fn () => $this->record->status === HostStatus::PendingReview)
+                ->visible(fn () => auth()->user()->canModerate() && $this->record->status === HostStatus::PendingReview)
                 ->action(function (array $data) {
                     $this->record->forceFill([
                         'status' => HostStatus::Rejected,

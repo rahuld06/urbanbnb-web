@@ -168,7 +168,7 @@ class ListingModerationResource extends Resource
     {
         return Action::make('approve')
             ->label('Approve')
-            ->visible(fn (Listing $record) => $record->status !== ListingStatus::Approved)
+            ->visible(fn (Listing $record) => auth()->user()->canModerate() && $record->status !== ListingStatus::Approved)
             ->color('success')
             ->icon('heroicon-o-check')
             ->requiresConfirmation()
@@ -193,7 +193,7 @@ class ListingModerationResource extends Resource
     {
         return Action::make('reject')
             ->label('Reject')
-            ->visible(fn (Listing $record) => $record->status !== ListingStatus::Rejected)
+            ->visible(fn (Listing $record) => auth()->user()->canModerate() && $record->status !== ListingStatus::Rejected)
             ->color('danger')
             ->icon('heroicon-o-x-mark')
             ->form([
@@ -323,7 +323,7 @@ class ListingModerationResource extends Resource
                         ->numeric()->minValue(1)->maxValue(50),
                     $rupees(TextInput::make('extra_guest_fee_minor')->label('Per extra guest, per night')),
                     Select::make('cancellation_policy')->label('Cancellation policy')
-                        ->options(fn () => collect(config('cancellation.policies'))->map(fn ($p) => $p['label']))
+                        ->options(fn () => collect(\App\Services\Cancellation\CancellationTiers::all())->map(fn ($p) => $p['label']))
                         ->helperText('Applies to new bookings only.')
                         ->required(),
                 ]),
@@ -396,8 +396,8 @@ class ListingModerationResource extends Resource
                         ? $inr($state).' per guest per night above '.$record->base_guests
                         : 'No extra-guest charge'),
                 TextEntry::make('cancellation_policy')->label('Cancellation')
-                    ->formatStateUsing(fn ($state) => config("cancellation.policies.{$state}.label") ?? $state)
-                    ->helperText(fn (Listing $record) => config("cancellation.policies.{$record->cancellation_policy}.summary")),
+                    ->formatStateUsing(fn ($state) => \App\Services\Cancellation\CancellationTiers::find($state)['label'])
+                    ->helperText(fn (Listing $record) => \App\Services\Cancellation\CancellationTiers::find($record->cancellation_policy)['summary']),
                 TextEntry::make('min_nights')->label('Stay length')
                     ->formatStateUsing(fn ($state, Listing $record) => 'Min '.($record->min_nights ?? 1)
                         .($record->max_nights ? ', max '.$record->max_nights : '').' nights'),

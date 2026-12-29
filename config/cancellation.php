@@ -16,6 +16,14 @@
 return [
     'default' => 'platform',
 
+    // Starting values for the three tiers an admin can change (Fees and timings).
+    // 'steps' and 'summary' below are the same rules; CancellationTiers rebuilds them from these.
+    'editable' => [
+        'flexible' => ['full_hours' => 24, 'part_hours' => 0, 'part_percent' => 50],
+        'moderate' => ['full_hours' => 120, 'part_hours' => 48, 'part_percent' => 50],
+        'strict' => ['full_hours' => 336, 'part_hours' => 168, 'part_percent' => 50],
+    ],
+
     'policies' => [
         'platform' => [
             'label' => 'Full refund until arrival',

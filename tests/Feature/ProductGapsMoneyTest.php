@@ -239,6 +239,26 @@ final class ProductGapsMoneyTest extends TestCase
         $this->assertSame(EscrowStatus::RefundedToCustomer, $booking->escrowTransaction->refresh()->status);
     }
 
+    public function test_a_booking_cancelled_with_a_part_refund_stays_cancelled_when_the_host_is_paid(): void
+    {
+        $booking = $this->confirmedBooking(['cancellation_policy' => 'moderate'], '2026-12-04', '2026-12-06');
+        app(BookingService::class)->cancelByCustomer($booking, $booking->customer, null);
+        $e = $booking->escrowTransaction->refresh();
+        $e->forceFill(['status' => EscrowStatus::PayoutProcessing, 'payout_reference' => 'pout_1'])->save();
+        $sync = fn (string $state) => app(\App\Services\Escrow\EscrowService::class)
+            ->syncPayout($e->refresh(), new \App\Services\Payments\Data\PayoutResult(state: $state, reference: 'pout_1'));
+
+        $sync('processed');
+        $this->assertSame(EscrowStatus::ReleasedToHost, $e->refresh()->status, 'the host still gets their share');
+        $this->assertSame(BookingStatus::Cancelled, $booking->refresh()->status);
+        $this->travelTo('2026-12-08 12:00:00');
+        $this->assertFalse(app(\App\Services\Reviews\ReviewService::class)->canReview($booking, $booking->customer));
+
+        $sync('failed');   // the bank sends the payout back
+        $this->assertSame(EscrowStatus::HeldInEscrow, $e->refresh()->status);
+        $this->assertSame(BookingStatus::Cancelled, $booking->refresh()->status);
+    }
+
     // ── rooms ───────────────────────────────────────────────────────────────
 
     public function test_a_property_with_rooms_must_be_booked_by_room(): void

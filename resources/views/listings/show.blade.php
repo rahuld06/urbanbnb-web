@@ -70,8 +70,8 @@
                 <div>
                     <p class="font-semibold text-ink">Covered by UrbanBNB Protection</p>
                     <p class="mt-1 text-sm">
-                        We keep the money until {{ \App\Support\PayoutTiming::after() }}. Cancel any time before arrival and
-                        you get all of it back.
+                        We keep the money until {{ \App\Support\PayoutTiming::after() }}. If you cancel, this stay's
+                        policy decides your refund: {{ \App\Services\Cancellation\CancellationTiers::find($listing->cancellation_policy)['summary'] }}
                     </p>
                 </div>
             </div>

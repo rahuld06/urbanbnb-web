@@ -18,7 +18,7 @@ class ReviewListing extends ViewRecord
 
     protected function getHeaderActions(): array
     {
-        $pending = fn () => $this->record->status === ListingStatus::PendingApproval;
+        $pending = fn () => auth()->user()->canModerate() && $this->record->status === ListingStatus::PendingApproval;
 
         return [
             Action::make('approve')

@@ -127,7 +127,7 @@
         <div class="mx-auto grid max-w-5xl gap-5 sm:grid-cols-3">
             @foreach ([
                 [\App\Support\Settings::get('problem_report_hours').'h', 'to raise a problem after check-in', 'We hold the host\'s payout while we look into it'],
-                ['100%', 'back if you cancel before arrival', 'Including our fee'],
+                ['100%', 'back if the host does not accept', 'Including our fee'],
                 ['Every', 'host verified before going live', 'ID, PAN and proof of the property'],
             ] as $fact)
                 <div class="flex items-start gap-3">

@@ -46,7 +46,7 @@ class ListingResource extends JsonResource
             'guidebook' => $this->when($isOwner, $this->guidebook),
             'cancellation_policy' => [
                 'key' => $this->cancellation_policy,
-                'summary' => config("cancellation.policies.{$this->cancellation_policy}.summary"),
+                'summary' => \App\Services\Cancellation\CancellationTiers::find($this->cancellation_policy)['summary'],
             ],
             'units' => $this->whenLoaded('units', fn () => $this->units->where('is_active', true)->values()->map(fn ($u) => [
                 'id' => $u->id,

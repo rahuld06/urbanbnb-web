@@ -36,7 +36,11 @@ class FeeSettings extends Page implements HasForms
 
     /** Whole numbers saved exactly as typed. */
     private const PLAIN = ['partner_reward_inr', 'host_reward_inr', 'problem_report_hours', 'deposit_claim_hours',
-        'payout_change_hold_hours', 'review_window_days', 'signup_min_photos'];
+        'payout_change_hold_hours', 'review_window_days', 'signup_min_photos',
+        'cancel_flexible_full_hours', 'cancel_flexible_part_hours', 'cancel_flexible_part_percent',
+        'cancel_moderate_full_hours', 'cancel_moderate_part_hours', 'cancel_moderate_part_percent',
+        'cancel_strict_full_hours', 'cancel_strict_part_hours', 'cancel_strict_part_percent',
+    ];
 
     public ?array $data = [];
 
@@ -140,7 +144,7 @@ class FeeSettings extends Page implements HasForms
                     ]),
 
                 Section::make('Rules for stays and hosts')
-                    ->description('These apply to current stays too. If your Terms or help pages mention one of them, change it there as well (Pages).')
+                    ->description('These apply to current stays too. The website\'s written pages update by themselves where they use a code such as [problem_hours] (see Pages).')
                     ->columns(2)
                     ->schema([
                         TextInput::make('problem_report_hours')
@@ -163,6 +167,35 @@ class FeeSettings extends Page implements HasForms
                             ->label('Photos required to apply as a host')
                             ->helperText('On the short application. A listing needs the number set above before review.')
                             ->numeric()->integer()->required()->minValue(1)->maxValue(10),
+                    ]),
+
+                Section::make('Cancellation policies')
+                    ->description('Hosts pick one for each listing. New bookings only: bookings already made keep the terms the guest agreed to. '
+                        .'Set "Part refund until" to 0 to give the part refund right up to check-in. 24 hours = 1 day. '
+                        .'The fourth choice, full refund until arrival, never changes.')
+                    ->columns(3)
+                    ->schema([
+                        TextInput::make('cancel_flexible_full_hours')->label('Flexible: full refund until')
+                            ->numeric()->integer()->suffix('hours before')->required()->minValue(1)->maxValue(2160),
+                        TextInput::make('cancel_flexible_part_hours')->label('Part refund until')
+                            ->numeric()->integer()->suffix('hours before')->required()->minValue(0)->lt('cancel_flexible_full_hours')
+                            ->validationMessages(['lt' => 'This must be closer to check-in than the full refund.']),
+                        TextInput::make('cancel_flexible_part_percent')->label('Part refund')
+                            ->numeric()->integer()->suffix('%')->required()->minValue(0)->maxValue(99),
+                        TextInput::make('cancel_moderate_full_hours')->label('Moderate: full refund until')
+                            ->numeric()->integer()->suffix('hours before')->required()->minValue(1)->maxValue(2160),
+                        TextInput::make('cancel_moderate_part_hours')->label('Part refund until')
+                            ->numeric()->integer()->suffix('hours before')->required()->minValue(0)->lt('cancel_moderate_full_hours')
+                            ->validationMessages(['lt' => 'This must be closer to check-in than the full refund.']),
+                        TextInput::make('cancel_moderate_part_percent')->label('Part refund')
+                            ->numeric()->integer()->suffix('%')->required()->minValue(0)->maxValue(99),
+                        TextInput::make('cancel_strict_full_hours')->label('Strict: full refund until')
+                            ->numeric()->integer()->suffix('hours before')->required()->minValue(1)->maxValue(2160),
+                        TextInput::make('cancel_strict_part_hours')->label('Part refund until')
+                            ->numeric()->integer()->suffix('hours before')->required()->minValue(0)->lt('cancel_strict_full_hours')
+                            ->validationMessages(['lt' => 'This must be closer to check-in than the full refund.']),
+                        TextInput::make('cancel_strict_part_percent')->label('Part refund')
+                            ->numeric()->integer()->suffix('%')->required()->minValue(0)->maxValue(99),
                     ]),
 
                 Section::make('GST on top of the guest price')

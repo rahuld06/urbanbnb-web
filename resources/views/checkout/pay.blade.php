@@ -91,8 +91,9 @@
             <section class="rounded-2xl bg-white p-6 shadow-pill">
                 <h2 class="font-bold text-ink">Cancellation policy</h2>
                 <p class="mt-2 text-sm">
-                    <span class="font-semibold text-ink">Free cancellation before check-in.</span>
-                    Cancel any time before you arrive and the full amount comes back, including our fee.
+                    <span class="font-semibold text-ink">{{ $booking->cancellationTerms()['label'] }}.</span>
+                    {{ $booking->cancellationTerms()['summary'] }}
+                    A full refund includes our fee; a partial one does not.
                     Once you have checked in, raise an issue within {{ \App\Support\Settings::get('problem_report_hours') }} hours instead and we hold the payout.
                 </p>
             </section>

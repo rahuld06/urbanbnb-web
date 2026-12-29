@@ -36,18 +36,18 @@ class PageSeeder extends Seeder
                 'footer_group' => 'support',
                 'position' => 10,
                 'body' => <<<'HTML'
-<p>Booking somewhere sight unseen means trusting a stranger with your money. We take that risk off you by holding the payment ourselves until the stay has actually started.</p>
+<p>Booking somewhere sight unseen means trusting a stranger with your money. We take that risk off you by holding the payment ourselves until after your stay.</p>
 
 <h2>What happens, step by step</h2>
 <ol>
 <li><strong>You pay when you book.</strong> The money leaves your account, but the host does not receive it. We hold the full amount.</li>
-<li><strong>The host confirms within 24 hours.</strong> If they decline, or simply do not answer, you are refunded in full and nothing is charged.</li>
+<li><strong>The host confirms within [reply_hours] hours.</strong> If they decline, or simply do not answer, you are refunded in full and nothing is charged.</li>
 <li><strong>You arrive and check in.</strong> The host enters the code from your Trips page, which confirms you arrived.</li>
-<li><strong>If everything is as described, the host is paid.</strong> Twenty-four hours after check-out, the money moves to their verified bank account, minus our fee.</li>
+<li><strong>If everything is as described, the host is paid.</strong> The money moves to their verified bank account [payout_time], minus our fee.</li>
 </ol>
 
 <h2>If something is wrong</h2>
-<p>Tell us within that 24-hour window. Raising an issue freezes the payout immediately, so the money stays with us while we look into it. Send photos if you have them. We may refund you in full, decide for the host, or split it, depending on what we find.</p>
+<p>Tell us within [problem_hours] hours of check-in. Raising an issue freezes the payout immediately, so the money stays with us while we look into it. Send photos if you have them. We may refund you in full, decide for the host, or split it, depending on what we find.</p>
 
 <h2>What this does not cover</h2>
 <p>Escrow protects your payment. It is not insurance, and it does not cover personal belongings, travel costs or anything that happens away from the property. For anything of that sort, use your own travel insurance.</p>
@@ -59,26 +59,28 @@ HTML,
             [
                 'slug' => 'cancellation-options',
                 'title' => 'Cancelling a booking',
-                'excerpt' => 'Cancel any time before you check in and the full amount comes back to you.',
+                'excerpt' => 'Cancel any time before you check in. What comes back depends on the policy shown on the stay.',
                 'footer_group' => 'support',
                 'position' => 20,
                 'body' => <<<'HTML'
 <h2>Before you check in</h2>
-<p>Cancel from your <strong>Trips</strong> page and you get everything back, including our fee. Because the money has been sitting with us rather than with the host, there is nothing to claw back.</p>
+<p>Cancel from your <strong>Trips</strong> page. Before you confirm, it shows exactly how much comes back. That depends on the cancellation policy the host chose, which is shown on the stay before you book:</p>
+<p>[cancellation_rules]</p>
+<p>A full refund includes our fee. On a partial refund our fee is not returned. A security deposit always comes back in full.</p>
 <ul>
 <li><strong>Before the host has confirmed:</strong> the hold on your card is released.</li>
-<li><strong>After the host has confirmed:</strong> the payment is refunded to the card or account you paid from.</li>
+<li><strong>After the host has confirmed:</strong> your refund goes to the card or account you paid from.</li>
 </ul>
 <p>Refunds usually reach your bank within five to seven working days, depending on your bank rather than on us.</p>
 
 <h2>After you have checked in</h2>
-<p>Once you are in the property, the cancel button is gone. If the place is not what was described, raise an issue instead within 24 hours of arriving. That freezes the host's payout while we look at it.</p>
+<p>Once you are in the property, the cancel button is gone. If the place is not what was described, raise an issue instead within [problem_hours] hours of check-in. That freezes the host's payout while we look at it.</p>
 
 <h2>If the host cancels</h2>
 <p>You are refunded in full, automatically. Hosts who cancel confirmed bookings repeatedly are removed from the platform.</p>
 
 <h2>If the host never responds</h2>
-<p>A request expires after 24 hours. Nothing is charged, and you are free to book elsewhere.</p>
+<p>A request expires after [reply_hours] hours. Nothing is charged, and you are free to book elsewhere.</p>
 
 <h2>Serious disruptions</h2>
 <p>Floods, landslides, strikes, a property that becomes unsafe: contact us. We can refund outside the normal rules when circumstances clearly warrant it.</p>
@@ -116,12 +118,12 @@ HTML,
             [
                 'slug' => 'how-and-when-you-get-paid',
                 'title' => 'How and when hosts get paid',
-                'excerpt' => 'Twenty-four hours after your guest checks out, straight to your bank account.',
+                'excerpt' => 'Released [payout_time], straight to your bank account.',
                 'footer_group' => 'hosting',
                 'position' => 10,
                 'body' => <<<'HTML'
 <h2>The timing</h2>
-<p>A guest pays when they book, and we hold that money. Twenty-four hours after they check out, we send your share to the bank account or UPI ID you registered. Most payouts arrive the same day by IMPS or NEFT, and you will see the bank reference number against the booking.</p>
+<p>A guest pays when they book, and we hold that money. Your share is released [payout_time] and goes to the bank account or UPI ID you registered. Most payouts arrive the same day by IMPS or NEFT, and you will see the bank reference number against the booking.</p>
 
 <h2>What you receive</h2>
 <p>Your nightly rate plus your cleaning fee, minus our commission. The guest also pays a separate service fee on top, which does not come out of your side.</p>
@@ -136,8 +138,8 @@ HTML,
 
 <h2>Why payouts can be held</h2>
 <ul>
-<li><strong>A guest raised an issue</strong> within 24 hours of check-in. The money stays with us until it is resolved.</li>
-<li><strong>You changed your bank details.</strong> Payouts pause for 72 hours, which protects you if someone gets into your account.</li>
+<li><strong>A guest raised an issue</strong> within [problem_hours] hours of check-in. The money stays with us until it is resolved.</li>
+<li><strong>You changed your bank details.</strong> Payouts pause for [bank_pause_hours] hours, which protects you if someone gets into your account.</li>
 <li><strong>A large payout</strong> is checked by a person before it goes out.</li>
 </ul>
 
@@ -157,7 +159,7 @@ HTML,
 
 <h2>Be ready</h2>
 <ul>
-<li>Answer booking requests within 24 hours, or they expire.</li>
+<li>Answer booking requests within [reply_hours] hours, or they expire.</li>
 <li>Keep your calendar honest, so you are not cancelling on people.</li>
 <li>Be reachable on arrival day, and check your guest in promptly.</li>
 <li>Clean between stays, properly.</li>
@@ -192,7 +194,7 @@ HTML,
                 'footer_group' => 'company',
                 'position' => 10,
                 'body' => <<<'HTML'
-<p>UrbanBNB is a marketplace for holiday rentals in India. Guests book a place, we hold the payment, and the host is paid 24 hours after check-out.</p>
+<p>UrbanBNB is a marketplace for holiday rentals in India. Guests book a place, we hold the payment, and the host is paid [payout_time].</p>
 
 <h2>Why it works that way</h2>
 <p>Paying a stranger in advance for a place you have never seen is the weak point in every rental marketplace. Holding the money until after check-out fixes the incentive: a host earns by delivering what they advertised.</p>
@@ -277,16 +279,16 @@ HTML,
 <h2>Bookings and payment</h2>
 <ul>
 <li>A booking is confirmed only when the host accepts it, or immediately where instant booking is on.</li>
-<li>The guest pays at the time of booking. We hold the money and release it to the host 24 hours after check-out.</li>
+<li>The guest pays at the time of booking. We hold the money and release it to the host [payout_time].</li>
 <li>Our fees are shown before you pay. The guest pays a service fee; the host pays a commission.</li>
 <li>Prices are in Indian rupees.</li>
 </ul>
 
 <h2>Cancellations</h2>
-<p>A guest may cancel any time before check-in for a full refund. Once checked in, cancellation is replaced by raising an issue within 24 hours. Repeated cancellations by a host may cost them their account.</p>
+<p>A guest may cancel any time before check-in. The refund follows the cancellation policy shown on the stay when it was booked. Once checked in, cancellation is replaced by raising an issue within [problem_hours] hours. Repeated cancellations by a host may cost them their account.</p>
 
 <h2>Disputes</h2>
-<p>Raise an issue within 24 hours of checking in and we will hold the payout while we look at it. We decide on the evidence both sides provide, and we may refund in full, in part, or not at all. This does not affect your right to go to court or to a consumer forum.</p>
+<p>Raise an issue within [problem_hours] hours of checking in and we will hold the payout while we look at it. We decide on the evidence both sides provide, and we may refund in full, in part, or not at all. This does not affect your right to go to court or to a consumer forum.</p>
 
 <h2>What hosts promise</h2>
 <ul>

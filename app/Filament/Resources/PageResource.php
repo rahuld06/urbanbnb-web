@@ -65,7 +65,9 @@ class PageResource extends Resource
                     ->maxLength(300)->rows(2)->columnSpanFull(),
             ]),
 
-            Section::make('Content')->schema([
+            Section::make('Content')
+                ->description('These codes always show the current setting: '.collect(Page::CODES)->map(fn ($what, $code) => "{$code} = {$what}")->implode('; ').'.')
+                ->schema([
                 RichEditor::make('body')
                     ->label('')
                     ->required()

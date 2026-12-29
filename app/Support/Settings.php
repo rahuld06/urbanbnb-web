@@ -39,6 +39,16 @@ final class Settings
         'problem_report_hours' => ['escrow.problem_report_hours', 'int'],
         'deposit_claim_hours' => ['cancellation.deposit_claim_window_hours', 'int'],
         'payout_change_hold_hours' => ['payments.destination_change_cooldown_hours', 'int'],
+        // Cancellation policies. Bookings already made keep their own copy.
+        'cancel_flexible_full_hours' => ['cancellation.editable.flexible.full_hours', 'int'],
+        'cancel_flexible_part_hours' => ['cancellation.editable.flexible.part_hours', 'int'],
+        'cancel_flexible_part_percent' => ['cancellation.editable.flexible.part_percent', 'int'],
+        'cancel_moderate_full_hours' => ['cancellation.editable.moderate.full_hours', 'int'],
+        'cancel_moderate_part_hours' => ['cancellation.editable.moderate.part_hours', 'int'],
+        'cancel_moderate_part_percent' => ['cancellation.editable.moderate.part_percent', 'int'],
+        'cancel_strict_full_hours' => ['cancellation.editable.strict.full_hours', 'int'],
+        'cancel_strict_part_hours' => ['cancellation.editable.strict.part_hours', 'int'],
+        'cancel_strict_part_percent' => ['cancellation.editable.strict.part_percent', 'int'],
         'review_window_days' => ['listings.review_window_days', 'int'],
         'signup_min_photos' => ['listings.signup_min_photos', 'int'],
 

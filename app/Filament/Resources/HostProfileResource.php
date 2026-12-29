@@ -299,7 +299,7 @@ class HostProfileResource extends Resource
                 Action::make('reject')
                     ->color('danger')->icon('heroicon-o-x-mark')
                     ->form([Textarea::make('reason')->required()->maxLength(500)])
-                    ->visible(fn (HostProfile $record) => $record->status === HostStatus::PendingReview)
+                    ->visible(fn (HostProfile $record) => auth()->user()->canModerate() && $record->status === HostStatus::PendingReview)
                     ->action(function (HostProfile $record, array $data) {
                         $record->forceFill([
                             'status' => HostStatus::Rejected,
@@ -321,7 +321,7 @@ class HostProfileResource extends Resource
                     ->color('info')
                     ->requiresConfirmation()
                     ->modalDescription(fn (HostProfile $record) => "Bank says \"{$record->bank_registered_name}\"; host entered \"{$record->bank_account_holder}\". Accept?")
-                    ->visible(fn (HostProfile $record) => $record->bank_registered_name !== null && $record->bank_validated_at === null)
+                    ->visible(fn (HostProfile $record) => auth()->user()->canMoveMoney() && $record->bank_registered_name !== null && $record->bank_validated_at === null)
                     ->action(fn (HostProfile $record) => $record->forceFill([
                         'bank_validated_at' => now(),
                         'is_bank_mandate_verified' => true,
@@ -383,7 +383,7 @@ class HostProfileResource extends Resource
                 Action::make('suspend')
                     ->color('danger')->icon('heroicon-o-no-symbol')
                     ->requiresConfirmation()
-                    ->visible(fn (HostProfile $record) => $record->status === HostStatus::Approved)
+                    ->visible(fn (HostProfile $record) => auth()->user()->canManageUsers() && $record->status === HostStatus::Approved)
                     ->action(fn (HostProfile $record) => $record->forceFill(['status' => HostStatus::Suspended])->save()),
             ]);
     }

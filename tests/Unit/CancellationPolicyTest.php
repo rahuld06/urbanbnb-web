@@ -5,21 +5,25 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Services\Cancellation\CancellationPolicy;
+use App\Services\Cancellation\CancellationTiers;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
 final class CancellationPolicyTest extends TestCase
 {
+    use RefreshDatabase;
+
     private function bps(string $policy, string $hoursBefore): int
     {
         $arrival = CarbonImmutable::parse('2026-12-20 14:00:00');
 
-        return CancellationPolicy::refundBps($policy, $arrival, $arrival->modify($hoursBefore));
+        return CancellationPolicy::refundBps(CancellationTiers::find($policy)['steps'], $arrival, $arrival->modify($hoursBefore));
     }
 
     public function test_every_configured_policy_ends_in_a_catch_all_step_and_never_exceeds_full(): void
     {
-        foreach ((array) config('cancellation.policies') as $key => $policy) {
+        foreach (CancellationTiers::all() as $key => $policy) {
             $steps = $policy['steps'];
             $this->assertSame(0, (int) end($steps)[0], "$key must end with a step that always matches (0 hours)");
             foreach ($steps as [$h, $b]) {
@@ -33,9 +37,14 @@ final class CancellationPolicyTest extends TestCase
         }
     }
 
+    public function test_the_admin_defaults_match_the_config_file(): void
+    {
+        $this->assertSame(config('cancellation.policies'), CancellationTiers::all());
+    }
+
     public function test_refund_never_grows_as_arrival_approaches(): void
     {
-        foreach (array_keys((array) config('cancellation.policies')) as $key) {
+        foreach (array_keys(CancellationTiers::all()) as $key) {
             $last = 10_001;
             foreach (['-60 days', '-14 days', '-7 days', '-5 days', '-2 days', '-30 hours', '-1 hour', '+3 hours'] as $when) {
                 $now = $this->bps($key, $when);
@@ -71,12 +80,12 @@ final class CancellationPolicyTest extends TestCase
     public function test_money_rounds_to_the_paisa_and_the_deposit_is_untouched(): void
     {
         $arrival = CarbonImmutable::parse('2026-12-20 14:00:00');
-        $r = CancellationPolicy::refund('flexible', $arrival, $arrival->modify('-60 days'), 333_333, 150_000);
+        $r = CancellationPolicy::refund(CancellationTiers::find('flexible')['steps'], $arrival, $arrival->modify('-60 days'), 333_333, 150_000);
 
         $this->assertSame(333_333, $r['stay_refund_minor']);
         $this->assertSame(150_000, $r['deposit_refund_minor']);
 
-        $half = CancellationPolicy::refund('moderate', $arrival, $arrival->modify('-3 days'), 100_001, 0);
+        $half = CancellationPolicy::refund(CancellationTiers::find('moderate')['steps'], $arrival, $arrival->modify('-3 days'), 100_001, 0);
         $this->assertContains($half['bps'], [0, 5_000, 10_000]);
         $this->assertSame((int) round(100_001 * $half['bps'] / 10_000), $half['stay_refund_minor']);
     }
