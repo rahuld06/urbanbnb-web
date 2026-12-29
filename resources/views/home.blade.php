@@ -126,7 +126,7 @@
     <section class="-mx-4 sm:-mx-6 border-b border-line bg-white px-4 py-5 sm:px-6 lg:-mx-10 lg:px-10">
         <div class="mx-auto grid max-w-5xl gap-5 sm:grid-cols-3">
             @foreach ([
-                ['24h', 'to raise a problem after check-in', 'We hold the host\'s payout while we look into it'],
+                [\App\Support\Settings::get('problem_report_hours').'h', 'to raise a problem after check-in', 'We hold the host\'s payout while we look into it'],
                 ['100%', 'back if you cancel before arrival', 'Including our fee'],
                 ['Every', 'host verified before going live', 'ID, PAN and proof of the property'],
             ] as $fact)
@@ -147,7 +147,9 @@
     </section>
 @endunless
 
-@include('partials.category-strip')
+@if ($totalStays > 0)
+    @include('partials.category-strip')
+@endif
 
 @php
     $nights = ($filters['check_in'] ?? null) && ($filters['check_out'] ?? null)
@@ -180,6 +182,7 @@
         @endif
     </div>
 
+    @if ($totalStays > 0)
     <div class="flex flex-wrap items-center gap-3">
         @if (request()->hasAny(['city', 'category', 'guests', 'adults', 'check_in']))
             <a href="{{ route('home') }}" class="rounded-xl border border-line bg-white px-4 py-2.5 text-sm font-semibold shadow-pill hover:border-ink">
@@ -188,8 +191,11 @@
         @endif
         @include('partials.filters')
     </div>
+    @endif
 </div>
 
+{{-- With no stay live anywhere, there is nothing to count, filter or map --}}
+@if ($totalStays > 0)
 <p class="num mt-2 text-sm text-muted">
     @php
         // Built in PHP rather than inline directives: Blade will not compile an
@@ -212,6 +218,7 @@
     <div id="stay-map" class="skeleton mt-3 hidden h-[26rem] overflow-hidden rounded-2xl border border-line" role="region" aria-label="Map of stays"></div>
     <p id="stay-map-note" class="mt-1 hidden text-xs text-muted">Pins show the general area, not the exact address. Move the map to search that area.</p>
 </div>
+@endif
 
 <div class="mt-6 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
     @forelse ($listings as $listing)
@@ -302,11 +309,19 @@
                 <circle cx="84" cy="34" r="13" fill="#fff" stroke="#16C047" stroke-width="3"/>
                 <path d="m93 43 9 9" stroke="#16C047" stroke-width="3" stroke-linecap="round"/>
             </svg>
-            <p class="mt-6 text-lg font-bold text-ink">No stays match your search</p>
-            <p class="mx-auto mt-1 max-w-[42ch] text-muted">
-                Try different dates, fewer guests, or clear the filters to see everywhere we have places.
-            </p>
-            <a href="{{ route('home') }}" class="btn btn-outline mt-6">Show all stays</a>
+            @if ($totalStays === 0)
+                <p class="mt-6 text-lg font-bold text-ink">New stays in the Northeast are coming soon</p>
+                <p class="mx-auto mt-1 max-w-[42ch] text-muted">
+                    Have a spare room, a cottage or a homestay? List it for free.
+                </p>
+                <a href="{{ route('host.landing') }}" class="btn btn-primary mt-6">List your place</a>
+            @else
+                <p class="mt-6 text-lg font-bold text-ink">No stays match your search</p>
+                <p class="mx-auto mt-1 max-w-[42ch] text-muted">
+                    Try different dates, fewer guests, or clear the filters to see everywhere we have places.
+                </p>
+                <a href="{{ route('home') }}" class="btn btn-outline mt-6">Show all stays</a>
+            @endif
         </div>
     @endforelse
 </div>
@@ -332,6 +347,7 @@
             </p>
 
             {{-- Real figures, taken from the database --}}
+            @if ($totalStays > 0)
             <dl class="mt-8 grid max-w-md grid-cols-2 gap-4">
                 <div class="rounded-2xl bg-white p-5 shadow-pill">
                     <dt class="num text-3xl font-extrabold text-[#00323F]">{{ $totalStays }}</dt>
@@ -346,6 +362,7 @@
                     </dd>
                 </div>
             </dl>
+            @endif
 
             <a href="{{ route('page', 'how-urbanbnb-protection-works') }}" class="btn btn-primary mt-7">
                 How the protection works
@@ -359,8 +376,8 @@
         <div class="grid gap-4 sm:grid-cols-2">
             @foreach ([
                 ['You pay when you book', 'We hold the full amount. The host sees a confirmed booking, not your money.', 'wallet'],
-                ['The host confirms', 'Within 24 hours, or the request expires and you are refunded in full.', 'clock'],
-                [\App\Support\PayoutTiming::fromCheckOut() ? 'You stay' : 'You check in', 'If the place is not as described, tell us within 24 hours of check-in and we hold the payout.', 'key'],
+                ['The host confirms', 'Within '.\App\Support\Settings::get('host_response_window_hours').' hours, or the request expires and you are refunded in full.', 'clock'],
+                [\App\Support\PayoutTiming::fromCheckOut() ? 'You stay' : 'You check in', 'If the place is not as described, tell us within '.\App\Support\Settings::get('problem_report_hours').' hours of check-in and we hold the payout.', 'key'],
                 ['The host is paid', ucfirst(\App\Support\PayoutTiming::afterShort()).', straight to their verified bank account.', 'bank'],
             ] as $index => $step)
                 <div class="rounded-2xl bg-white p-5 shadow-pill {{ $index === 1 ? 'sm:translate-y-5' : '' }}">

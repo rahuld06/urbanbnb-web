@@ -98,7 +98,7 @@
 
             @if (($responseRate ?? 100) < 90)
                 <p class="mt-4 rounded-xl bg-vault-wash px-4 py-3 text-sm text-vault">
-                    Requests you do not answer within 24 hours expire and the guest is refunded. Turning on
+                    Requests you do not answer within {{ \App\Support\Settings::get('host_response_window_hours') }} hours expire and the guest is refunded. Turning on
                     instant booking, or just answering faster, is the single biggest thing you can change.
                 </p>
             @endif

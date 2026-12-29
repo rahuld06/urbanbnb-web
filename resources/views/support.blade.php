@@ -73,7 +73,7 @@
         <div>
             <h2 class="font-bold text-ink">Something is wrong with the place</h2>
             <p class="mt-1 text-sm">
-                Tell us within 24 hours of checking in. While we look into it, the host's payout stays on hold.
+                Tell us within {{ \App\Support\Settings::get('problem_report_hours') }} hours of checking in. While we look into it, the host's payout stays on hold.
             </p>
         </div>
         <div>

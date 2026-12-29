@@ -22,7 +22,7 @@ class PayoutAccountController extends Controller
             'profile' => $profile,
             'label' => $profile->razorpayx_fund_account_id ? RazorpayXPayoutGateway::label($profile)
                 : ($profile->payout_method ? \App\Services\Payments\Payouts\ManualPayoutGateway::label($profile) : null),
-            'cooldownHours' => (int) config('payments.destination_change_cooldown_hours'),
+            'cooldownHours' => \App\Support\Settings::get('payout_change_hold_hours'),
         ]);
     }
 

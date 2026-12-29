@@ -356,8 +356,8 @@ final class BookingService
             $paid += $stayRefund + $gstBack;
         }
 
-        // The guest never arrives, so the host's 24-hour countdown has to start now.
-        $this->escrow->scheduleRelease($escrow, now()->addHours(24), 'Guest cancelled; the host keeps the non-refundable part.');
+        // The guest never arrives, so the host's countdown has to start now.
+        $this->escrow->scheduleRelease($escrow, now()->addHours(\App\Support\Settings::get('release_delay_hours')), 'Guest cancelled; the host keeps the non-refundable part.');
         $booking->nights()->delete();
 
         if ($escrow->deposit_minor > 0) {

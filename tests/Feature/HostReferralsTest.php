@@ -87,7 +87,7 @@ final class HostReferralsTest extends TestCase
 
     public function test_a_host_code_and_an_approved_partner_code_both_link_the_new_host(): void
     {
-        foreach ([[$this->host(), 'host', 'wallet_credit', '500.00', 'UBNB'], [$this->partner(), 'partner', 'bank_payout', '1000.00', 'PART']]
+        foreach ([[$this->host(), 'host', 'wallet_credit', '500.00', 'UBNB'], [$this->partner(), 'partner', 'bank_payout', '500.00', 'PART']]
             as [$referrer, $role, $type, $amount, $prefix]) {
             $this->assertMatchesRegularExpression("/^{$prefix}[A-Z0-9]{4}$/", $referrer->referral_code);
             // Spaces and small letters are forgiven.
@@ -176,7 +176,7 @@ final class HostReferralsTest extends TestCase
         $this->assertNotNull($referral->qualified_at);
         $this->assertNotNull($referral->rewarded_at);
         $entry = RewardLedgerEntry::query()->sole();
-        $this->assertSame([$partner->id, '1000.00', 'bank_payout', null], [$entry->user_id, $entry->amount, $entry->reward_type, $entry->paid_at]);
+        $this->assertSame([$partner->id, '500.00', 'bank_payout', null], [$entry->user_id, $entry->amount, $entry->reward_type, $entry->paid_at]);
 
         // Everything that could fire again.
         try {

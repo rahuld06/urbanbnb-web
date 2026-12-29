@@ -36,7 +36,7 @@ final class DepositService
         return $booking->check_out_date
             ->copy()
             ->setTimeFromTimeString((string) ($booking->listing?->check_out_time ?? '11:00'))
-            ->addHours((int) config('cancellation.deposit_claim_window_hours'));
+            ->addHours(\App\Support\Settings::get('deposit_claim_hours'));
     }
 
     public function canClaim(Booking $booking, User $host): bool
@@ -57,7 +57,7 @@ final class DepositService
 
         if (! $this->canClaim($booking, $host)) {
             throw new EscrowException('A claim can only be made during the stay or in the '
-                .config('cancellation.deposit_claim_window_hours').' hours after check-out.', 'DEPOSIT_CLAIM_CLOSED', 409);
+                .\App\Support\Settings::get('deposit_claim_hours').' hours after check-out.', 'DEPOSIT_CLAIM_CLOSED', 409);
         }
         if ($amountMinor < 100 || $amountMinor > $e->deposit_minor) {
             throw new EscrowException('The claim must be between ₹1 and the deposit of ₹'
@@ -142,7 +142,7 @@ final class DepositService
             ->where('deposit_status', 'held')
             ->whereIn('status', [EscrowStatus::HeldInEscrow, EscrowStatus::PayoutProcessing, EscrowStatus::ReleasedToHost])
             ->whereHas('booking', fn ($q) => $q->where('check_out_date', '<=', now()->subHours(
-                (int) config('cancellation.deposit_claim_window_hours'))->toDateString()))
+                \App\Support\Settings::get('deposit_claim_hours'))->toDateString()))
             ->with('booking.listing')
             ->each(function (EscrowTransaction $e) use (&$returned, &$failed) {
                 if (now()->lt($this->claimDeadline($e->booking))) {

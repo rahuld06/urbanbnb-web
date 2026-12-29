@@ -291,7 +291,7 @@
 
         <ol class="thread mt-6 text-sm">
             <li data-state="done"><p class="font-semibold text-ink">We hold your payment</p></li>
-            <li><p class="font-semibold text-ink">{{ \App\Support\PayoutTiming::fromCheckOut() ? 'You stay' : 'You check in' }}</p><p class="text-muted">Tell us about any problem within 24 hours of check-in</p></li>
+            <li><p class="font-semibold text-ink">{{ \App\Support\PayoutTiming::fromCheckOut() ? 'You stay' : 'You check in' }}</p><p class="text-muted">Tell us about any problem within {{ \App\Support\Settings::get('problem_report_hours') }} hours of check-in</p></li>
             <li><p class="font-semibold text-ink">The host is paid</p></li>
         </ol>
     </aside>

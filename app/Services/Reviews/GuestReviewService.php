@@ -25,7 +25,7 @@ final class GuestReviewService
         return $booking->host_id === $host->id
             && in_array($booking->status, [BookingStatus::CheckedIn, BookingStatus::Completed], true)
             && $booking->check_out_date->isPast()
-            && $booking->check_out_date->diffInDays(now()) <= ReviewService::WINDOW_DAYS
+            && $booking->check_out_date->diffInDays(now()) <= ReviewService::windowDays()
             && ! GuestReview::query()->where('booking_id', $booking->id)->exists();
     }
 
@@ -35,7 +35,7 @@ final class GuestReviewService
         if (! $this->canReview($booking, $host)) {
             throw new EscrowException(
                 'This stay cannot be reviewed. Guests can be reviewed after check-out, for '
-                    .ReviewService::WINDOW_DAYS.' days, once.',
+                    .ReviewService::windowDays().' days, once.',
                 'GUEST_REVIEW_NOT_ALLOWED',
                 422,
             );

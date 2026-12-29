@@ -166,7 +166,7 @@
 
         <section class="card p-6">
             <h2 class="text-lg font-bold text-ink">Price and rules</h2>
-            <p class="mt-1 text-sm text-muted">Enter amounts in rupees. We add a guest fee on top and take 5% of your payout.</p>
+            <p class="mt-1 text-sm text-muted">Enter amounts in rupees. We add a guest fee on top and take {{ \App\Support\Settings::percent('commission_rate_bps') }}% of your payout.</p>
             <div class="mt-4 grid gap-4 sm:grid-cols-3">
                 <label class="block">
                     <span class="label mb-1">Price per night (₹)</span>
@@ -212,7 +212,7 @@
                        class="mt-0.5 rounded border-line text-brand focus:ring-brand">
                 <span class="text-sm">
                     <span class="font-semibold text-ink">Let guests book instantly</span><br>
-                    Without this, you have 24 hours to accept each request before it expires and the guest is refunded.
+                    Without this, you have {{ \App\Support\Settings::get('host_response_window_hours') }} hours to accept each request before it expires and the guest is refunded.
                 </span>
             </label>
         </section>

@@ -57,7 +57,7 @@
     @empty
         <div class="card p-12 text-center">
             <p class="font-display text-lg font-bold text-ink">Nothing waiting on you</p>
-            <p class="mt-1 text-muted">New requests appear here, with 24 hours to accept or decline.</p>
+            <p class="mt-1 text-muted">New requests appear here, with {{ \App\Support\Settings::get('host_response_window_hours') }} hours to accept or decline.</p>
         </div>
     @endforelse
 </div>
@@ -115,7 +115,7 @@
     @if ($deposits->isNotEmpty())
         <h2 class="mt-10 text-lg font-bold text-ink">Security deposits</h2>
         <p class="mt-1 text-sm text-muted">
-            The deposit goes back to the guest {{ config('cancellation.deposit_claim_window_hours') }} hours after check-out
+            The deposit goes back to the guest {{ \App\Support\Settings::get('deposit_claim_hours') }} hours after check-out
             unless you report damage before then.
         </p>
         @foreach ($deposits as $booking)

@@ -78,7 +78,7 @@ final class ReferralService
             'referral_code_used' => self::normalise($code),
             'status' => ReferralStatus::Pending,
             'reward_type' => $terms['reward_type'],
-            'reward_amount' => $terms['reward_inr'],
+            'reward_amount' => \App\Support\Settings::get($role.'_reward_inr'),
         ]);
     }
 

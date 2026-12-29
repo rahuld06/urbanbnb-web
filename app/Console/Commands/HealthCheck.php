@@ -144,7 +144,7 @@ class HealthCheck extends Command
             Log::critical('Health check failed', ['problems' => $problems]);
 
             // A log line alone reaches nobody unless log alerting is set up.
-            if ($to = config('escrow.admin_alert_email')) {
+            if ($to = \App\Support\Settings::text('alert_email')) {
                 try {
                     Mail::raw("UrbanBNB health check found problems:\n\n• ".implode("\n• ", $problems),
                         fn ($m) => $m->to($to)->subject('UrbanBNB health check failed'));

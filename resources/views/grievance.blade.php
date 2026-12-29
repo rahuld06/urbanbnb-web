@@ -1,5 +1,6 @@
 @php
-    $officer = config('company.grievance');
+    $officer = collect(['name', 'designation', 'email', 'phone'])
+        ->mapWithKeys(fn ($k) => [$k => \App\Support\Settings::text('grievance_'.$k)])->all();
     $issuer = \App\Support\Company::issuer();
     $appointed = filled($officer['name']) && filled($officer['email']);
 @endphp

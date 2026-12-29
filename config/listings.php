@@ -5,6 +5,12 @@ return [
     // Keep 5 in production; lower it locally with LISTING_MIN_PHOTOS=1.
     'min_photos' => (int) env('LISTING_MIN_PHOTOS', 5),
 
+    // Photos asked for on the short host application.
+    'signup_min_photos' => 3,
+
+    // Days after check-out that a guest or host can still write a review.
+    'review_window_days' => 30,
+
     // Offered as checkboxes on the host form.
     'amenities' => [
         'wifi' => 'Wi-Fi',

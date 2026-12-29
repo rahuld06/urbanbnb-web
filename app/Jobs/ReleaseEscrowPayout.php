@@ -69,7 +69,7 @@ final class ReleaseEscrowPayout implements ShouldBeUnique, ShouldQueue
             'escrow' => $this->escrow->reference, 'error' => $e->getMessage(),
         ]);
 
-        if ($to = config('escrow.admin_alert_email')) {
+        if ($to = \App\Support\Settings::text('alert_email')) {
             Notification::route('mail', $to)->notify(new EscrowReleaseFailed($this->escrow, $e->getMessage()));
         }
     }

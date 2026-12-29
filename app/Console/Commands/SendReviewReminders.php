@@ -57,7 +57,7 @@ class SendReviewReminders extends Command
     {
         $sent = 0;
         $steps = self::REMINDER_DAYS;
-        $window = ReviewService::WINDOW_DAYS;
+        $window = ReviewService::windowDays();
 
         Booking::query()
             ->whereIn('status', [BookingStatus::CheckedIn, BookingStatus::Completed])

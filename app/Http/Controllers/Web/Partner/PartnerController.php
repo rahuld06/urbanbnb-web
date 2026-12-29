@@ -31,7 +31,7 @@ class PartnerController extends Controller
         return view('partner.show', [
             'user' => $user,
             'phoneVerified' => $user !== null && filled($user->phone) && $user->is_phone_verified,
-            'reward' => (float) config('urbanbnb.referrals.partner.reward_inr'),
+            'reward' => \App\Support\Settings::get('partner_reward_inr'),
         ]);
     }
 

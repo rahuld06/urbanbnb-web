@@ -31,6 +31,17 @@ final class Settings
         'min_listing_photos' => ['listings.min_photos', 'int'],
         'fee_gst_bps' => ['company.invoice.fee_gst_bps', 'int'],
 
+        // Referral rewards, in whole rupees. Copied onto each referral at sign-up.
+        'partner_reward_inr' => ['urbanbnb.referrals.partner.reward_inr', 'int'],
+        'host_reward_inr' => ['urbanbnb.referrals.host.reward_inr', 'int'],
+
+        // Rules for stays and hosts
+        'problem_report_hours' => ['escrow.problem_report_hours', 'int'],
+        'deposit_claim_hours' => ['cancellation.deposit_claim_window_hours', 'int'],
+        'payout_change_hold_hours' => ['payments.destination_change_cooldown_hours', 'int'],
+        'review_window_days' => ['listings.review_window_days', 'int'],
+        'signup_min_photos' => ['listings.signup_min_photos', 'int'],
+
         // GST added on top of the guest's price (off until confirmed; see config/escrow.php).
         'gst_on_top_enabled' => ['escrow.gst.enabled', 'int'],
         'gst_room_exempt_upto_minor' => ['escrow.gst.room_exempt_upto_minor', 'int'],
@@ -58,6 +69,19 @@ final class Settings
         'host_support_email' => ['urbanbnb.support.host_email', 'string'],
         'support_hours' => ['company.support.hours', 'string'],
 
+        // Shown at /grievance-officer
+        'grievance_name' => ['company.grievance.name', 'string'],
+        'grievance_designation' => ['company.grievance.designation', 'string'],
+        'grievance_email' => ['company.grievance.email', 'string'],
+        'grievance_phone' => ['company.grievance.phone', 'string'],
+
+        // Told when a payout fails or the health check finds a problem
+        'alert_email' => ['escrow.admin_alert_email', 'string'],
+
+        // Turns "Coming soon" in the footer into a Google Play link
+        'guest_app_on_play' => ['apps.guest.on_play', 'int'],
+        'host_app_on_play' => ['apps.host.on_play', 'int'],
+
         // Printed on invoices
         'company_legal_name' => ['company.legal_name', 'string'],
         'company_address' => ['company.address', 'string'],
@@ -81,8 +105,16 @@ final class Settings
     public static function value(string $key): int|string|null
     {
         [$configKey] = self::DEFINITIONS[$key] ?? [null];
+        $value = self::stored()[$key] ?? ($configKey ? config($configKey) : null);
 
-        return self::stored()[$key] ?? ($configKey ? config($configKey) : null);
+        // Some config files hold a true/false or a decimal.
+        return is_bool($value) || is_float($value) ? (int) $value : $value;
+    }
+
+    /** A rate held in basis points, as people write it: 500 is "5", 50 is "0.5". */
+    public static function percent(string $key): string
+    {
+        return rtrim(rtrim(number_format(self::get($key) / 100, 2), '0'), '.');
     }
 
     /** @return array<string, int|string> only the stored overrides */
@@ -110,7 +142,7 @@ final class Settings
         [, $type] = self::DEFINITIONS[$key];
         $clean = $type === 'int' ? (int) $value : (is_string($value) ? trim($value) : $value);
 
-        $previous = self::get($key);
+        $previous = self::value($key);
 
         PlatformSetting::query()->updateOrCreate(
             ['key' => $key],

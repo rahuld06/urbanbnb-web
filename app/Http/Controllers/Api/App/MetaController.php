@@ -69,8 +69,8 @@ class MetaController extends Controller
             'support_phone' => $support['phone'],
             'support_whatsapp' => $support['whatsapp'],
             'support_hours' => $support['hours'],
-            'host_referral_reward_inr' => (float) config('urbanbnb.referrals.host.reward_inr'),
-            'partner_referral_reward_inr' => (float) config('urbanbnb.referrals.partner.reward_inr'),
+            'host_referral_reward_inr' => (float) Settings::get('host_reward_inr'),
+            'partner_referral_reward_inr' => (float) Settings::get('partner_reward_inr'),
         ]);
     }
 

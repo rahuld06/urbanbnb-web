@@ -81,7 +81,7 @@
                 <ol class="thread mt-4 text-sm">
                     <li data-state="now"><p class="font-semibold text-ink">You pay now</p>
                         <p class="text-muted">Card or UPI. The host is not paid yet.</p></li>
-                    <li><p class="font-semibold text-ink">The host confirms within 24 hours</p>
+                    <li><p class="font-semibold text-ink">The host confirms within {{ \App\Support\Settings::get('host_response_window_hours') }} hours</p>
                         <p class="text-muted">If they decline, you are refunded in full.</p></li>
                     <li><p class="font-semibold text-ink">The host is paid after your stay</p>
                         <p class="text-muted">{{ \App\Support\PayoutTiming::after() }}, if you raise nothing.</p></li>
@@ -93,7 +93,7 @@
                 <p class="mt-2 text-sm">
                     <span class="font-semibold text-ink">Free cancellation before check-in.</span>
                     Cancel any time before you arrive and the full amount comes back, including our fee.
-                    Once you have checked in, raise an issue within 24 hours instead and we hold the payout.
+                    Once you have checked in, raise an issue within {{ \App\Support\Settings::get('problem_report_hours') }} hours instead and we hold the payout.
                 </p>
             </section>
         </div>

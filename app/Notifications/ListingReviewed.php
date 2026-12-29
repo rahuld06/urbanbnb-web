@@ -33,7 +33,7 @@ final class ListingReviewed extends Notification implements ShouldQueue
             return $this->hostMail($this->listing->title.' is live')
                 ->greeting('Your place is published')
                 ->line($this->listing->title.' is now visible to guests and can be booked.')
-                ->line('Keep your calendar honest and answer requests within 24 hours, '
+                ->line('Keep your calendar honest and answer requests within '.\App\Support\Settings::get('host_response_window_hours').' hours, '
                     .'or they expire and the guest is refunded.')
                 ->action('View your listing', url('/stays/'.$this->listing->public_id));
         }

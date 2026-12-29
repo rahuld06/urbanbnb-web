@@ -28,7 +28,7 @@ final class SupportEmailsTest extends TestCase
     {
         $this->getJson('/api/v1/app-config')->assertOk()
             ->assertJson(['guest_support_email' => 'care@urbanbnb.in', 'host_support_email' => 'hostsupport@urbanbnb.in',
-                'host_referral_reward_inr' => 500, 'partner_referral_reward_inr' => 1000]);
+                'host_referral_reward_inr' => 500, 'partner_referral_reward_inr' => 500]);
     }
 
     public function test_the_config_value_and_an_admin_change_both_reach_the_apps_and_the_pages(): void

@@ -431,7 +431,7 @@ final class EscrowService
             return null;
         }
 
-        $cooldown = (int) config('payments.destination_change_cooldown_hours');
+        $cooldown = Settings::get('payout_change_hold_hours');
 
         return match (true) {
             $e->frozen_at !== null,

@@ -8,6 +8,7 @@ use App\Enums\PartnerStatus;
 use App\Enums\ReferralStatus;
 use App\Models\HostReferral;
 use App\Models\User;
+use App\Support\Settings;
 
 /** What a host or partner sees about their referrals: same data for the website and the app. */
 final class ReferralSummary
@@ -25,7 +26,7 @@ final class ReferralSummary
         return [
             'code' => $code,
             'share_url' => $code ? url('/host').'?ref='.$code : null,
-            'reward_inr' => (float) config('urbanbnb.referrals.'.($user->isPartner() ? 'partner' : 'host').'.reward_inr'),
+            'reward_inr' => (float) Settings::get($user->isPartner() ? 'partner_reward_inr' : 'host_reward_inr'),
             'counts' => [
                 // "Qualified" is waiting for our team, so it is still pending to them.
                 'pending' => $referrals->whereIn('status', [ReferralStatus::Pending, ReferralStatus::Qualified])->count(),

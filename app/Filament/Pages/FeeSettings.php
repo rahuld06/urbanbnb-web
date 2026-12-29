@@ -34,6 +34,10 @@ class FeeSettings extends Page implements HasForms
 
     protected static string $view = 'filament.pages.fee-settings';
 
+    /** Whole numbers saved exactly as typed. */
+    private const PLAIN = ['partner_reward_inr', 'host_reward_inr', 'problem_report_hours', 'deposit_claim_hours',
+        'payout_change_hold_hours', 'review_window_days', 'signup_min_photos'];
+
     public ?array $data = [];
 
     public static function canAccess(): bool
@@ -45,7 +49,7 @@ class FeeSettings extends Page implements HasForms
     {
         $current = Settings::current();
 
-        $this->form->fill([
+        $this->form->fill(array_intersect_key($current, array_flip(self::PLAIN)) + [
             'guest_service_fee_percent' => $current['guest_service_fee_bps'] / 100,
             'commission_percent' => $current['commission_rate_bps'] / 100,
             'release_delay_hours' => $current['release_delay_hours'],
@@ -118,6 +122,47 @@ class FeeSettings extends Page implements HasForms
                             ->label('GST on our fees')
                             ->helperText('Applied to the guest service fee and host commission on new invoices. Confirm the rate with your accountant.')
                             ->numeric()->suffix('%')->required()->minValue(0)->maxValue(30)->step(0.01),
+                    ]),
+
+                Section::make('Referral rewards')
+                    ->description('Paid for each referred host once they are verified, have a first listing approved and you confirm it. '
+                        .'New referrals only: each one keeps the amount it was promised at sign-up.')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('partner_reward_inr')
+                            ->label('Freelancer partner earns')
+                            ->helperText('Per host, paid to their bank. Shown on the partner page.')
+                            ->numeric()->integer()->prefix('₹')->required()->minValue(0)->maxValue(100000),
+                        TextInput::make('host_reward_inr')
+                            ->label('Host earns')
+                            ->helperText('Per host they refer, added to their reward balance.')
+                            ->numeric()->integer()->prefix('₹')->required()->minValue(0)->maxValue(100000),
+                    ]),
+
+                Section::make('Rules for stays and hosts')
+                    ->description('These apply to current stays too. If your Terms or help pages mention one of them, change it there as well (Pages).')
+                    ->columns(2)
+                    ->schema([
+                        TextInput::make('problem_report_hours')
+                            ->label('Guests are asked to report problems within')
+                            ->helperText('After check-in. This is what the site and emails say; a report is still accepted until the host is paid.')
+                            ->numeric()->integer()->suffix('hours')->required()->minValue(1)->maxValue(168),
+                        TextInput::make('deposit_claim_hours')
+                            ->label('Hosts can claim against a deposit for')
+                            ->helperText('After check-out. Then the deposit goes back to the guest.')
+                            ->numeric()->integer()->suffix('hours')->required()->minValue(1)->maxValue(168),
+                        TextInput::make('payout_change_hold_hours')
+                            ->label('Pause payouts after a bank change for')
+                            ->helperText('Protects a host whose account was broken into. At least 24.')
+                            ->numeric()->integer()->suffix('hours')->required()->minValue(24)->maxValue(336),
+                        TextInput::make('review_window_days')
+                            ->label('Reviews can be written for')
+                            ->helperText('After check-out, for guests and hosts.')
+                            ->numeric()->integer()->suffix('days')->required()->minValue(7)->maxValue(90),
+                        TextInput::make('signup_min_photos')
+                            ->label('Photos required to apply as a host')
+                            ->helperText('On the short application. A listing needs the number set above before review.')
+                            ->numeric()->integer()->required()->minValue(1)->maxValue(10),
                     ]),
 
                 Section::make('GST on top of the guest price')
@@ -198,6 +243,10 @@ class FeeSettings extends Page implements HasForms
         Settings::set('manual_review_threshold_minor', (int) round(((float) $data['manual_review_threshold_rupees']) * 100), $adminId);
         Settings::set('min_listing_photos', (int) $data['min_listing_photos'], $adminId);
         Settings::set('fee_gst_bps', (int) round(((float) $data['fee_gst_percent']) * 100), $adminId);
+
+        foreach (self::PLAIN as $key) {
+            Settings::set($key, (int) $data[$key], $adminId);
+        }
 
         $gstWasOn = (bool) Settings::get('gst_on_top_enabled');
         Settings::set('gst_on_top_enabled', $data['gst_on_top_enabled'] ? 1 : 0, $adminId);

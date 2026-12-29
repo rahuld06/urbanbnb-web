@@ -32,7 +32,7 @@ final class ReviewReminder extends Notification implements ShouldQueue
             ->line('You stayed at '.$this->booking->listing->title.' ('.$this->dates($this->booking).').')
             ->line('A few honest sentences help the next guest decide, and tell the host what to keep doing.')
             ->action('Write your review', route('reviews.create', $this->booking))
-            ->line('Reviews close '.\App\Services\Reviews\ReviewService::WINDOW_DAYS.' days after check-out.')
+            ->line('Reviews close '.\App\Services\Reviews\ReviewService::windowDays().' days after check-out.')
             ->line('You can switch these reminders off under your profile, in email preferences.');
     }
 
