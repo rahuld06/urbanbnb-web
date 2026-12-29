@@ -1,5 +1,6 @@
 @extends('layouts.app')
-@section('title', 'Become an UrbanBNB freelancer partner')
+@section('title', 'Become an UrbanBNB Freelancer Partner and Earn')
+@section('description', 'Bring homestays to UrbanBNB as a freelancer partner and earn.')
 
 @section('content')
 <div class="mx-auto max-w-lg">

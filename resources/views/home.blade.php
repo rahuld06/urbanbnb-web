@@ -1,5 +1,6 @@
-@extends('layouts.app')
-@section('title', 'UrbanBNB — holiday rentals with UrbanBNB Protection')
+@extends('layouts.app', ['structuredData' => \App\Support\Seo::organization()])
+@section('title', 'Homestays and Holiday Rentals in Shillong | UrbanBNB')
+@section('description', 'Book homestays and holiday rentals in Shillong. We hold your payment and pay the host '.\App\Support\PayoutTiming::afterShort().', and every host is verified before going live.')
 
 @section('content')
 @unless (request()->hasAny(['city', 'category', 'guests', 'adults', 'check_in']))
@@ -321,7 +322,7 @@
             </p>
 
             <h2 class="mt-5 max-w-[16ch] text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] text-[#00323F] sm:text-[38px]">
-                Your money stays with us until you arrive.
+                Your money stays with us until after your stay.
             </h2>
 
             <p class="mt-4 max-w-[50ch] text-[15px] leading-relaxed text-[#00323F]/85">

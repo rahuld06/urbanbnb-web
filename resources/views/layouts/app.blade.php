@@ -5,6 +5,21 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'UrbanBNB')</title>
+    @hasSection('description')
+        <meta name="description" content="@yield('description')">
+        <meta property="og:description" content="@yield('description')">
+    @endif
+    <link rel="canonical" href="{{ \App\Support\Seo::canonical(request()) }}">
+    {{-- What WhatsApp, Facebook and Instagram show when a link is shared --}}
+    <meta property="og:site_name" content="UrbanBNB">
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="@yield('title', 'UrbanBNB')">
+    <meta property="og:url" content="{{ \App\Support\Seo::canonical(request()) }}">
+    <meta property="og:image" content="@yield('share_image', asset('hero-northeast.jpg'))">
+    <meta name="twitter:card" content="summary_large_image">
+    @isset($structuredData)
+        <script type="application/ld+json">{!! json_encode($structuredData, JSON_HEX_TAG | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
+    @endisset
     {{-- Small sizes use the simplified mark; large sizes use the full icon --}}
     @if (\App\Support\Settings::isTesting())
         {{-- A test site in Google's index is worse than no site: people find it,

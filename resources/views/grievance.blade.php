@@ -4,7 +4,8 @@
     $appointed = filled($officer['name']) && filled($officer['email']);
 @endphp
 @extends('layouts.app')
-@section('title', 'Grievance officer')
+@section('title', 'Grievance Officer | UrbanBNB')
+@section('description', 'How to contact the UrbanBNB grievance officer, and what happens after you complain.')
 
 @section('content')
 <article class="mx-auto max-w-2xl">

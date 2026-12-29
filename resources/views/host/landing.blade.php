@@ -1,5 +1,6 @@
 @extends('layouts.app')
-@section('title', 'Host on UrbanBNB · Turn your extra space into steady income')
+@section('title', 'List Your Homestay in Meghalaya or Assam | UrbanBNB')
+@section('description', 'List your room, floor or cottage for free. Guests pay upfront, and your share reaches your bank '.\App\Support\PayoutTiming::afterShort().', minus our commission.')
 
 @section('content')
 @php

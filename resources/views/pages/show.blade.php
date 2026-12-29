@@ -1,5 +1,6 @@
-@extends('layouts.app')
-@section('title', $page->title)
+@extends('layouts.app', ['structuredData' => \App\Support\Seo::breadcrumb($page->title, route('page', $page))])
+@section('title', \App\Support\Seo::pageTitle($page))
+@section('description', \App\Support\Seo::pageDescription($page))
 
 @section('content')
 <article class="mx-auto max-w-2xl">

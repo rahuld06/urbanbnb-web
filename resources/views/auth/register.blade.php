@@ -2,7 +2,7 @@
 @section('title', 'Create your account')
 
 @section('content')
-@include('partials.hero-landscape', ['heading' => 'Create your account', 'subheading' => 'Book somewhere worth coming back to, with your money held until you arrive.'])
+@include('partials.hero-landscape', ['heading' => 'Create your account', 'subheading' => 'Book somewhere worth coming back to, with your money held until after your stay.'])
 
 <div class="mx-auto max-w-sm">
 
