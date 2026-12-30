@@ -7,8 +7,11 @@
     {{-- Hero: the banner carries the name and line, so no headline is layered on top --}}
     <section class="relative -mx-4 sm:-mx-6 -mt-6 pb-6 sm:-mt-8 md:overflow-hidden md:pb-0 lg:-mx-10">
         <picture>
+            <source media="(max-width: 767px)" type="image/avif" srcset="{{ asset('hero-northeast-mobile.avif') }}">
             <source media="(max-width: 767px)" type="image/webp" srcset="{{ asset('hero-northeast-mobile.webp') }}">
             <source media="(max-width: 767px)" srcset="{{ asset('hero-northeast-mobile.jpg') }}">
+            <source type="image/avif" sizes="100vw"
+                    srcset="{{ asset('hero-northeast-1280.avif') }} 1280w, {{ asset('hero-northeast.avif') }} 1800w">
             <source type="image/webp" srcset="{{ asset('hero-northeast.webp') }}">
             <img src="{{ asset('hero-northeast.jpg') }}"
                  alt="UrbanBNB — homestays across Shillong, Cherrapunji, Assam, Meghalaya, Manipur, Mizoram, Nagaland and Arunachal Pradesh."
