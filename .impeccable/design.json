@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-30T06:51:56.806Z",
+  "generatedAt": "2026-12-30T11:18:05.166Z",
   "title": "Design System: UrbanBNB",
   "extensions": {
     "colorMeta": {
@@ -541,7 +541,7 @@
   ],
   "narrative": {
     "northStar": "The Trusted Hill Host",
-    "overview": "UrbanBNB should feel like a local host in the hills who is warm, organised and straight about money. The greens come from the landscape. The neutrals are sand, not grey. The scenery appears in the banner, the photos and the drawn hills on the sign-in page, and the rest of the page stays quiet so people can book.\n\nMoney is explained in plain words next to the action it affects. Payment states have their own colours, because a payment being held is neither good news nor bad news.\n\nIt must never look like a copy of Airbnb, a pushy discount site, a cold bank app or a luxury hotel brand.",
+    "overview": "UrbanBNB should feel like a local host in the hills who is warm, organised and straight about money. The greens come from the landscape. The neutrals are sand, not grey. The scenery appears in the photos, the drawn hills on the sign-in page and the drawn hill village at the top of the home and host pages (guests arriving on one, a host greeting them on the other), and the rest of the page stays quiet so people can book.\n\nMoney is explained in plain words next to the action it affects. Payment states have their own colours, because a payment being held is neither good news nor bad news.\n\nIt must never look like a copy of Airbnb, a pushy discount site, a cold bank app or a luxury hotel brand.",
     "keyCharacteristics": [
       "One bright green for the thing to press, and dark green for headings and anchors.",
       "White pages, sand hairlines and sand hover states.",
@@ -598,6 +598,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "659de7bcdb3e7dff4650123b964ae9a665a24cc8f38119909d05a4c2fe9ac39c"
+    "digest": "57248812c180dd4b77fc60f7ddd5e1eeee08c78a58c0b32e12b5173819f950a9"
   }
 }

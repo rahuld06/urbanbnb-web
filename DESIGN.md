@@ -123,7 +123,7 @@ components:
 
 **Creative North Star: "The Trusted Hill Host"**
 
-UrbanBNB should feel like a local host in the hills who is warm, organised and straight about money. The greens come from the landscape. The neutrals are sand, not grey. The scenery appears in the banner, the photos and the drawn hills on the sign-in page, and the rest of the page stays quiet so people can book.
+UrbanBNB should feel like a local host in the hills who is warm, organised and straight about money. The greens come from the landscape. The neutrals are sand, not grey. The scenery appears in the photos, the drawn hills on the sign-in page and the drawn hill village at the top of the home and host pages (guests arriving on one, a host greeting them on the other), and the rest of the page stays quiet so people can book.
 
 Money is explained in plain words next to the action it affects. Payment states have their own colours, because a payment being held is neither good news nor bad news.
 
