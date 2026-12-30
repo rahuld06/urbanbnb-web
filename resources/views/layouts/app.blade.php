@@ -86,6 +86,7 @@
       html.dark .text-body     { color:#C2D0C7 !important; }
       html.dark .text-muted    { color:#8FA296 !important; }
       html.dark .text-forest   { color:#8FE3AE !important; }
+      html.dark .text-brand-deep { color:#5EE88A !important; }
       html.dark .border-line   { border-color:#24382E !important; }
       html.dark .divide-line > :not([hidden]) ~ :not([hidden]) { border-color:#24382E !important; }
 
@@ -99,6 +100,7 @@
       html.dark .btn-outline { background:#121E19; border-color:#2F4A3C; color:#E9F1EB; }
       html.dark .btn-outline:hover { background:#17241E; border-color:#16C047; }
       html.dark .btn-quiet:hover { background:#17241E; color:#8FE3AE; }
+      html.dark .link-quiet { color:#5EE88A; }
       html.dark .btn-danger { background:#121E19; border-color:#4A2F2C; }
       html.dark .skeleton { background:linear-gradient(100deg,#17241E 30%,#1E2E27 50%,#17241E 70%);
                             background-size:200% 100%; }
@@ -244,6 +246,9 @@
       .thread > li[data-state="now"]::before { background:#B45309; border-color:#B45309; box-shadow:0 0 0 4px #FBEFD6; }
 
       :where(a,button,input,select,textarea):focus-visible { outline:2px solid #222; outline-offset:2px; }
+      /* Light in dark mode, except on the two bands that stay bright. In :where so fields with their own focus style keep it. */
+      :where(html.dark) :where(a,button,input,select,textarea):focus-visible { outline-color:#E9F1EB; }
+      :where(html.dark .landscape-band, html.dark .bg-\[\#00C7E2\]) :where(a,button,input,select,textarea):focus-visible { outline-color:#222; }
       @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
     </style>
     {{-- Built by "npm run css"; goes after the inline styles so utilities win, as before --}}

@@ -35,10 +35,11 @@
         <circle cx="520" cy="86" r="30" fill="#DFF3E6"/>
         <circle cx="520" cy="86" r="18" fill="#C8EBD5"/>
 
-        {{-- Hills: four overlapping layers, each darker and nearer than the last --}}
-        <path fill="#CFEBD8" d="M-40 300c120-70 230-58 330-10s180 54 280 14 230-40 290 2c40 28 60 56 60 56v98H-40Z"/>
-        <path fill="#9ADCB2" d="M-40 336c110-58 206-42 300 2s176 50 266 12 212-30 274 10c30 20 50 44 50 44v16H-40Z"/>
-        <path fill="#44B86C" d="M-40 372c96-46 190-32 276 8s166 44 248 10 196-22 256 14c22 14 40 32 40 32v4H-40Z"/>
+        {{-- Hills: four overlapping layers, each darker and nearer than the last. Each slopes down to the
+             bottom edge on the right, so none of them stops in a straight cut. --}}
+        <path fill="#CFEBD8" d="M-40 300c120-70 230-58 330-10s180 54 280 14 230-40 290 2c60 42 160 112 290 112H-40Z"/>
+        <path fill="#9ADCB2" d="M-40 336c110-58 206-42 300 2s176 50 266 12 212-30 274 10c60 40 120 60 210 60H-40Z"/>
+        <path fill="#44B86C" d="M-40 372c96-46 190-32 276 8s166 44 248 10 196-22 256 14c26 14 60 16 110 16H-40Z"/>
         <path fill="#0E7D2E" d="M-40 404c92-30 182-18 262 12s160 28 236 4 186-8 244 20c16 8 38 22 38 22H-40Z"/>
 
         {{-- A couple of trees for scale, on the dark hill --}}

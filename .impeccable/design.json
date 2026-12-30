@@ -1,0 +1,633 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-30T05:32:13.746Z",
+  "title": "Design System: UrbanBNB",
+  "extensions": {
+    "colorMeta": {
+      "brand": {
+        "role": "primary",
+        "displayName": "Hill Green",
+        "canonical": "#16C047",
+        "tonalRamp": [
+          "oklch(15% 0.124 147)",
+          "oklch(27% 0.165 147)",
+          "oklch(38% 0.207 147)",
+          "oklch(50% 0.207 147)",
+          "oklch(61% 0.207 147)",
+          "oklch(72% 0.176 147)",
+          "oklch(84% 0.103 147)",
+          "oklch(95% 0.041 147)"
+        ]
+      },
+      "brand-deep": {
+        "role": "primary",
+        "displayName": "Deep Leaf",
+        "canonical": "#0B6B28",
+        "tonalRamp": [
+          "oklch(15% 0.079 147)",
+          "oklch(27% 0.105 147)",
+          "oklch(38% 0.131 147)",
+          "oklch(50% 0.131 147)",
+          "oklch(61% 0.131 147)",
+          "oklch(72% 0.111 147)",
+          "oklch(84% 0.065 147)",
+          "oklch(95% 0.026 147)"
+        ]
+      },
+      "brand-on": {
+        "role": "primary",
+        "displayName": "Night Leaf",
+        "canonical": "#04280F",
+        "tonalRamp": [
+          "oklch(15% 0.037 150)",
+          "oklch(27% 0.049 150)",
+          "oklch(38% 0.062 150)",
+          "oklch(50% 0.062 150)",
+          "oklch(61% 0.062 150)",
+          "oklch(72% 0.052 150)",
+          "oklch(84% 0.031 150)",
+          "oklch(95% 0.012 150)"
+        ]
+      },
+      "brand-wash": {
+        "role": "primary",
+        "displayName": "Morning Mist",
+        "canonical": "#E7F7EC",
+        "tonalRamp": [
+          "oklch(15% 0.013 156)",
+          "oklch(27% 0.018 156)",
+          "oklch(38% 0.022 156)",
+          "oklch(50% 0.022 156)",
+          "oklch(61% 0.022 156)",
+          "oklch(72% 0.019 156)",
+          "oklch(84% 0.011 156)",
+          "oklch(95% 0.004 156)"
+        ]
+      },
+      "forest": {
+        "role": "secondary",
+        "displayName": "Pine",
+        "canonical": "#0E3626",
+        "tonalRamp": [
+          "oklch(15% 0.032 163)",
+          "oklch(27% 0.043 163)",
+          "oklch(38% 0.054 163)",
+          "oklch(50% 0.054 163)",
+          "oklch(61% 0.054 163)",
+          "oklch(72% 0.045 163)",
+          "oklch(84% 0.027 163)",
+          "oklch(95% 0.011 163)"
+        ]
+      },
+      "forest-wash": {
+        "role": "secondary",
+        "displayName": "Forest Wash",
+        "canonical": "#E8F0EB",
+        "tonalRamp": [
+          "oklch(15% 0.006 159)",
+          "oklch(27% 0.009 159)",
+          "oklch(38% 0.011 159)",
+          "oklch(50% 0.011 159)",
+          "oklch(61% 0.011 159)",
+          "oklch(72% 0.009 159)",
+          "oklch(84% 0.005 159)",
+          "oklch(95% 0.002 159)"
+        ]
+      },
+      "footer-green": {
+        "role": "secondary",
+        "displayName": "Footer Green",
+        "canonical": "#00520A",
+        "tonalRamp": [
+          "oklch(15% 0.074 144)",
+          "oklch(27% 0.099 144)",
+          "oklch(38% 0.124 144)",
+          "oklch(50% 0.124 144)",
+          "oklch(61% 0.124 144)",
+          "oklch(72% 0.105 144)",
+          "oklch(84% 0.062 144)",
+          "oklch(95% 0.025 144)"
+        ]
+      },
+      "clay": {
+        "role": "tertiary",
+        "displayName": "Clay",
+        "canonical": "#C9743A",
+        "tonalRamp": [
+          "oklch(15% 0.077 52)",
+          "oklch(27% 0.103 52)",
+          "oklch(38% 0.129 52)",
+          "oklch(50% 0.129 52)",
+          "oklch(61% 0.129 52)",
+          "oklch(72% 0.110 52)",
+          "oklch(84% 0.064 52)",
+          "oklch(95% 0.026 52)"
+        ]
+      },
+      "vault": {
+        "role": "tertiary",
+        "displayName": "Held Amber",
+        "canonical": "#B45309",
+        "tonalRamp": [
+          "oklch(15% 0.087 49)",
+          "oklch(27% 0.116 49)",
+          "oklch(38% 0.146 49)",
+          "oklch(50% 0.146 49)",
+          "oklch(61% 0.146 49)",
+          "oklch(72% 0.124 49)",
+          "oklch(84% 0.073 49)",
+          "oklch(95% 0.029 49)"
+        ]
+      },
+      "vault-wash": {
+        "role": "tertiary",
+        "displayName": "Vault Wash",
+        "canonical": "#FBEFD6",
+        "tonalRamp": [
+          "oklch(15% 0.021 85)",
+          "oklch(27% 0.028 85)",
+          "oklch(38% 0.035 85)",
+          "oklch(50% 0.035 85)",
+          "oklch(61% 0.035 85)",
+          "oklch(72% 0.030 85)",
+          "oklch(84% 0.018 85)",
+          "oklch(95% 0.007 85)"
+        ]
+      },
+      "gov": {
+        "role": "tertiary",
+        "displayName": "Moving Indigo",
+        "canonical": "#4338CA",
+        "tonalRamp": [
+          "oklch(15% 0.129 277)",
+          "oklch(27% 0.172 277)",
+          "oklch(38% 0.215 277)",
+          "oklch(50% 0.215 277)",
+          "oklch(61% 0.215 277)",
+          "oklch(72% 0.182 277)",
+          "oklch(84% 0.107 277)",
+          "oklch(95% 0.043 277)"
+        ]
+      },
+      "gov-wash": {
+        "role": "tertiary",
+        "displayName": "Gov Wash",
+        "canonical": "#E7E5FB",
+        "tonalRamp": [
+          "oklch(15% 0.018 290)",
+          "oklch(27% 0.024 290)",
+          "oklch(38% 0.030 290)",
+          "oklch(50% 0.030 290)",
+          "oklch(61% 0.030 290)",
+          "oklch(72% 0.025 290)",
+          "oklch(84% 0.015 290)",
+          "oklch(95% 0.006 290)"
+        ]
+      },
+      "gold": {
+        "role": "tertiary",
+        "displayName": "Rating Gold",
+        "canonical": "#F2A93B",
+        "tonalRamp": [
+          "oklch(15% 0.088 73)",
+          "oklch(27% 0.118 73)",
+          "oklch(38% 0.147 73)",
+          "oklch(50% 0.147 73)",
+          "oklch(61% 0.147 73)",
+          "oklch(72% 0.125 73)",
+          "oklch(84% 0.074 73)",
+          "oklch(95% 0.029 73)"
+        ]
+      },
+      "protection-cyan": {
+        "role": "tertiary",
+        "displayName": "Protection Cyan",
+        "canonical": "#00C7E2",
+        "tonalRamp": [
+          "oklch(15% 0.080 212)",
+          "oklch(27% 0.106 212)",
+          "oklch(38% 0.133 212)",
+          "oklch(50% 0.133 212)",
+          "oklch(61% 0.133 212)",
+          "oklch(72% 0.113 212)",
+          "oklch(84% 0.066 212)",
+          "oklch(95% 0.027 212)"
+        ]
+      },
+      "protection-ink": {
+        "role": "tertiary",
+        "displayName": "Protection Ink",
+        "canonical": "#00323F",
+        "tonalRamp": [
+          "oklch(15% 0.032 221)",
+          "oklch(27% 0.043 221)",
+          "oklch(38% 0.054 221)",
+          "oklch(50% 0.054 221)",
+          "oklch(61% 0.054 221)",
+          "oklch(72% 0.046 221)",
+          "oklch(84% 0.027 221)",
+          "oklch(95% 0.011 221)"
+        ]
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Brick",
+        "canonical": "#B3261E",
+        "tonalRamp": [
+          "oklch(15% 0.107 29)",
+          "oklch(27% 0.143 29)",
+          "oklch(38% 0.178 29)",
+          "oklch(50% 0.178 29)",
+          "oklch(61% 0.178 29)",
+          "oklch(72% 0.152 29)",
+          "oklch(84% 0.089 29)",
+          "oklch(95% 0.036 29)"
+        ]
+      },
+      "danger-wash": {
+        "role": "tertiary",
+        "displayName": "Danger Wash",
+        "canonical": "#FDF3F1",
+        "tonalRamp": [
+          "oklch(15% 0.007 31)",
+          "oklch(27% 0.009 31)",
+          "oklch(38% 0.011 31)",
+          "oklch(50% 0.011 31)",
+          "oklch(61% 0.011 31)",
+          "oklch(72% 0.009 31)",
+          "oklch(84% 0.006 31)",
+          "oklch(95% 0.002 31)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1A1A1A",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "body": {
+        "role": "neutral",
+        "displayName": "Body",
+        "canonical": "#3F3F3F",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "canonical": "#6A6A6A",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "#E4E0D8",
+        "tonalRamp": [
+          "oklch(15% 0.007 85)",
+          "oklch(27% 0.009 85)",
+          "oklch(38% 0.012 85)",
+          "oklch(50% 0.012 85)",
+          "oklch(61% 0.012 85)",
+          "oklch(72% 0.010 85)",
+          "oklch(84% 0.006 85)",
+          "oklch(95% 0.002 85)"
+        ]
+      },
+      "shell": {
+        "role": "neutral",
+        "displayName": "Sand",
+        "canonical": "#F4F1EA",
+        "tonalRamp": [
+          "oklch(15% 0.006 87)",
+          "oklch(27% 0.008 87)",
+          "oklch(38% 0.010 87)",
+          "oklch(50% 0.010 87)",
+          "oklch(61% 0.010 87)",
+          "oklch(72% 0.008 87)",
+          "oklch(84% 0.005 87)",
+          "oklch(95% 0.002 87)"
+        ]
+      },
+      "surface": {
+        "role": "neutral",
+        "displayName": "Surface",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "oklch(15% 0.000 0)",
+          "oklch(27% 0.000 0)",
+          "oklch(38% 0.000 0)",
+          "oklch(50% 0.000 0)",
+          "oklch(61% 0.000 0)",
+          "oklch(72% 0.000 0)",
+          "oklch(84% 0.000 0)",
+          "oklch(95% 0.000 0)"
+        ]
+      },
+      "night": {
+        "role": "neutral",
+        "displayName": "Night",
+        "canonical": "#0B1512",
+        "tonalRamp": [
+          "oklch(15% 0.010 174)",
+          "oklch(27% 0.013 174)",
+          "oklch(38% 0.016 174)",
+          "oklch(50% 0.016 174)",
+          "oklch(61% 0.016 174)",
+          "oklch(72% 0.014 174)",
+          "oklch(84% 0.008 174)",
+          "oklch(95% 0.003 174)"
+        ]
+      },
+      "night-surface": {
+        "role": "neutral",
+        "displayName": "Night Surface",
+        "canonical": "#121E19",
+        "tonalRamp": [
+          "oklch(15% 0.012 167)",
+          "oklch(27% 0.016 167)",
+          "oklch(38% 0.020 167)",
+          "oklch(50% 0.020 167)",
+          "oklch(61% 0.020 167)",
+          "oklch(72% 0.017 167)",
+          "oklch(84% 0.010 167)",
+          "oklch(95% 0.004 167)"
+        ]
+      },
+      "night-line": {
+        "role": "neutral",
+        "displayName": "Night Line",
+        "canonical": "#24382E",
+        "tonalRamp": [
+          "oklch(15% 0.019 162)",
+          "oklch(27% 0.025 162)",
+          "oklch(38% 0.031 162)",
+          "oklch(50% 0.031 162)",
+          "oklch(61% 0.031 162)",
+          "oklch(72% 0.027 162)",
+          "oklch(84% 0.016 162)",
+          "oklch(95% 0.006 162)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "opening headings on main pages. Banner headings go up to 38px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "the page title inside the site."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "section headings and card headings."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "ordinary text."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "the name above a form field."
+      },
+      "eyebrow": {
+        "displayName": "Eyebrow",
+        "purpose": "the small green line above the home page heading."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-rest",
+        "value": "0 1px 2px rgba(14,54,38,.04)",
+        "purpose": "cards."
+      },
+      {
+        "name": "pill",
+        "value": "0 1px 2px rgba(14,54,38,.08), 0 4px 12px rgba(14,54,38,.06)",
+        "purpose": "small controls that sit over photos."
+      },
+      {
+        "name": "panel",
+        "value": "0 8px 24px rgba(14,54,38,.10)",
+        "purpose": "the search bar and open menus."
+      },
+      {
+        "name": "stay-hover",
+        "value": "0 12px 28px rgba(14,54,38,.16)",
+        "purpose": "the photo of a stay card on hover."
+      },
+      {
+        "name": "glow",
+        "value": "0 6px 18px rgba(22,192,71,.35)",
+        "purpose": "the main button on hover."
+      }
+    ],
+    "motion": [
+      {
+        "name": "press",
+        "value": ".18s ease",
+        "purpose": "Buttons: colour, border, shadow and 1px lift."
+      },
+      {
+        "name": "card-lift",
+        "value": ".25s ease",
+        "purpose": "Stay cards rising on hover."
+      },
+      {
+        "name": "photo-drift",
+        "value": ".6s cubic-bezier(.2,.6,.2,1)",
+        "purpose": "Slow zoom on stay photos."
+      },
+      {
+        "name": "shimmer",
+        "value": "1.4s linear infinite",
+        "purpose": "Photo and map boxes while loading."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "lg",
+        "value": "1024px"
+      },
+      {
+        "name": "xl",
+        "value": "1280px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The main action on a page.",
+      "html": "<button class=\"ds-btn-primary\">Reserve</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.625rem;padding:.75rem 1.25rem;font:600 .9375rem Figtree,system-ui,sans-serif;cursor:pointer;transition:transform .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease;border:0;background:linear-gradient(180deg,#1ACB4E,#13A93E);color:#04280F;box-shadow:0 1px 2px rgba(4,40,15,.2)}.ds-btn-primary:hover{background:linear-gradient(180deg,#16C047,#0F8F34);box-shadow:0 6px 18px rgba(22,192,71,.35);transform:translateY(-1px)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:2px solid #222;outline-offset:2px}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Second choice beside the main action.",
+      "html": "<button class=\"ds-btn-outline\">Show map</button>",
+      "css": ".ds-btn-outline{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.625rem;padding:.75rem 1.25rem;font:600 .9375rem Figtree,system-ui,sans-serif;cursor:pointer;transition:transform .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease;border:1px solid #CFCABF;background:#fff;color:#1A1A1A}.ds-btn-outline:hover{border-color:#0E3626;background:#F4F1EA;transform:translateY(-1px);box-shadow:0 4px 12px rgba(14,54,38,.10)}.ds-btn-outline:active{transform:translateY(1px)}.ds-btn-outline:focus-visible{outline:2px solid #222;outline-offset:2px}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Low-key header action.",
+      "html": "<button class=\"ds-btn-quiet\">Become a host</button>",
+      "css": ".ds-btn-quiet{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.625rem;padding:.75rem 1.25rem;font:600 .9375rem Figtree,system-ui,sans-serif;cursor:pointer;transition:transform .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease;border:0;background:transparent;color:#1A1A1A;border-radius:9999px;padding:.625rem 1rem}.ds-btn-quiet:hover{background:#F4F1EA;color:#0B6B28}.ds-btn-quiet:active{transform:translateY(1px)}.ds-btn-quiet:focus-visible{outline:2px solid #222;outline-offset:2px}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Cancelling or deleting.",
+      "html": "<button class=\"ds-btn-danger\">Cancel booking</button>",
+      "css": ".ds-btn-danger{display:inline-flex;align-items:center;justify-content:center;gap:.5rem;border-radius:.625rem;padding:.75rem 1.25rem;font:600 .9375rem Figtree,system-ui,sans-serif;cursor:pointer;transition:transform .18s ease,background-color .18s ease,border-color .18s ease,box-shadow .18s ease,color .18s ease;border:1px solid #E4E0D8;background:#fff;color:#B3261E}.ds-btn-danger:hover{background:#FDF3F1;border-color:#E8C4BF}.ds-btn-danger:active{transform:translateY(1px)}.ds-btn-danger:focus-visible{outline:2px solid #222;outline-offset:2px}"
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "field",
+      "description": "Form field with its label above.",
+      "html": "<label class=\"ds-label\">Email<input class=\"ds-field\" type=\"email\" placeholder=\"you@example.com\"></label>",
+      "css": ".ds-label{display:block;font:700 .75rem Figtree,system-ui,sans-serif;color:#1A1A1A}.ds-field{box-sizing:border-box;display:block;width:100%;margin-top:.25rem;border:1px solid #E4E0D8;border-radius:.5rem;background:#fff;padding:.7rem .85rem;font:400 .9375rem Figtree,system-ui,sans-serif;color:#1A1A1A}.ds-field:hover{border-color:#E4E0D8}.ds-field:focus,.ds-field:focus-visible,.ds-field:active{border-color:#0E3626;outline:none;box-shadow:0 0 0 3px rgba(22,192,71,.15)}"
+    },
+    {
+      "name": "Menu Links",
+      "kind": "nav",
+      "refersTo": "nav-link-active",
+      "description": "Header links; the current page is filled.",
+      "html": "<nav class=\"ds-nav\"><a class=\"ds-nav-link\" href=\"#\" aria-current=\"page\">Stays</a><a class=\"ds-nav-link\" href=\"#\">Help</a></nav>",
+      "css": ".ds-nav{display:flex;gap:.25rem}.ds-nav-link{border-radius:9999px;padding:.5rem .875rem;font:600 .875rem Figtree,system-ui,sans-serif;color:#1A1A1A;text-decoration:none;transition:background-color .15s,color .15s}.ds-nav-link:hover{background:#F4F1EA}.ds-nav-link[aria-current]{background:#E7F7EC;color:#04280F}.ds-nav-link:focus-visible{outline:2px solid #222;outline-offset:2px}.ds-nav-link:active{background:#F4F1EA}"
+    },
+    {
+      "name": "Payment Badges",
+      "kind": "chip",
+      "refersTo": "badge-held",
+      "description": "Where the money is, in words and colour.",
+      "html": "<span class=\"ds-badge\">Protected by UrbanBNB</span> <span class=\"ds-badge ds-badge-moving\">Paying out</span> <span class=\"ds-badge ds-badge-paid\">Released to host</span>",
+      "css": ".ds-badge{display:inline-flex;border-radius:9999px;padding:.25rem .625rem;font:600 .75rem/1rem Figtree,system-ui,sans-serif;color:#B45309;background:#FBEFD6}.ds-badge-moving{color:#4338CA;background:#E7E5FB}.ds-badge-paid{color:#04280F;background:#E7F7EC}"
+    },
+    {
+      "name": "Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Plain container for forms and details.",
+      "html": "<div class=\"ds-card\"><strong class=\"ds-card-title\">Payment details</strong><p class=\"ds-card-text\">We hold your payment and pay the host after your stay.</p></div>",
+      "css": ".ds-card{border:1px solid #E4E0D8;border-radius:.875rem;background:#fff;padding:1.5rem;box-shadow:0 1px 2px rgba(14,54,38,.04);font-family:Figtree,system-ui,sans-serif}.ds-card-title{font-size:1.125rem;color:#1A1A1A}.ds-card-text{margin:.5rem 0 0;font-size:.875rem;line-height:1.25rem;color:#6A6A6A}"
+    },
+    {
+      "name": "Stay Card",
+      "kind": "custom",
+      "description": "A stay in the search results.",
+      "html": "<a class=\"ds-stay\" href=\"#\"><span class=\"ds-stay-photo\"><span class=\"ds-stay-tag\">UrbanBNB Protection</span></span><span class=\"ds-stay-title\">Homestay in Shillong</span><span class=\"ds-stay-text\"><b>₹2,500</b> for 1 night</span></a>",
+      "css": ".ds-stay{display:block;max-width:16rem;text-decoration:none;font-family:Figtree,system-ui,sans-serif;transition:transform .25s ease}.ds-stay:hover{transform:translateY(-4px)}.ds-stay:active{transform:none}.ds-stay:focus-visible{outline:2px solid #222;outline-offset:2px}.ds-stay-photo{position:relative;display:block;aspect-ratio:1;border-radius:.875rem;background:#EDEAE3;transition:box-shadow .25s ease}.ds-stay:hover .ds-stay-photo{box-shadow:0 12px 28px rgba(14,54,38,.16)}.ds-stay-tag{position:absolute;left:.75rem;bottom:.75rem;border-radius:9999px;background:#16C047;color:#04280F;padding:.25rem .625rem;font-size:11px;font-weight:700}.ds-stay-title{display:block;margin-top:.75rem;font-size:15px;font-weight:600;color:#1A1A1A}.ds-stay-text{display:block;margin-top:.375rem;font-size:15px;color:#6A6A6A}.ds-stay-text b{color:#0E3626}@media (prefers-reduced-motion:reduce){.ds-stay,.ds-stay-photo{transition:none}.ds-stay:hover{transform:none}}"
+    },
+    {
+      "name": "Payment Thread",
+      "kind": "custom",
+      "description": "Steps showing where the money is.",
+      "html": "<ol class=\"ds-thread\"><li data-state=\"done\">Payment made</li><li data-state=\"now\">Held by UrbanBNB</li><li>Paid to the host</li></ol>",
+      "css": ".ds-thread{position:relative;margin:0;padding:0 0 0 1.6rem;list-style:none;font:400 .875rem Figtree,system-ui,sans-serif;color:#3F3F3F}.ds-thread::before{content:\"\";position:absolute;left:.4rem;top:.35rem;bottom:.35rem;width:1px;background:#DDD}.ds-thread li{position:relative;padding-bottom:1rem}.ds-thread li:last-child{padding-bottom:0}.ds-thread li::before{content:\"\";position:absolute;left:-1.6rem;top:.3rem;width:.8rem;height:.8rem;box-sizing:border-box;border-radius:999px;background:#fff;border:2px solid #DDD}.ds-thread li[data-state=done]::before{background:#16C047;border-color:#16C047}.ds-thread li[data-state=now]::before{background:#B45309;border-color:#B45309;box-shadow:0 0 0 4px #FBEFD6}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Trusted Hill Host",
+    "overview": "UrbanBNB should feel like a local host in the hills who is warm, organised and straight about money. The greens come from the landscape. The neutrals are sand, not grey. The scenery appears in the banner, the photos and the drawn hills on the sign-in page, and the rest of the page stays quiet so people can book.\n\nMoney is explained in plain words next to the action it affects. Payment states have their own colours, because a payment being held is neither good news nor bad news.\n\nIt must never look like a copy of Airbnb, a pushy discount site, a cold bank app or a luxury hotel brand.",
+    "keyCharacteristics": [
+      "One bright green for the thing to press, and dark green for headings and anchors.",
+      "White pages, sand hairlines and sand hover states.",
+      "One typeface, Figtree, with weight doing the work of a second font.",
+      "Flat at rest, with a small lift when touched.",
+      "Light and dark themes, both controlled from the main layout."
+    ],
+    "rules": [
+      {
+        "name": "The Dark-On-Green Rule",
+        "body": "Text on Hill Green is always Night Leaf, never white. White on it is only 2.4:1.",
+        "section": "colors"
+      },
+      {
+        "name": "The Neutral Money Rule",
+        "body": "A held payment is amber and a moving payment is indigo. Green is only for money that has reached the host, and red is only for a hold or a failure.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Green Button Rule",
+        "body": "Aim for one main green button in each view. Other actions are outline or quiet.",
+        "section": "colors"
+      },
+      {
+        "name": "The Lined-Up Numbers Rule",
+        "body": "Prices, dates, codes and counts use equal-width digits (the `num` class), so columns line up.",
+        "section": "typography"
+      },
+      {
+        "name": "The Lift-On-Touch Rule",
+        "body": "Nothing floats at rest unless it covers something else. In the light theme, shadows are tinted green, never plain black.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do put Night Leaf (#04280F) text on Hill Green (#16C047).",
+      "Do use Deep Leaf (#0B6B28) when text on white needs to be green.",
+      "Do use `vault` amber for money being held and `gov` indigo for money on its way out.",
+      "Do say what happens to the guest's money in plain words beside the button that affects it.",
+      "Do check every new page in both light and dark, because dark colours are set in one place in the main layout.",
+      "Do keep movement short (0.18s to 0.25s; the photo zoom is 0.6s) and turn it off for people who ask for reduced motion."
+    ],
+    "donts": [
+      "Don't make it look like a copy of Airbnb: no pink-red accents or look-alike layouts.",
+      "Don't make it a pushy discount site: no countdown timers, flashing offers or \"only 1 left\" pressure.",
+      "Don't make it a cold bank app: no corporate blue look or financial jargon.",
+      "Don't make it a luxury hotel brand: no black and gold, thin serif fonts or exclusive tone.",
+      "Don't put white text on Hill Green, or use Hill Green for text on white. Both are only 2.4:1.",
+      "Don't use Rating Gold for anything except stars, or Clay for anything people can click by mistake.",
+      "Don't give cards a heavy shadow at rest.",
+      "Don't add a new colour when one above already does the job."
+    ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "330e04286c8eed3897636c57597a8049138551da6f2004bdf415d3b696b46d89"
+  }
+}
