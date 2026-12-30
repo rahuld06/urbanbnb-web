@@ -4,6 +4,13 @@
         ->only(['price_min', 'price_max', 'bedrooms', 'beds', 'bathrooms', 'instant_book', 'rating_min'])
         ->filter()
         ->count() + count($filters['amenities'] ?? []);
+
+    // The search itself, which filtering or clearing filters must not lose
+    $search = collect($filters ?? [])
+        ->only(['q', 'city', 'category', 'guests', 'adults', 'children', 'infants', 'pets',
+                'check_in', 'check_out', 'lat', 'lng', 'radius_km', 'bounds'])
+        ->filter(fn ($value) => filled($value))
+        ->all();
 @endphp
 
 <div class="flex items-center gap-2">
@@ -30,7 +37,7 @@
                 <input type="hidden" name="{{ $key }}" value="{{ $value }}">
             @endif
         @endforeach
-        <select name="sort" onchange="document.getElementById('sort-form').submit()"
+        <select name="sort" aria-label="Sort stays" onchange="document.getElementById('sort-form').submit()"
                 class="rounded-xl border border-line bg-white px-3 py-2.5 text-sm font-semibold text-ink shadow-pill">
             @foreach ([
                 'recommended' => 'Recommended',
@@ -47,11 +54,8 @@
 
 <dialog id="filters" class="w-full max-w-lg rounded-2xl bg-white p-0 backdrop:bg-black/50">
     <form method="GET" action="{{ route('home') }}">
-        {{-- Carry the search itself through, so filtering does not lose the dates --}}
-        @foreach (['city', 'category', 'guests', 'check_in', 'check_out', 'sort'] as $key)
-            @if (request($key))
-                <input type="hidden" name="{{ $key }}" value="{{ request($key) }}">
-            @endif
+        @foreach ($search + array_filter(['sort' => $filters['sort'] ?? null]) as $key => $value)
+            <input type="hidden" name="{{ $key }}" value="{{ $value }}">
         @endforeach
 
         <div class="flex items-center justify-between border-b border-line px-5 py-4">
@@ -139,7 +143,7 @@
         </div>
 
         <div class="flex items-center justify-between border-t border-line px-5 py-4">
-            <a href="{{ route('home', request()->only(['city', 'category', 'guests', 'check_in', 'check_out'])) }}"
+            <a href="{{ route('home', $search) }}"
                class="text-sm font-semibold underline">Clear filters</a>
             <button class="btn btn-primary">Show places</button>
         </div>

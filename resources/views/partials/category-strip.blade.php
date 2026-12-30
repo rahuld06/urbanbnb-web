@@ -7,7 +7,7 @@
     <a href="{{ route('home', array_diff_key(request()->query(), ['category' => ''])) }}"
        class="flex shrink-0 flex-col items-center gap-2 border-b-[3px] pb-3 pt-1 text-xs font-semibold transition-colors
               {{ $current
-                   ? 'border-transparent text-forest/55 hover:border-brand/50 hover:text-forest'
+                   ? 'border-transparent text-muted hover:border-brand/50 hover:text-ink'
                    : 'border-brand text-brand-deep' }}">
         <svg viewBox="0 0 24 24" class="h-6 w-6" fill="currentColor" aria-hidden="true">
             <path d="M4 10h16v10H4V10Zm8-7 9 6H3l9-6Z"/>
@@ -20,7 +20,7 @@
            class="flex shrink-0 flex-col items-center gap-2 border-b-[3px] pb-3 pt-1 text-xs font-semibold transition-colors
                   {{ $active
                        ? 'border-brand text-brand-deep'
-                       : 'border-transparent text-forest/55 hover:border-brand/50 hover:text-forest' }}"
+                       : 'border-transparent text-muted hover:border-brand/50 hover:text-ink' }}"
            @if ($active) aria-current="page" @endif>
             <svg viewBox="0 0 24 24" class="h-6 w-6" fill="currentColor" aria-hidden="true">
                 <path d="{{ $category->icon() }}"/>

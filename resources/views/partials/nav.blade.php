@@ -63,7 +63,7 @@
             <div class="relative">
                 <button type="button" id="menu-button"
                         class="flex items-center gap-3 rounded-full border border-line py-1.5 pl-3 pr-1.5 hover:shadow-pill"
-                        aria-haspopup="true" aria-expanded="false">
+                        aria-label="Account menu" aria-haspopup="true" aria-expanded="false">
                     <svg viewBox="0 0 24 24" class="h-4 w-4 text-ink" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M3 6h18M3 12h18M3 18h18" stroke-linecap="round"/>
                     </svg>

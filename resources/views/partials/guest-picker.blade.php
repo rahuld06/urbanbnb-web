@@ -1,15 +1,16 @@
-<div x-data="guestPicker()" class="relative w-full" @click.outside="open = false">
-    <button type="button" @click="toggle()"
-        class="flex w-full items-center justify-between bg-transparent p-0 text-sm text-ink focus:outline-none"
+<div x-data="guestPicker()" class="relative w-full" @click.outside="if (!$refs.panel.contains($event.target)) open = false">
+    <button type="button" @click="toggle()" aria-haspopup="dialog" :aria-expanded="open"
+        class="flex w-full items-center justify-between rounded bg-transparent p-0 text-sm text-ink"
         x-ref="trigger">
         <span x-text="summary()" class="truncate"></span>
-        <svg class="w-3.5 h-3.5 text-ink/40 ml-1 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+        <svg class="w-3.5 h-3.5 text-muted ml-1 shrink-0" aria-hidden="true" fill="none" viewBox="0 0 24 24" stroke="currentColor">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/>
         </svg>
     </button>
 
     <template x-teleport="body">
-        <div x-show="open" x-transition
+        <div x-show="open" x-transition x-ref="panel" role="dialog" aria-label="Guests"
+            @keydown.escape="close()" @keydown.tab="leave($event)"
             class="fixed z-[9999] bg-white rounded-xl border border-line p-4 space-y-4"
             style="display:none;box-shadow:0 8px 30px rgba(0,0,0,0.15);width:min(18rem, calc(100vw - 2rem))"
             x-bind:style="pos">
@@ -18,21 +19,21 @@
                 <div class="flex items-center justify-between">
                     <div>
                         <p class="text-sm font-medium text-ink" x-text="row.label"></p>
-                        <p class="text-xs text-ink/50" x-text="row.sub"></p>
+                        <p class="text-xs text-muted" x-text="row.sub"></p>
                     </div>
                     <div class="flex items-center gap-3">
-                        <button type="button" @click="dec(row)"
-                            class="w-7 h-7 rounded-full border border-line flex items-center justify-center text-sm text-ink/60 hover:border-brand hover:text-brand"
-                            :disabled="counts[row.key] <= row.min">−</button>
-                        <span class="w-5 text-center text-sm font-medium text-ink" x-text="counts[row.key]"></span>
-                        <button type="button" @click="inc(row)"
-                            class="w-7 h-7 rounded-full border border-line flex items-center justify-center text-sm text-ink/60 hover:border-brand hover:text-brand">+</button>
+                        <button type="button" @click="dec(row)" :aria-label="'Remove ' + row.one"
+                            class="w-7 h-7 rounded-full border border-line flex items-center justify-center text-sm text-ink hover:border-brand aria-disabled:opacity-40"
+                            :aria-disabled="counts[row.key] <= row.min">−</button>
+                        <span aria-live="polite" class="w-5 text-center text-sm font-medium text-ink" x-text="counts[row.key]"></span>
+                        <button type="button" @click="inc(row)" :aria-label="'Add ' + row.one"
+                            class="w-7 h-7 rounded-full border border-line flex items-center justify-center text-sm text-ink hover:border-brand">+</button>
                     </div>
                 </div>
             </template>
 
             <div class="pt-2 border-t border-line flex justify-end">
-                <button type="button" @click="open = false"
+                <button type="button" @click="close()"
                     class="btn btn-primary text-sm px-4 py-1.5">Done</button>
             </div>
         </div>
@@ -56,10 +57,10 @@ function guestPicker() {
             pets:     {{ request()->integer('pets', 0) }},
         },
         rows: [
-            { key: 'adults',   label: 'Adults',   sub: 'Age 13+',      min: 1 },
-            { key: 'children', label: 'Children', sub: 'Ages 2–12',    min: 0 },
-            { key: 'infants',  label: 'Infants',  sub: 'Under 2',      min: 0 },
-            { key: 'pets',     label: 'Pets',     sub: 'Bring a pet?', min: 0 },
+            { key: 'adults',   label: 'Adults',   sub: 'Age 13+',      min: 1, one: 'an adult' },
+            { key: 'children', label: 'Children', sub: 'Ages 2–12',    min: 0, one: 'a child' },
+            { key: 'infants',  label: 'Infants',  sub: 'Under 2',      min: 0, one: 'an infant' },
+            { key: 'pets',     label: 'Pets',     sub: 'Bring a pet?', min: 0, one: 'a pet' },
         ],
         toggle() {
             const r = this.$refs.trigger.getBoundingClientRect();
@@ -72,6 +73,17 @@ function guestPicker() {
             if (left < 8) left = 8;
             this.pos = `top:${r.bottom + 6}px;left:${left}px`;
             this.open = !this.open;
+            // The panel sits at the end of the page, so keyboard focus is taken there and back.
+            if (this.open) setTimeout(() => this.$refs.panel.querySelector('button').focus(), 50);
+        },
+        close() {
+            this.open = false;
+            this.$refs.trigger.focus();
+        },
+        leave(event) {
+            const buttons = this.$refs.panel.querySelectorAll('button');
+            const edge = event.shiftKey ? buttons[0] : buttons[buttons.length - 1];
+            if (document.activeElement === edge) this.close();
         },
         inc(row) { this.counts[row.key]++; },
         dec(row) { if (this.counts[row.key] > row.min) this.counts[row.key]--; },

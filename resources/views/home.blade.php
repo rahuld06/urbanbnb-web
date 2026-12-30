@@ -56,8 +56,8 @@
                 <label class="col-span-2 block rounded-xl bg-shell/60 px-4 py-2.5 md:col-span-1 md:rounded-full md:bg-transparent md:hover:bg-shell">
                     <span class="label">Where</span>
                     <input type="search" name="q" value="{{ request('q') }}" maxlength="120" placeholder="Place, area or stay name"
-                           class="w-full border-0 bg-transparent p-0 text-sm text-ink placeholder:text-muted focus:outline-none">
-                    <select name="city" class="w-full border-0 bg-transparent p-0 text-sm text-ink focus:outline-none">
+                           class="w-full rounded border-0 bg-transparent p-0 text-sm text-ink placeholder:text-muted">
+                    <select name="city" aria-label="City" class="w-full rounded border-0 bg-transparent p-0 text-sm text-ink">
                         <option value="">Anywhere in India</option>
                         @foreach ($cities as $city)
                             <option value="{{ $city }}" @selected(request('city') === $city)>{{ $city }}</option>
@@ -69,13 +69,13 @@
                 <label class="block rounded-xl bg-shell/60 px-4 py-2.5 md:rounded-none md:bg-transparent md:hover:bg-shell">
                     <span class="label">Check in</span>
                     <input type="date" name="check_in" value="{{ request('check_in') }}"
-                           class="num w-full min-w-0 border-0 bg-transparent p-0 text-sm text-ink focus:outline-none">
+                           class="num w-full min-w-0 rounded border-0 bg-transparent p-0 text-sm text-ink">
                 </label>
 
                 <label class="block rounded-xl bg-shell/60 px-4 py-2.5 md:rounded-none md:bg-transparent md:hover:bg-shell">
                     <span class="label">Check out</span>
                     <input type="date" name="check_out" value="{{ request('check_out') }}"
-                           class="num w-full min-w-0 border-0 bg-transparent p-0 text-sm text-ink focus:outline-none">
+                           class="num w-full min-w-0 rounded border-0 bg-transparent p-0 text-sm text-ink">
                 </label>
 
                 <div class="col-span-2 block rounded-xl bg-shell/60 px-4 py-2.5 md:col-span-1 md:rounded-none md:bg-transparent md:hover:bg-shell">
@@ -260,7 +260,7 @@
                 @include('partials.wishlist-button')
 
                 @if ($listing->rating_avg >= 4.8 && $listing->rating_count > 20)
-                    <span class="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-clay px-3 py-1 text-xs font-bold text-white shadow-pill">
+                    <span class="absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-clay-dark px-3 py-1 text-xs font-bold text-white shadow-pill">
                         <svg viewBox="0 0 24 24" class="h-3 w-3" fill="currentColor" aria-hidden="true">
                             <path d="m12 2 3 6.6 7 .9-5.1 4.8 1.3 7L12 17.9 5.8 21.3l1.3-7L2 9.5l7-.9L12 2Z"/>
                         </svg>

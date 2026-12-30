@@ -82,6 +82,10 @@
       html.dark .bg-shell      { background-color:#17241E !important; }
       html.dark .bg-forest-wash{ background-color:#14241C !important; }
       html.dark .bg-brand-wash { background-color:#10301D !important; }
+      /* The home search boxes, which are only tinted on a phone. */
+      @media (max-width:767px) { html.dark .bg-shell\/60 { background-color:#17241E !important; } }
+      html.dark .placeholder\:text-muted::placeholder { color:#8FA296; }
+      html.dark :is(input, select, textarea) { color-scheme:dark; }
       html.dark .text-ink      { color:#E9F1EB !important; }
       html.dark .text-body     { color:#C2D0C7 !important; }
       html.dark .text-muted    { color:#8FA296 !important; }
@@ -105,7 +109,8 @@
       /* Red text, except in the message boxes and badges that keep their pale background. */
       html.dark :is(.text-red-600, .text-red-700, .text-\[\#B3261E\], .text-\[\#9F2C1E\]):not(.bg-red-50, .bg-\[\#FDF3F1\]) { color:#FF9A8F !important; }
       /* The label on the cyan band: its white pill turns dark, so its text turns light. */
-      html.dark .bg-white.text-\[\#00323F\] { color:#E9F1EB; }
+      html.dark .bg-white.text-\[\#00323F\],
+      html.dark .bg-white > .text-\[\#00323F\] { color:#E9F1EB; }
       html.dark .skeleton { background:linear-gradient(100deg,#17241E 30%,#1E2E27 50%,#17241E 70%);
                             background-size:200% 100%; }
       html.dark dialog { color-scheme:dark; }
