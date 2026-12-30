@@ -158,7 +158,7 @@ Hill greens on white, warmed with sand, with a separate set of colours for money
 - **Protection Cyan** (`protection-cyan`, #00C7E2, with `protection-ink`, #00323F): the payment protection band on the home page, nowhere else.
 - **Clay** (`clay`, #C9743A): the "Guest favourite" badge and a host's own reservations in the calendar.
 - **Rating Gold** (`gold`, #F2A93B): rating stars only.
-- **Brick** (`danger`, #B3261E, on `danger-wash`, #FDF3F1): errors and destructive actions.
+- **Brick** (`danger`, #B3261E, on `danger-wash`, #FDF3F1): errors and destructive actions. On dark surfaces the text becomes #FF9A8F.
 
 ### Neutral
 - **Ink** (`ink`, #1A1A1A): headings, labels and key figures.

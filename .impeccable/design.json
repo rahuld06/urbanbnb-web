@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-30T05:32:13.746Z",
+  "generatedAt": "2026-12-30T05:49:18.961Z",
   "title": "Design System: UrbanBNB",
   "extensions": {
     "colorMeta": {
@@ -628,6 +628,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "330e04286c8eed3897636c57597a8049138551da6f2004bdf415d3b696b46d89"
+    "digest": "1bd8789d260edfed540894036a5ad625fa4b74d59df3edb2173fb79ebba082f2"
   }
 }

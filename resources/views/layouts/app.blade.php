@@ -101,7 +101,11 @@
       html.dark .btn-outline:hover { background:#17241E; border-color:#16C047; }
       html.dark .btn-quiet:hover { background:#17241E; color:#8FE3AE; }
       html.dark .link-quiet { color:#5EE88A; }
-      html.dark .btn-danger { background:#121E19; border-color:#4A2F2C; }
+      html.dark .btn-danger { background:#121E19; border-color:#4A2F2C; color:#FF9A8F; }
+      /* Red text, except in the message boxes and badges that keep their pale background. */
+      html.dark :is(.text-red-600, .text-red-700, .text-\[\#B3261E\], .text-\[\#9F2C1E\]):not(.bg-red-50, .bg-\[\#FDF3F1\]) { color:#FF9A8F !important; }
+      /* The label on the cyan band: its white pill turns dark, so its text turns light. */
+      html.dark .bg-white.text-\[\#00323F\] { color:#E9F1EB; }
       html.dark .skeleton { background:linear-gradient(100deg,#17241E 30%,#1E2E27 50%,#17241E 70%);
                             background-size:200% 100%; }
       html.dark dialog { color-scheme:dark; }
@@ -139,6 +143,10 @@
       */
       html.dark .bg-brand-wash.text-brand-on,
       html.dark .bg-brand-wash .text-brand-on { color:#CFF5DC !important; }
+
+      /* Photo buttons and grey-green badges stay pale in dark mode, so their text and icons stay dark. */
+      html.dark :is(.bg-white\/90, .bg-white\/95, .bg-\[\#EDF2ED\]),
+      html.dark .bg-white\/90 .text-ink { color:#1A1A1A !important; }
 
       /* The landscape band is a light illustration in both themes, so its
          heading must stay dark: light-green-on-cream was unreadable. */
