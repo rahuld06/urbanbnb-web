@@ -4,27 +4,19 @@
 
 @section('content')
 @unless (request()->hasAny(['city', 'category', 'guests', 'adults', 'check_in']))
-    {{-- Hero: the banner carries the name and line, so no headline is layered on top --}}
+    {{-- Hero: a drawn hill village, the same one as on the host page. Morning in the light
+         theme, evening in the dark one. Only the scene in use is downloaded. --}}
+    <style>
+        .home-scene { background:#EAF6EE url('{{ asset('home-morning.svg') }}') 91% 100% / cover no-repeat; color:#0E3626; }
+        html.dark .home-scene { background-color:#0E3626; background-image:url('{{ asset('home-evening.svg') }}'); color:#fff; }
+    </style>
     <section class="relative -mx-4 sm:-mx-6 -mt-6 pb-6 sm:-mt-8 md:overflow-hidden md:pb-0 lg:-mx-10">
-        <picture>
-            <source media="(max-width: 767px)" type="image/avif" srcset="{{ asset('hero-northeast-mobile.avif') }}">
-            <source media="(max-width: 767px)" type="image/webp" srcset="{{ asset('hero-northeast-mobile.webp') }}">
-            <source media="(max-width: 767px)" srcset="{{ asset('hero-northeast-mobile.jpg') }}">
-            <source type="image/avif" sizes="100vw"
-                    srcset="{{ asset('hero-northeast-1280.avif') }} 1280w, {{ asset('hero-northeast.avif') }} 1800w">
-            <source type="image/webp" srcset="{{ asset('hero-northeast.webp') }}">
-            <img src="{{ asset('hero-northeast.jpg') }}"
-                 alt="UrbanBNB — homestays across Shillong, Cherrapunji, Assam, Meghalaya, Manipur, Mizoram, Nagaland and Arunachal Pradesh."
-                 width="1800" height="720" fetchpriority="high" decoding="async"
-                 {{-- Phone: the square-ish mobile art at its own shape, so the logo is never cropped.
-                      Tablet up: the wide banner. --}}
-                 class="block aspect-[900/857] w-full object-cover object-top
-                        md:aspect-auto md:h-[40vw] md:max-h-[460px] md:min-h-[300px] md:object-center">
-        </picture>
-
-        {{-- Scrim, so the search pill reads against whatever is behind it --}}
-        <div class="pointer-events-none absolute inset-x-0 bottom-0 hidden h-32
-                    bg-gradient-to-t from-black/40 to-transparent md:block"></div>
+        {{-- Tall enough from tablet width that the search bar sits below the people, not over them --}}
+        <div class="home-scene aspect-[900/857] max-h-[460px] w-full px-6 pt-7 text-center md:aspect-auto md:h-[460px] md:pt-11">
+            <h1 class="mx-auto max-w-[19ch] text-balance text-[1.75rem] font-extrabold leading-[1.1] tracking-[-0.03em] md:text-5xl md:leading-[1.08]">
+                Stay somewhere worth coming back to.
+            </h1>
+        </div>
 
         {{-- Phone: one compact pill. Tapping it opens the full search, so the
              hero stays visible until someone actually wants to search. --}}
@@ -154,6 +146,9 @@
     $nights = ($filters['check_in'] ?? null) && ($filters['check_out'] ?? null)
         ? \Carbon\Carbon::parse($filters['check_in'])->diffInDays($filters['check_out'])
         : null;
+
+    // With the banner showing, its headline is the page's h1
+    $headingTag = request()->hasAny(['city', 'category', 'guests', 'adults', 'check_in']) ? 'h1' : 'h2';
 @endphp
 
 <div class="mt-8 flex flex-wrap items-end justify-between gap-4">
@@ -165,15 +160,15 @@
                 Protected stays
             @endif
         </p>
-        <h1 class="mt-1.5 text-[26px] font-bold leading-tight text-ink">
+        <{{ $headingTag }} class="mt-1.5 text-[26px] font-bold leading-tight text-ink">
             @if ($filters['city'] ?? null)
                 Places in {{ $filters['city'] }}
             @elseif ($filters['category'] ?? null)
                 {{ \App\Enums\ListingCategory::fromLegacy($filters['category'])?->label() ?? 'All stays' }}
             @else
-                Stay somewhere worth coming back to
+                Find a stay
             @endif
-        </h1>
+        </{{ $headingTag }}>
         @if ($nights)
             <p class="num mt-1 text-sm text-muted">
                 {{ $nights }} {{ Str::plural('night', $nights) }}, prices shown for the whole stay
