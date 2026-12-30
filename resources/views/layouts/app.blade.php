@@ -108,9 +108,6 @@
       html.dark .btn-danger { background:#121E19; border-color:#4A2F2C; color:#FF9A8F; }
       /* Red text, except in the message boxes and badges that keep their pale background. */
       html.dark :is(.text-red-600, .text-red-700, .text-\[\#B3261E\], .text-\[\#9F2C1E\]):not(.bg-red-50, .bg-\[\#FDF3F1\]) { color:#FF9A8F !important; }
-      /* The label on the cyan band: its white pill turns dark, so its text turns light. */
-      html.dark .bg-white.text-\[\#00323F\],
-      html.dark .bg-white > .text-\[\#00323F\] { color:#E9F1EB; }
       html.dark .skeleton { background:linear-gradient(100deg,#17241E 30%,#1E2E27 50%,#17241E 70%);
                             background-size:200% 100%; }
       html.dark dialog { color-scheme:dark; }
@@ -168,9 +165,8 @@
       html.dark .page-body th,
       html.dark .page-body td { border-color:#24382E; }
 
-      /* Dark mode does not override the colours chosen deliberately: the
-         footer green and the protection cyan stay as they are, and both carry
-         their own text colour. */
+      /* Dark mode does not override the footer green, which was chosen
+         deliberately and carries its own text colour. */
 
       /* Panels: plain white with a hairline, no frosting */
       .num { font-variant-numeric: tabular-nums; }
@@ -259,9 +255,9 @@
       .thread > li[data-state="now"]::before { background:#B45309; border-color:#B45309; box-shadow:0 0 0 4px #FBEFD6; }
 
       :where(a,button,input,select,textarea):focus-visible { outline:2px solid #222; outline-offset:2px; }
-      /* Light in dark mode, except on the two bands that stay bright. In :where so fields with their own focus style keep it. */
+      /* Light in dark mode, except on the band that stays bright. In :where so fields with their own focus style keep it. */
       :where(html.dark) :where(a,button,input,select,textarea):focus-visible { outline-color:#E9F1EB; }
-      :where(html.dark .landscape-band, html.dark .bg-\[\#00C7E2\]) :where(a,button,input,select,textarea):focus-visible { outline-color:#222; }
+      :where(html.dark .landscape-band) :where(a,button,input,select,textarea):focus-visible { outline-color:#222; }
       @media (prefers-reduced-motion: reduce) { *,*::before,*::after { animation:none!important; transition:none!important; } }
     </style>
     {{-- Built by "npm run css"; goes after the inline styles so utilities win, as before --}}

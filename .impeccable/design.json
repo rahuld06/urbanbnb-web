@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-30T06:41:56.104Z",
+  "generatedAt": "2026-12-30T06:51:56.806Z",
   "title": "Design System: UrbanBNB",
   "extensions": {
     "colorMeta": {
@@ -197,36 +197,6 @@
           "oklch(72% 0.125 73)",
           "oklch(84% 0.074 73)",
           "oklch(95% 0.029 73)"
-        ]
-      },
-      "protection-cyan": {
-        "role": "tertiary",
-        "displayName": "Protection Cyan",
-        "canonical": "#00C7E2",
-        "tonalRamp": [
-          "oklch(15% 0.080 212)",
-          "oklch(27% 0.106 212)",
-          "oklch(38% 0.133 212)",
-          "oklch(50% 0.133 212)",
-          "oklch(61% 0.133 212)",
-          "oklch(72% 0.113 212)",
-          "oklch(84% 0.066 212)",
-          "oklch(95% 0.027 212)"
-        ]
-      },
-      "protection-ink": {
-        "role": "tertiary",
-        "displayName": "Protection Ink",
-        "canonical": "#00323F",
-        "tonalRamp": [
-          "oklch(15% 0.032 221)",
-          "oklch(27% 0.043 221)",
-          "oklch(38% 0.054 221)",
-          "oklch(50% 0.054 221)",
-          "oklch(61% 0.054 221)",
-          "oklch(72% 0.046 221)",
-          "oklch(84% 0.027 221)",
-          "oklch(95% 0.011 221)"
         ]
       },
       "danger": {
@@ -628,6 +598,6 @@
   "designMdFingerprint": {
     "algorithm": "sha256",
     "normalization": "lf-v1",
-    "digest": "5311b9944126cffb49343743d8fcc63ac9464f02967e61fcc9dcf0ec49da68df"
+    "digest": "659de7bcdb3e7dff4650123b964ae9a665a24cc8f38119909d05a4c2fe9ac39c"
   }
 }

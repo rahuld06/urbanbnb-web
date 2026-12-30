@@ -124,26 +124,22 @@
 
     {{-- Trust strip, directly under the hero --}}
     <section class="-mx-4 sm:-mx-6 border-b border-line bg-white px-4 py-5 sm:px-6 lg:-mx-10 lg:px-10">
-        <div class="mx-auto grid max-w-5xl gap-5 sm:grid-cols-3">
+        <ul class="mx-auto max-w-5xl divide-y divide-line sm:grid sm:grid-cols-3 sm:divide-x sm:divide-y-0">
             @foreach ([
                 [\App\Support\Settings::get('problem_report_hours').'h', 'to raise a problem after check-in', 'We hold the host\'s payout while we look into it'],
                 ['100%', 'back if the host does not accept', 'Including our fee'],
                 ['Every', 'host verified before going live', 'ID, PAN and proof of the property'],
             ] as $fact)
-                <div class="flex items-start gap-3">
-                    <span class="mt-0.5 grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand-wash">
-                        <svg viewBox="0 0 24 24" class="h-4.5 w-4.5 text-brand-deep" fill="currentColor" aria-hidden="true">
-                            <path d="M12 2 4 5v6c0 5 3.4 9.4 8 11 4.6-1.6 8-6 8-11V5l-8-3Zm-1.2 13.4-3.3-3.3 1.4-1.4 1.9 1.9 4.4-4.4 1.4 1.4-5.8 5.8Z"/>
-                        </svg>
+                <li class="grid grid-cols-[4.5rem_1fr] items-baseline gap-x-3 py-3 text-sm leading-snug first:pt-0 last:pb-0
+                           sm:block sm:px-6 sm:py-0 sm:first:pl-0 sm:last:pr-0">
+                    <span class="num block text-2xl font-extrabold leading-none text-brand-deep">{{ $fact[0] }}</span>
+                    <span class="block sm:mt-2">
+                        <span class="block font-semibold text-ink">{{ $fact[1] }}</span>
+                        <span class="block text-muted">{{ $fact[2] }}</span>
                     </span>
-                    <p class="text-sm leading-snug">
-                        <span class="num font-bold text-ink">{{ $fact[0] }}</span>
-                        <span class="font-semibold text-ink">{{ $fact[1] }}</span><br>
-                        <span class="text-muted">{{ $fact[2] }}</span>
-                    </p>
-                </div>
+                </li>
             @endforeach
-        </div>
+        </ul>
     </section>
 @endunless
 
@@ -328,67 +324,78 @@
 
 <div class="mt-10">{{ $listings->links() }}</div>
 
-<section class="-mx-4 sm:-mx-6 mt-16 bg-[#00C7E2] px-4 py-12 sm:px-6 sm:py-14 lg:-mx-10 lg:px-10">
-    <div class="mx-auto grid max-w-6xl gap-10 lg:grid-cols-[1fr_1.1fr] lg:items-center">
-        <div>
-            <p class="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-[#00323F] shadow-pill">
-                <span class="h-1.5 w-1.5 rounded-full bg-brand"></span>
-                UrbanBNB Protection
-            </p>
+<section class="-mx-4 sm:-mx-6 mt-16 bg-brand-wash px-4 py-12 sm:px-6 sm:py-14 lg:-mx-10 lg:px-10">
+    <div class="mx-auto max-w-6xl">
+        <div class="grid gap-x-12 gap-y-5 md:grid-cols-2 md:items-end">
+            <div>
+                <p class="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-xs font-bold text-brand-on">
+                    <span class="h-1.5 w-1.5 rounded-full bg-brand"></span>
+                    UrbanBNB Protection
+                </p>
 
-            <h2 class="mt-5 max-w-[16ch] text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] text-[#00323F] sm:text-[38px]">
-                Your money stays with us until after your stay.
-            </h2>
+                <h2 class="mt-5 max-w-[16ch] text-[32px] font-extrabold leading-[1.1] tracking-[-0.02em] text-forest sm:text-[38px]">
+                    Your money stays with us until after your stay.
+                </h2>
+            </div>
 
-            <p class="mt-4 max-w-[50ch] text-[15px] leading-relaxed text-[#00323F]/85">
-                Paying a stranger in advance for a place you have never seen is the weak point in every
-                rental site. We hold the payment instead, and release it {{ \App\Support\PayoutTiming::after() }}.
-                The host earns by delivering what they advertised.
-            </p>
+            <div>
+                <p class="max-w-[50ch] text-[15px] leading-relaxed text-body">
+                    Paying a stranger in advance for a place you have never seen is the weak point in every
+                    rental site. We hold the payment instead, and release it {{ \App\Support\PayoutTiming::after() }}.
+                    The host earns by delivering what they advertised.
+                </p>
 
-            {{-- Real figures, taken from the database --}}
-            @if ($totalStays > 0)
-            <dl class="mt-8 grid max-w-md grid-cols-2 gap-4">
-                <div class="rounded-2xl bg-white p-5 shadow-pill">
-                    <dt class="num text-3xl font-extrabold text-[#00323F]">{{ $totalStays }}</dt>
-                    <dd class="mt-1 text-sm text-muted">
-                        {{ Str::plural('place', $totalStays) }} live, each reviewed by a person
-                    </dd>
-                </div>
-                <div class="rounded-2xl bg-white p-5 shadow-pill">
-                    <dt class="num text-3xl font-extrabold text-[#00323F]">{{ $totalCities }}</dt>
-                    <dd class="mt-1 text-sm text-muted">
-                        {{ Str::plural('city', $totalCities) }} across India
-                    </dd>
-                </div>
-            </dl>
-            @endif
-
-            <a href="{{ route('page', 'how-urbanbnb-protection-works') }}" class="btn btn-primary mt-7">
-                How the protection works
-                <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true">
-                    <path d="M8.6 7.4 10 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6Z"/>
-                </svg>
-            </a>
+                {{-- Real figures, taken from the database --}}
+                @if ($totalStays > 0)
+                <dl class="mt-5 flex flex-wrap gap-x-10 gap-y-3">
+                    <div>
+                        <dt class="num text-2xl font-extrabold text-forest">{{ $totalStays }}</dt>
+                        <dd class="text-sm text-body">
+                            {{ Str::plural('place', $totalStays) }} live, each reviewed by a person
+                        </dd>
+                    </div>
+                    <div>
+                        <dt class="num text-2xl font-extrabold text-forest">{{ $totalCities }}</dt>
+                        <dd class="text-sm text-body">
+                            {{ Str::plural('city', $totalCities) }} across India
+                        </dd>
+                    </div>
+                </dl>
+                @endif
+            </div>
         </div>
 
-        {{-- The three steps, as cards --}}
-        <div class="grid gap-4 sm:grid-cols-2">
+        {{-- The four steps on one line: down the page on a phone, across it from tablet width --}}
+        <ol class="mt-10 md:mt-12 md:grid md:grid-cols-4 md:gap-6">
             @foreach ([
-                ['You pay when you book', 'We hold the full amount. The host sees a confirmed booking, not your money.', 'wallet'],
-                ['The host confirms', 'Within '.\App\Support\Settings::get('host_response_window_hours').' hours, or the request expires and you are refunded in full.', 'clock'],
-                [\App\Support\PayoutTiming::fromCheckOut() ? 'You stay' : 'You check in', 'If the place is not as described, tell us within '.\App\Support\Settings::get('problem_report_hours').' hours of check-in and we hold the payout.', 'key'],
-                ['The host is paid', ucfirst(\App\Support\PayoutTiming::afterShort()).', straight to their verified bank account.', 'bank'],
-            ] as $index => $step)
-                <div class="rounded-2xl bg-white p-5 shadow-pill {{ $index === 1 ? 'sm:translate-y-5' : '' }}">
-                    <span class="num grid h-9 w-9 place-items-center rounded-full bg-[#00323F] text-sm font-bold text-white">
-                        {{ $index + 1 }}
+                ['You pay when you book', 'We hold the full amount. The host sees a confirmed booking, not your money.'],
+                ['The host confirms', 'Within '.\App\Support\Settings::get('host_response_window_hours').' hours, or the request expires and you are refunded in full.'],
+                [\App\Support\PayoutTiming::fromCheckOut() ? 'You stay' : 'You check in', 'If the place is not as described, tell us within '.\App\Support\Settings::get('problem_report_hours').' hours of check-in and we hold the payout.'],
+                ['The host is paid', ucfirst(\App\Support\PayoutTiming::afterShort()).', straight to their verified bank account.'],
+            ] as $step)
+                <li class="relative flex gap-4 pb-8 last:pb-0 md:block md:pb-0">
+                    @unless ($loop->last)
+                        <span class="absolute bottom-0 left-[1.0625rem] top-9 w-0.5 bg-brand
+                                     md:-right-6 md:bottom-auto md:left-9 md:top-[1.0625rem] md:h-0.5 md:w-auto" aria-hidden="true"></span>
+                    @endunless
+                    {{-- Not text-brand-on, which the dark theme lightens inside this band --}}
+                    <span class="num grid h-9 w-9 shrink-0 place-items-center rounded-full bg-brand text-sm font-bold text-[#04280F]">
+                        {{ $loop->iteration }}
                     </span>
-                    <p class="mt-4 font-bold text-ink">{{ $step[0] }}</p>
-                    <p class="mt-1.5 text-sm text-body">{{ $step[1] }}</p>
-                </div>
+                    <div class="pt-1.5 md:pt-4">
+                        <p class="font-bold text-ink">{{ $step[0] }}</p>
+                        <p class="mt-1 max-w-[42ch] text-sm text-body">{{ $step[1] }}</p>
+                    </div>
+                </li>
             @endforeach
-        </div>
+        </ol>
+
+        <a href="{{ route('page', 'how-urbanbnb-protection-works') }}" class="btn btn-primary mt-10">
+            How the protection works
+            <svg viewBox="0 0 24 24" class="h-4 w-4" fill="currentColor" aria-hidden="true">
+                <path d="M8.6 7.4 10 6l6 6-6 6-1.4-1.4 4.6-4.6-4.6-4.6Z"/>
+            </svg>
+        </a>
     </div>
 </section>
 @endsection

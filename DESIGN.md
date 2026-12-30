@@ -15,8 +15,6 @@ colors:
   gov: "#4338CA"
   gov-wash: "#E7E5FB"
   gold: "#F2A93B"
-  protection-cyan: "#00C7E2"
-  protection-ink: "#00323F"
   danger: "#B3261E"
   danger-wash: "#FDF3F1"
   ink: "#1A1A1A"
@@ -146,7 +144,7 @@ Hill greens on white, warmed with sand, with a separate set of colours for money
 - **Hill Green** (`brand`, #16C047): the main button, active category, unread counts and progress. It is for fills, not text.
 - **Deep Leaf** (`brand-deep`, #0B6B28): green text on white, such as links and small headings (6.7:1). In the dark theme it becomes #5EE88A.
 - **Night Leaf** (`brand-on`, #04280F): text on Hill Green (6.6:1) and on Morning Mist.
-- **Morning Mist** (`brand-wash`, #E7F7EC): the current menu item, success messages and icon circles.
+- **Morning Mist** (`brand-wash`, #E7F7EC): the current menu item, success messages, icon circles and the payment protection band on the home page.
 
 ### Secondary
 - **Pine** (`forest`, #0E3626): prices, banner headings, and the tint in every shadow.
@@ -155,7 +153,6 @@ Hill greens on white, warmed with sand, with a separate set of colours for money
 ### Tertiary
 - **Held Amber** (`vault`, #B45309, on `vault-wash`, #FBEFD6): money UrbanBNB is holding, and warnings that need action.
 - **Moving Indigo** (`gov`, #4338CA, on `gov-wash`, #E7E5FB): money on its way out.
-- **Protection Cyan** (`protection-cyan`, #00C7E2, with `protection-ink`, #00323F): the payment protection band on the home page, nowhere else.
 - **Clay** (`clay`, #C9743A): a host's own reservations in the calendar. The "Guest favourite" badge and the testing banner use Dark Clay (`clay-dark`, #A75A28), because white text on Clay is too faint.
 - **Rating Gold** (`gold`, #F2A93B): rating stars only.
 - **Brick** (`danger`, #B3261E, on `danger-wash`, #FDF3F1): errors and destructive actions. On dark surfaces the text becomes #FF9A8F.
