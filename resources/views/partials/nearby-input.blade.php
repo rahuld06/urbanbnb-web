@@ -1,6 +1,6 @@
 {{-- Nearby location button — include near the "Where" input --}}
 <button type="button" id="nearbyBtn"
-    class="inline-flex items-center gap-1 text-xs text-brand font-medium mt-1 hover:underline"
+    class="inline-flex items-center gap-1 text-xs text-brand-deep font-medium mt-1 hover:underline"
     onclick="useNearby()">
     <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
@@ -11,7 +11,7 @@
 </button>
 <input type="hidden" name="lat" id="searchLat" value="{{ request('lat') }}">
 <input type="hidden" name="lng" id="searchLng" value="{{ request('lng') }}">
-<select name="radius_km" id="searchRadius" class="mt-1 {{ request()->filled('lat') ? '' : 'hidden' }} w-full border-0 bg-transparent p-0 text-xs text-ink focus:outline-none" aria-label="Search radius">
+<select name="radius_km" id="searchRadius" class="mt-1 {{ request()->filled('lat') ? '' : 'hidden' }} w-full border-0 bg-transparent p-0 text-xs text-ink" aria-label="Search radius">
     @foreach ([10, 25, 50, 100, 200] as $km)
         <option value="{{ $km }}" @selected((int) request('radius_km', 50) === $km)>Within {{ $km }} km</option>
     @endforeach

@@ -156,7 +156,7 @@ Hill greens on white, warmed with sand, with a separate set of colours for money
 - **Held Amber** (`vault`, #B45309, on `vault-wash`, #FBEFD6): money UrbanBNB is holding, and warnings that need action.
 - **Moving Indigo** (`gov`, #4338CA, on `gov-wash`, #E7E5FB): money on its way out.
 - **Protection Cyan** (`protection-cyan`, #00C7E2, with `protection-ink`, #00323F): the payment protection band on the home page, nowhere else.
-- **Clay** (`clay`, #C9743A): the "Guest favourite" badge and a host's own reservations in the calendar.
+- **Clay** (`clay`, #C9743A): a host's own reservations in the calendar. The "Guest favourite" badge and the testing banner use Dark Clay (`clay-dark`, #A75A28), because white text on Clay is too faint.
 - **Rating Gold** (`gold`, #F2A93B): rating stars only.
 - **Brick** (`danger`, #B3261E, on `danger-wash`, #FDF3F1): errors and destructive actions. On dark surfaces the text becomes #FF9A8F.
 
