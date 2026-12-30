@@ -35,15 +35,7 @@
     <div x-data="hostEstimator()" class="space-y-20 sm:space-y-24">
     {{-- ── Hero ─────────────────────────────────────────────────────────── --}}
     <section class="relative overflow-hidden rounded-2xl bg-forest text-white">
-        <picture>
-            <source media="(max-width: 640px)" srcset="{{ asset('hero-northeast-mobile.webp') }}" type="image/webp">
-            <source srcset="{{ asset('hero-northeast.webp') }}" type="image/webp">
-            <img src="{{ asset('hero-northeast.jpg') }}" alt="" aria-hidden="true"
-                 class="absolute inset-0 h-full w-full object-cover opacity-30">
-        </picture>
-        <div class="absolute inset-0 bg-gradient-to-r from-forest via-forest/90 to-forest/50"></div>
-
-        <div class="relative grid gap-10 px-6 py-12 sm:px-10 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-14 lg:px-14 lg:py-20">
+        <div class="relative grid gap-10 px-6 pt-12 sm:px-10 sm:pt-16 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-14 lg:px-14 lg:pt-20">
             <div>
                 <p class="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-bold uppercase tracking-wider text-white/85">
                     <span class="h-1.5 w-1.5 rounded-full bg-brand"></span> Hosting on UrbanBNB
@@ -98,6 +90,11 @@
                 <a href="#earnings" class="link-quiet mt-5 inline-block text-sm">Fine-tune the estimate</a>
             </div>
         </div>
+
+        {{-- A host greeting guests at dusk. Its sky is the panel colour, so it needs no wash over it.
+             On a phone the crop keeps the cottage and the people in view. --}}
+        <img src="{{ asset('host-welcome.svg') }}" alt="" width="1200" height="300"
+             class="mt-4 block h-52 w-full object-cover object-[66%_100%] sm:h-60 lg:h-72">
     </section>
 
     {{-- ── Earnings estimator ──────────────────────────────────────────── --}}
