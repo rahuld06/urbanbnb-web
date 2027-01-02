@@ -26,20 +26,31 @@
     <section class="relative -mx-4 sm:-mx-6 -mt-6 pb-6 sm:-mt-8 md:overflow-hidden md:pb-0 lg:-mx-10">
         <div class="home-scene relative isolate h-[400px] overflow-hidden text-center md:h-[44vw] md:max-h-[720px] md:min-h-[520px]">
             <div class="home-film absolute bottom-0 -z-10">
-                <video id="home-film" src="{{ asset('home-arrival.mp4') }}" poster="{{ asset('home-arrival.webp') }}"
-                       width="1024" height="576" muted playsinline preload="none" aria-hidden="true" tabindex="-1"
+                <video id="home-film" src="{{ asset('home-arrival.mp4') }}?v=2" poster="{{ asset('home-arrival.webp') }}?v=2"
+                       width="1024" height="576" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"
                        class="block h-full w-full object-cover"></video>
             </div>
             <h1 class="mx-auto max-w-[19ch] pt-7 text-balance text-[1.75rem] font-extrabold leading-[1.1] tracking-[-0.03em] md:text-4xl lg:max-w-none lg:text-5xl">
                 Stay somewhere worth coming back to.
             </h1>
+            <button id="home-film-pause" type="button" hidden aria-label="Pause the banner video"
+                    class="absolute right-1 top-1 p-2.5 opacity-70 hover:opacity-100">
+                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>
+            </button>
         </div>
-        {{-- Plays once and rests on the last frame: looped, the family would jump back every four seconds.
-             Waits for the page, and stays a picture for people who ask for less motion or less data. --}}
+        {{-- The clip's end dissolves into its start, so it repeats without a jump. It waits for the page,
+             and stays a picture for people who ask for less motion or less data. --}}
         <script>
             window.addEventListener('load', () => {
                 if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return;
-                document.getElementById('home-film').play().catch(() => {});
+                const film = document.getElementById('home-film'), button = document.getElementById('home-film-pause');
+                film.onplay = film.onpause = () => {
+                    button.hidden = false;
+                    button.setAttribute('aria-label', film.paused ? 'Play the banner video' : 'Pause the banner video');
+                    button.querySelector('path').setAttribute('d', film.paused ? 'M8 5v14l11-7z' : 'M7 5h4v14H7zM13 5h4v14h-4z');
+                };
+                button.onclick = () => film.paused ? film.play().catch(() => {}) : film.pause();
+                film.play().catch(() => {});
             });
         </script>
 
