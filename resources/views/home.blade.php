@@ -4,19 +4,44 @@
 
 @section('content')
 @unless (request()->hasAny(['city', 'category', 'guests', 'adults', 'check_in']))
-    {{-- Hero: a drawn hill village, the same one as on the host page. Morning in the light
-         theme, evening in the dark one. Only the scene in use is downloaded. --}}
+    {{-- Hero: a family arriving at a homestay. One clip for both themes: in the dark one a night
+         tint is laid over it, with the porch and windows left lit. The clip has its own headline
+         burnt in at the top, so the top fades into the sky and the page writes the headline. --}}
     <style>
-        .home-scene { background:#EAF6EE url('{{ asset('home-morning.svg') }}') 91% 100% / cover no-repeat; color:#0E3626; }
-        html.dark .home-scene { background-color:#0E3626; background-image:url('{{ asset('home-evening.svg') }}'); color:#fff; }
+        .home-scene { container-type:size; background:linear-gradient(#DFE3DE, #F5E6CB 45%); color:#0E3626; }
+        .home-film { --h:max(100cqh, 56.25cqw); height:var(--h); width:calc(var(--h) * 16 / 9); left:calc((100cqw - var(--h) * 16 / 9) * .57);
+                     -webkit-mask-image:linear-gradient(transparent 20%, #000 34%); mask-image:linear-gradient(transparent 20%, #000 34%); }
+        @media (min-width:768px) { .home-film { --h:max(118cqh, 56.25cqw); } }
+        html.dark .home-scene { color:#fff; background:
+            radial-gradient(1.5px 1.5px at 12% 22%, #fff, transparent), radial-gradient(1px 1px at 22% 9%, #fff, transparent),
+            radial-gradient(1.5px 1.5px at 83% 12%, #fff, transparent), radial-gradient(1px 1px at 91% 27%, #fff, transparent),
+            radial-gradient(1px 1px at 70% 5%, #fff, transparent), radial-gradient(1px 1px at 6% 8%, #fff, transparent),
+            linear-gradient(#0D1F2B, #1D3A49 45%); }
+        html.dark .home-film video { filter:saturate(.8) brightness(.92); }
+        html.dark .home-film::after { content:""; position:absolute; inset:0; mix-blend-mode:multiply;
+            background:linear-gradient(#274A63, #3A6478 42%, #4B7478 62%, #38595A);
+            --lit:radial-gradient(13% 24% at 56% 71%, transparent 10%, #000), radial-gradient(15% 17% at 70.5% 65.5%, transparent 15%, #000);
+            -webkit-mask-image:var(--lit); -webkit-mask-composite:source-in; mask-image:var(--lit); mask-composite:intersect; }
     </style>
     <section class="relative -mx-4 sm:-mx-6 -mt-6 pb-6 sm:-mt-8 md:overflow-hidden md:pb-0 lg:-mx-10">
-        {{-- Tall enough from tablet width that the search bar sits below the people, not over them --}}
-        <div class="home-scene aspect-[900/857] max-h-[460px] w-full px-6 pt-7 text-center md:aspect-auto md:h-[460px] md:pt-11">
-            <h1 class="mx-auto max-w-[19ch] text-balance text-[1.75rem] font-extrabold leading-[1.1] tracking-[-0.03em] md:text-5xl md:leading-[1.08]">
+        <div class="home-scene relative isolate h-[400px] overflow-hidden text-center md:h-[44vw] md:max-h-[720px] md:min-h-[520px]">
+            <div class="home-film absolute bottom-0 -z-10">
+                <video id="home-film" src="{{ asset('home-arrival.mp4') }}" poster="{{ asset('home-arrival.webp') }}"
+                       width="1024" height="576" muted playsinline preload="none" aria-hidden="true" tabindex="-1"
+                       class="block h-full w-full object-cover"></video>
+            </div>
+            <h1 class="mx-auto max-w-[19ch] pt-7 text-balance text-[1.75rem] font-extrabold leading-[1.1] tracking-[-0.03em] md:text-4xl lg:max-w-none lg:text-5xl">
                 Stay somewhere worth coming back to.
             </h1>
         </div>
+        {{-- Plays once and rests on the last frame: looped, the family would jump back every four seconds.
+             Waits for the page, and stays a picture for people who ask for less motion or less data. --}}
+        <script>
+            window.addEventListener('load', () => {
+                if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData) return;
+                document.getElementById('home-film').play().catch(() => {});
+            });
+        </script>
 
         {{-- Phone: one compact pill. Tapping it opens the full search, so the
              hero stays visible until someone actually wants to search. --}}

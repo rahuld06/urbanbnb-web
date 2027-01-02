@@ -5,16 +5,16 @@ namespace Tests\Feature;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
 
-/** The drawn banner on the home page, and the page's single main heading. */
+/** The banner on the home page, and the page's single main heading. */
 class HomeBannerTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_the_banner_shows_a_morning_and_an_evening_scene_that_exist(): void
+    public function test_the_banner_shows_a_clip_and_its_picture_that_exist(): void
     {
         $page = $this->get('/')->assertOk();
 
-        foreach (['home-morning.svg', 'home-evening.svg'] as $scene) {
+        foreach (['home-arrival.mp4', 'home-arrival.webp'] as $scene) {
             $page->assertSee($scene, false);
             $this->assertFileExists(public_path($scene));
         }
